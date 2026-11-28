@@ -462,6 +462,7 @@ class Manzumat {
             reading.riwayaId,
             b,
             majraha: reading.surah == 11 && reading.ayah == 41,
+            surah: reading.surah,
           ),
       ],
       mention: mention,
@@ -619,16 +620,32 @@ class Manzumat {
   /// alone for Hamza and al-Kisa'i, not the rest of the bayt (the user,
   /// 2026-11-26); «مَجۡر۪ىٰهَا» (هود ٤١) with the whole bayt, its «يُوَالِي
   /// بِمَجْرَاهَا وَفِي هُودَ أُنْزِلَا» (the user, 2026-11-26).
-  Bayt citedPart(Poem poem, String riwayaId, Bayt b, {bool majraha = false}) =>
+  ///
+  /// «وَيُنْزِلُ خَفِّفْهُ وَتُنْزِلُ مِثْلُهُ وَنُنْزِلُ حَقٌّ» (468) without «وَهْوَ
+  /// في الْحِجْرِ ثُقِّلَا» for Ibn Kathir's and Abu 'Amr's outside الحجر (the
+  /// user, 2026-11-28).
+  Bayt citedPart(
+    Poem poem,
+    String riwayaId,
+    Bayt b, {
+    bool majraha = false,
+    int? surah,
+  }) =>
       poem == Poem.shatibiyya &&
-          b.n == 311 &&
-          !majraha &&
-          const {
-            'khalaf_hamzah',
-            'khallad',
-            'abul_harith',
-            'duri_kisai',
-          }.contains(riwayaId)
+          b.n == 468 &&
+          surah != null &&
+          surah != 15 &&
+          const {'bazzi', 'qunbul', 'duri_abuamr', 'susi'}.contains(riwayaId)
+      ? (n: b.n, chapter: b.chapter, sadr: b.sadr, ajz: 'وَنُنْزِلُ حَقٌّ')
+      : poem == Poem.shatibiyya &&
+            b.n == 311 &&
+            !majraha &&
+            const {
+              'khalaf_hamzah',
+              'khallad',
+              'abul_harith',
+              'duri_kisai',
+            }.contains(riwayaId)
       ? (
           n: b.n,
           chapter: b.chapter,
@@ -3643,11 +3660,15 @@ class Manzumat {
     }
     // Ibn Kathir's «يُنزِلَ» and its like: «وَيُنْزِلُ خَفِّفْهُ وَتُنْزِلُ مِثْلُهُ
     // وَنُنْزِلُ حَقٌّ»; of الأنعام with its own, and «يُنْزِلُ الْغَيْثَ».
+    // Abu 'Amr's as well, «حَقٌّ» (the user, 2026-11-28); his of الإسراء
+    // with «وَخُفِّفَ لِلْبَصْرِيْ بِسُبْحَانَ».
     if (poem == Poem.shatibiyya &&
-        const {'bazzi', 'qunbul'}.contains(v.riwayaId) &&
-        v.description == 'بإسكان النون وتخفيف الزاي' &&
+        (const {'bazzi', 'qunbul'}.contains(v.riwayaId) &&
+                v.description == 'بإسكان النون وتخفيف الزاي' ||
+            const {'duri_abuamr', 'susi'}.contains(v.riwayaId) &&
+                RegExp('تخفيف الزاي|الزاي مخففة').hasMatch(v.description)) &&
         RegExp('^[وفل]*[يتن]نزل').hasMatch(_letters(v.text))) {
-      if (v.surah == 6 && v.ayah == 37) return {468, 469};
+      if (v.surah == 6 && v.ayah == 37 || v.surah == 17) return {468, 469};
       if (v.surah == 31 && v.ayah == 34 || v.surah == 42 && v.ayah == 28) {
         return {470};
       }

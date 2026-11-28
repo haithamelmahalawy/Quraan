@@ -4454,7 +4454,7 @@ void _userFarsh(String id, List variants) {
         1,
         text,
         'f',
-        'بفاء ثم تاء ثم ثاء ثم باء مفتوحة ثم تاء مضمومة ثم واو',
+        'بفاء ثم تاء ثم ثاء ثم باء مفتوحة مشددة ثم تاء مضمومة ثم واو',
         '',
         {'source': ashabSource},
       ]);
@@ -4830,9 +4830,15 @@ void main() {
       book: book,
     );
     stdout.writeln('$id: $counts');
-    f.writeAsStringSync(jsonEncode(data));
+    // The naql at a stop: the letter moved onto then made still (the user,
+    // 2026-11-28), not «مع السكون المحض».
+    f.writeAsStringSync(jsonEncode(data).replaceAll(naqlSukun, naqlStill));
   }
 }
+
+const naqlSukun = 'نقل حركتها إلى الساكن قبلها مع السكون المحض';
+const naqlStill =
+    'نقل حركتها إلى الساكن قبلها ثم تسكين ما نقلت إليه بسبب الوقف';
 
 /// A sakt drawn on Hafs's word where the riwaya reads other letters
 /// (سَنُؤۡتِيهِمۡۜ for Hamza's «سَيُؤۡتِيهِمۡ»، هُزُوًۜا for «هُزۡؤًا»): drawn on

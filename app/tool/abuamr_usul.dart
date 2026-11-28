@@ -230,8 +230,16 @@ Map<String, int> buildAbuAmrUsul(
     final liman = index['2:284:18']!.t.replaceFirst('ل', 'لّ');
     put(
       susi
-          ? row(2, 284, 17, 2, '$ghafara $liman', 'u',
-              'بإدغام الراء في اللام', 'idgham_saghir')
+          ? row(
+              2,
+              284,
+              17,
+              2,
+              '$ghafara $liman',
+              'u',
+              'بإدغام الراء في اللام',
+              'idgham_saghir',
+            )
           : row(
               2,
               284,
@@ -289,7 +297,26 @@ Map<String, int> buildAbuAmrUsul(
         continue;
       }
       final w = index[_key(v[0], v[1], v[2])];
-      if (w == null || told.contains(_key(w.s, w.a, w.w))) continue;
+      if (w == null) continue;
+      // A word merged into and merging on (قَالَ لَّأَقۡتُلَنَّك قَّالَ): told as
+      // the first's second, its own idgham told as well (the user,
+      // 2026-11-28).
+      // (Not «مُّسَخَّرَٰتِۢ» الأعراف ٥٤, «بالإدغام» alone: the source's mark of
+      // the word merged into; no ta into a ba.)
+      final mergedInto =
+          how != 'بالإدغام' &&
+          rows.any(
+            (r) =>
+                r[7] == 'idgham_kabir' &&
+                r[3] == 2 &&
+                r[0] == w.s &&
+                r[1] == w.a &&
+                r[2] == w.w - 1,
+          );
+      final ownRow = rows.any((r) => r[0] == w.s && r[1] == w.a && r[2] == w.w);
+      if (told.contains(_key(w.s, w.a, w.w)) && !(mergedInto && !ownRow)) {
+        continue;
+      }
       final n = next(w);
       if (n != null && told.contains(_key(n.s, n.a, n.w))) {
         // The small idgham told it already (قَد سَّمِعَ).
@@ -382,7 +409,43 @@ Map<String, int> buildAbuAmrUsul(
       final w = index[_key(v[0], v[1], v[2])];
       if (w == null) continue;
       final m = sakin.firstMatch(w.t);
-      if (m == null) continue;
+      if (m == null) {
+        // Hafs's hamza moving, the others' still (دَأَبٗا، دَأۡبٗا): their farsh
+        // with his hamza changed, and his ibdal under its asl (يوسف ٤٧; the
+        // user, 2026-11-28).
+        final at = _key(w.s, w.a, w.w);
+        if (told.contains(at)) continue;
+        for (final r in _verifiedOrder) {
+          final x = (sources.verified[r]![at] ?? const <List>[])
+              .where((x) => x[5] == 'f' && x[3] == 1)
+              .firstOrNull;
+          final still = x == null ? null : sakin.firstMatch('${x[4]}');
+          if (still == null) continue;
+          final (letter, name) = letters[still[1]]!;
+          final text = '${x![4]}'.replaceRange(
+            still.start,
+            still.end,
+            '${still[1]}${still[2]}$letter',
+          );
+          put(
+            row(w.s, w.a, w.w, 1, text, 'f', '${x![6]}', '', {'farshFrom': r}),
+          );
+          rows.add(
+            row(
+              w.s,
+              w.a,
+              w.w,
+              1,
+              text,
+              'h',
+              'بإبدال الهمزة $name',
+              'ibdal_single',
+            ),
+          );
+          break;
+        }
+        continue;
+      }
       final (letter, name) = letters[m[1]]!;
       // The seat of the hamza drops before the letter (يَأۡكُلُ → يَاكُلُ).
       final text = w.t.replaceRange(m.start, m.end, '${m[1]}${m[2]}$letter');
@@ -607,20 +670,13 @@ Map<String, int> buildAbuAmrUsul(
   // user, 2026-11-28); across an ayah's end, as «ٱلرَّحِيمِ ۝ مَّلِكِ».
   if (susi) {
     const letter = {'النون': 'ن', 'الراء': 'ر', 'التاء': 'ت', 'اللام': 'ل'};
-    const into = {
-      'ن': 'ن',
-      'ر': 'رل',
-      'ت': 'تث',
-      'ل': 'لر',
-    };
+    const into = {'ن': 'ن', 'ر': 'رل', 'ت': 'تث', 'ل': 'لر'};
     String bare(String t) =>
         t.replaceAll(RegExp('[ً-ٰۖ-ۭ]'), '').replaceAll('ٱ', 'ا');
     for (final v in raw) {
       if (v[5] != 'f' || v[3] != 1) continue;
       // Its imala told with it, under its own chapter (بالإمالة وإسكان النون).
-      final m = RegExp(
-        r'^ب(?:الإمالة و)?إسكان (\S+)$',
-      ).firstMatch('${v[6]}');
+      final m = RegExp(r'^ب(?:الإمالة و)?إسكان (\S+)$').firstMatch('${v[6]}');
       final l = m == null ? null : letter[m[1]];
       if (l == null) continue;
       final w = index[_key(v[0], v[1], v[2])];
@@ -646,13 +702,46 @@ Map<String, int> buildAbuAmrUsul(
       }
       final context = {'context': '${w.t} ${first.t}'};
       if (next != null) {
-        put(row(w.s, w.a, w.w, 2, '', 'u', 'بالإدغام الكبير وصلاً',
-            'idgham_kabir', context));
+        put(
+          row(
+            w.s,
+            w.a,
+            w.w,
+            2,
+            '',
+            'u',
+            'بالإدغام الكبير وصلاً',
+            'idgham_kabir',
+            context,
+          ),
+        );
       } else {
-        put(row(w.s, w.a, w.w, 1, '', 'u', 'بالإدغام الكبير وصلاً',
-            'idgham_kabir', context));
-        rows.add(row(first.s, first.a, 0, 1, '', 'u', 'بالإدغام الكبير وصلاً',
-            'idgham_kabir', {...context, 'noBand': true}));
+        put(
+          row(
+            w.s,
+            w.a,
+            w.w,
+            1,
+            '',
+            'u',
+            'بالإدغام الكبير وصلاً',
+            'idgham_kabir',
+            context,
+          ),
+        );
+        rows.add(
+          row(
+            first.s,
+            first.a,
+            0,
+            1,
+            '',
+            'u',
+            'بالإدغام الكبير وصلاً',
+            'idgham_kabir',
+            {...context, 'noBand': true},
+          ),
+        );
       }
     }
   }
@@ -991,11 +1080,26 @@ Map<String, int> buildAbuAmrUsul(
       }
       final first = index[_key(s, a + 1, 0)]!;
       final context = {'context': '${last.t} ${first.t}'};
-      put(row(s, a, last.w, 1, '', 'u', 'بالإدغام الكبير وصلاً',
-          'idgham_kabir', context));
+      put(
+        row(
+          s,
+          a,
+          last.w,
+          1,
+          '',
+          'u',
+          'بالإدغام الكبير وصلاً',
+          'idgham_kabir',
+          context,
+        ),
+      );
       // The next ayah's word told with it, not apart (its farsh kept).
-      rows.add(row(s, a + 1, 0, 1, '', 'u', 'بالإدغام الكبير وصلاً',
-          'idgham_kabir', {...context, 'noBand': true}));
+      rows.add(
+        row(s, a + 1, 0, 1, '', 'u', 'بالإدغام الكبير وصلاً', 'idgham_kabir', {
+          ...context,
+          'noBand': true,
+        }),
+      );
     }
   }
 
@@ -1016,14 +1120,24 @@ Map<String, int> buildAbuAmrUsul(
         (m) => m[1]!,
       );
       rows.remove(r);
-      put(row(r[0], r[1], r[2], 1, kabir, 'u', 'بالإدغام الكبير',
-          'idgham_kabir'));
+      put(
+        row(r[0], r[1], r[2], 1, kabir, 'u', 'بالإدغام الكبير', 'idgham_kabir'),
+      );
       final rest = how.substring(0, how.length - merged.length).trim();
       if (rest.endsWith(' و')) {
         // Its own farsh besides (بالنون): the word unmerged.
-        put(row(r[0], r[1], r[2], 1,
-            kabir.replaceFirst(RegExp('قك[ًٌٍَُِّ]+'), 'قَكُ'), 'f',
-            rest.substring(0, rest.length - 2), ''));
+        put(
+          row(
+            r[0],
+            r[1],
+            r[2],
+            1,
+            kabir.replaceFirst(RegExp('قك[ًٌٍَُِّ]+'), 'قَكُ'),
+            'f',
+            rest.substring(0, rest.length - 2),
+            '',
+          ),
+        );
       }
     }
   }
@@ -1035,9 +1149,7 @@ Map<String, int> buildAbuAmrUsul(
     if (r[5] == 'h' &&
         '${r[7]}'.isEmpty &&
         '${r[6]}'.startsWith('بزيادة الهمزة') &&
-        '${r[4]}'
-            .replaceAll(RegExp('[ً-ٰٓ-ٕۖ-ۭ]'), '')
-            .contains('زكرياء')) {
+        '${r[4]}'.replaceAll(RegExp('[ً-ٰٓ-ٕۖ-ۭ]'), '').contains('زكرياء')) {
       r[7] = 'hamza_zaida';
     }
   }

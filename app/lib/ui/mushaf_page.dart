@@ -4628,7 +4628,25 @@ List<Variant> _otherBodies(
     if (s.compareHafs) hafsId,
   }.where((id) => id != s.displayed),
   told,
-);
+).where((v) => !_abuAmrAlike(variants, s, v)).toList();
+
+/// The other narrator of Abu 'Amr beside the one shown, reading the word
+/// alike but for al-Susi's ibdal (نُؤۡتِيهِمۡ، نُوتِيهِمۡ): no row of his, the
+/// ibdal told under its asl below (the user, 2026-11-28).
+bool _abuAmrAlike(VariantRepository variants, ReaderSettings s, Variant v) {
+  const abuAmr = {'duri_abuamr', 'susi'};
+  if (!abuAmr.contains(s.displayed) ||
+      !abuAmr.contains(v.riwayaId) ||
+      v.riwayaId == s.displayed ||
+      v.isUsul) {
+    return false;
+  }
+  return variants.at([s.displayed!], v.surah, v.ayah, v.word).any((own) {
+    if (own.isUsul || own.description != v.description) return false;
+    final (duri, susi) = v.riwayaId == 'susi' ? (own, v) : (v, own);
+    return duri.text == susi.text || _bySusiIbdal(duri, susi);
+  });
+}
 
 /// Abu 'Amr's iskan of «يَأۡمُرُكُمۡ، بَارِئِكُمۡ» and their like, al-Duri's
 /// ikhtilas his second face: both narrators chosen, one line for Abu 'Amr,
@@ -4697,49 +4715,74 @@ bool _bySusiIbdal(Variant duri, Variant susi) {
       seatless(duri.text) == seatless(susi.text);
 }
 
-/// Abu 'Amr's farsh read alike by both, al-Susi's word with his ibdal
-/// (نُؤۡتِهۡ، نُوتِهۡ): both narrators chosen, one line, al-Duri's word,
-/// «بإسكان الهاء، مع الإبدال للسوسي» (the user, 2026-11-27).
+/// The readers who change a still hamza: al-Susi and Abu Ja'far.
+const _ibdalReaders = {'susi', 'ibn_wardan', 'ibn_jammaz'};
+
+/// A farsh read alike, al-Susi's or Abu Ja'far's word with the hamza
+/// changed (نُؤۡتِهۡ، نُوتِهۡ؛ دَأۡبٗا، دَابٗا): one line, the hamza's word,
+/// «بإسكان الهمزة، مع الإبدال لأبي جعفر والسوسي»; the ibdal kept under its asl
+/// below (the user, 2026-11-27, 2026-11-28).
 List<Variant> _abuAmrIbdal(List<Variant> rows) {
-  for (final duri in rows.where(
-    (v) => v.riwayaId == 'duri_abuamr' && !v.isUsul,
+  for (final changed in rows.where(
+    (v) => _ibdalReaders.contains(v.riwayaId) && !v.isUsul,
   )) {
-    final susi = rows
+    final base = rows
         .where(
           (v) =>
-              v.riwayaId == 'susi' &&
+              !_ibdalReaders.contains(v.riwayaId) &&
               !v.isUsul &&
-              v.word == duri.word &&
-              v.description == duri.description &&
-              _bySusiIbdal(duri, v),
+              v.word == changed.word &&
+              v.count == changed.count &&
+              v.description == changed.description &&
+              _bySusiIbdal(v, changed),
         )
         .firstOrNull;
-    if (susi == null) continue;
+    if (base == null) continue;
+    bool isChanged(Variant v) =>
+        _ibdalReaders.contains(v.riwayaId) &&
+        !v.isUsul &&
+        v.word == changed.word &&
+        v.count == changed.count &&
+        v.text == changed.text &&
+        v.description == changed.description;
+    final who = {
+      for (final v in rows)
+        if (isChanged(v)) v.riwayaId,
+    };
+    final abuJafar = who.containsAll(const ['ibn_wardan', 'ibn_jammaz'])
+        ? 'لأبي جعفر'
+        : who.contains('ibn_wardan')
+        ? 'لابن وردان'
+        : who.contains('ibn_jammaz')
+        ? 'لابن جماز'
+        : null;
+    final names = [?abuJafar, if (who.contains('susi')) 'للسوسي'];
+    final told = '${base.description}، مع الإبدال ${names.join(' و')}';
     Variant as(Variant v) => Variant(
       riwayaId: v.riwayaId,
       surah: v.surah,
       ayah: v.ayah,
       word: v.word,
       count: v.count,
-      text: duri.text,
+      text: base.text,
       kind: v.kind,
-      description: '${duri.description}$_withSusiIbdal',
+      description: told,
       rule: v.rule,
       certified: v.certified,
       stopOnly: v.stopOnly,
       hamesh: v.hamesh,
     );
-    // Those who read it as al-Duri told with them in one line (أبو عمرو
-    // وحمزة وخلف «يُؤۡتِيهِ بالياء، مع الإبدال للسوسي»; the user, 2026-11-28).
+    // Those who read it as the hamza's word told with them in one line
+    // (أبو عمرو وحمزة وخلف «يُؤۡتِيهِ بالياء، مع الإبدال للسوسي»).
     bool alike(Variant v) =>
-        identical(v, duri) ||
-        identical(v, susi) ||
-        !v.isUsul &&
-            v.word == duri.word &&
-            v.count == duri.count &&
-            v.text == duri.text &&
-            v.description == duri.description;
-    return [for (final v in rows) alike(v) ? as(v) : v];
+        isChanged(v) ||
+        !_ibdalReaders.contains(v.riwayaId) &&
+            !v.isUsul &&
+            v.word == base.word &&
+            v.count == base.count &&
+            v.text == base.text &&
+            v.description == base.description;
+    return _abuAmrIbdal([for (final v in rows) alike(v) ? as(v) : v]);
   }
   return rows;
 }
@@ -4799,7 +4842,14 @@ List<HameshEntry> _entriesOf(
       final m = _readingsAt(variants, settings, ayah, w);
       // Usul are told once by their colour, in the page's key; beside the
       // farsh, only what the certified source states.
-      final own = m.shown.where((v) => v.word == w && v.inHamesh).toList();
+      final own = m.shown
+          .where(
+            (v) =>
+                v.word == w &&
+                v.inHamesh &&
+                !_abuAmrAlike(variants, settings, v),
+          )
+          .toList();
       final starting = _hafsAgainstIkhtilas(
         _abuAmrIbdal(
           _abuAmrIskan([

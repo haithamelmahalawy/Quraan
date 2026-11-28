@@ -45,7 +45,8 @@ void main() {
     surahs,
   );
 
-  test('«زَكَرِيَّآءُ» with its hamza cites its own bayt, not Nafi''s', () {
+  test('«زَكَرِيَّآءُ» with its hamza cites its own bayt, not Nafi'
+      's', () {
     for (final id in ['duri_abuamr', 'susi', 'shubah', 'ibn_dhakwan']) {
       final r = ref(
         id,
@@ -6573,7 +6574,7 @@ void main() {
             text: 'فَتَثَبَّتُواْ',
             kind: VariantKind.farsh,
             description:
-                'بفاء ثم تاء ثم ثاء ثم باء مفتوحة ثم تاء مضمومة ثم واو',
+                'بفاء ثم تاء ثم ثاء ثم باء مفتوحة مشددة ثم تاء مضمومة ثم واو',
           ),
           'فَتَبَيَّنُواْ',
           s,
@@ -6818,21 +6819,27 @@ void main() {
     }
   });
 
-  // Abu Ja'far's «يُكۡذِبُونَكَ» (الأنعام ٣٣), light as his asl: the Durrah's
-  // 105 «... وَيُكْذِبُ أُصِّلَا» (the user, 2026-11-14).
-  test("Abu Ja'far's yukdhibunaka cites the Durrah's 105", () async {
+  // Abu Ja'far's «يُكَذِّبُونَكَ» (الأنعام ٣٣) as Hafs: «وَتَحْتُ اشْدُدْ ... حُزْ إِذْ
+  // وَيُكْذِبُ» (الدرة ١٠٥), the tashdid; only Nafi' and al-Kisa'i read it light
+  // (the user, 2026-11-28).
+  test("Abu Ja'far reads yukadhdhibunaka as Hafs, no farsh", () async {
     final variants = await VariantRepository.discover();
-    await variants.ensureLoaded(['ibn_wardan', 'ibn_jammaz']);
+    await variants.ensureLoaded(['ibn_wardan', 'ibn_jammaz', 'qalun']);
     for (final id in ['ibn_wardan', 'ibn_jammaz']) {
-      final v = variants
-          .at([id], 6, 33, 8)
-          .where((v) => v.word == 8 && !v.isUsul)
-          .single;
-      expect(v.description, 'بإسكان الكاف وتخفيف الذال', reason: id);
-      final r = manzumat.referenceOf(v, 'يُكَذِّبُونَكَ', 6, surahs);
-      expect(r.poem, Poem.durrah, reason: id);
-      expect(r.mention, {105}, reason: id);
+      expect(
+        variants.at([id], 6, 33, 8).where((v) => v.word == 8 && !v.isUsul),
+        isEmpty,
+        reason: id,
+      );
     }
+    expect(
+      variants
+          .at(['qalun'], 6, 33, 8)
+          .where((v) => v.word == 8)
+          .single
+          .description,
+      'بإسكان الكاف وتخفيف الذال',
+    );
   });
 
   // «إِنَّهُۥ ... فَإِنَّهُۥ» (الأنعام ٥٤): the Durrah's 106 «وَحُزْ فَتْحَ إِنَّهْ مَعْ

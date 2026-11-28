@@ -606,7 +606,7 @@ Map<String, int> buildYaqubUsul(Map quran, Map data, String id) {
         'first_sakin',
         'بضم واو أو للتخلص من التقاء الساكنين قبل فعل يُبدأ بهمزة مضمومة',
         39,
-        text: w.t.replaceFirst(RegExp(r'و[ْۡ]'), 'وُ'),
+        text: w.t.replaceFirst(RegExp(r'و[ْۡ]|وِ'), 'وُ'),
         context: '${w.t} ${next.t}',
       );
     }

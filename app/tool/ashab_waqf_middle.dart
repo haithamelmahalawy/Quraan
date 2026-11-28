@@ -425,6 +425,25 @@ const _ordinals = ['الأولى', 'الثانية', 'الثالثة'];
 /// «الأولى: التحقيق، وهو المقدّم، أو إبدالها ياءً مفتوحة؛ والثانية: …»,
 /// then how many faces they make together.
 String _byHamza(List<List<String>> parts) {
+  // The madds kept alike (هَٰٓؤُلَآءِ وأمثالها): the second's rawm with the
+  // madd barred when the first is eased with the qasr, and the reverse (the
+  // user, 2026-11-28); still told among the faces counted.
+  const eased = 'تسهيلها بين بين مع ';
+  const rawm = 'تسهيلها بالروم مع ';
+  const why = 'لمراعاة التسوية بين المدود';
+  parts = [...parts];
+  for (var i = 1; i < parts.length; i++) {
+    final before = parts.take(i).expand((p) => p).toSet();
+    parts[i] = [
+      for (final f in parts[i])
+        if (f == '$rawmالمد' && before.contains('$easedالقصر'))
+          '$f (ممتنع عند تسهيل ${_ordinals[i - 1]} مع القصر $why)'
+        else if (f == '$rawmالقصر' && before.contains('$easedالمد'))
+          '$f (ممتنع عند تسهيل ${_ordinals[i - 1]} مع المد $why)'
+        else
+          f,
+    ];
+  }
   final told = [
     for (final (i, p) in parts.indexed) '${_ordinals[i]}: ${p.join('، أو ')}',
   ].join('؛ و');
@@ -432,7 +451,20 @@ String _byHamza(List<List<String>> parts) {
   int count(List<String> p) =>
       p.fold(0, (n, f) => n + (f.contains('مع المد أو القصر') ? 2 : 1));
   final n = parts.fold(1, (n, p) => n * count(p));
-  return n < 2 ? told : '$told؛ فذلك ${_facesCount(n)}';
+  if (n < 2) return told;
+  // Each barred face with one face of the hamza before it: «خمسة عشر وجهًا
+  // (ثلاثة عشر معمول بها ووجهان ممتنعان)» (the user, 2026-11-28).
+  final barred = parts
+      .expand((p) => p)
+      .where((f) => f.contains('(ممتنع'))
+      .length;
+  if (barred == 0) return '$told؛ فذلك ${_facesCount(n)}';
+  final used = _facesCount(n - barred)
+      .replaceFirst(RegExp(r' (وجهًا|أوجه)$'), '');
+  final barredTold = barred == 2
+      ? 'ووجهان ممتنعان'
+      : 'و${_facesCount(barred)} ممتنعة';
+  return '$told؛ فذلك ${_facesCount(n)} ($used معمول بها $barredTold)';
 }
 
 String _facesCount(int n) => switch (n) {
