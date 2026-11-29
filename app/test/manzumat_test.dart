@@ -45,6 +45,31 @@ void main() {
     surahs,
   );
 
+  test("Warsh's ذوات الياء by khulf cite 314, the stilled lam 361", () {
+    expect(
+      ref(
+        'warsh',
+        2,
+        'بِٱلۡهُدَىٰ',
+        text: 'بِالْهُد۪ىٰ',
+        description: 'بالتقليل بخلف، والتقليل مقدم',
+        kind: VariantKind.usul,
+      ).mention,
+      {314},
+    );
+    expect(
+      ref(
+        'warsh',
+        2,
+        'يُوصَلَ',
+        description: 'بتغليظ اللام وصلًا، وله وقفًا الوجهان التغليظ والترقيق',
+        rule: 'taghliz',
+        kind: VariantKind.usul,
+      ).mention,
+      {359, 360, 361},
+    );
+  });
+
   test('«زَكَرِيَّآءُ» with its hamza cites its own bayt, not Nafi'
       's', () {
     for (final id in ['duri_abuamr', 'susi', 'shubah', 'ibn_dhakwan']) {
@@ -2908,8 +2933,8 @@ void main() {
         expect(
           nabiyyin.description,
           id == 'warsh'
-              ? 'بزيادة الهمزة وإسكان الياء مخففة وحذف الياء مع ثلاثة البدل'
-              : 'بزيادة الهمزة وإسكان الياء مخففة وحذف الياء',
+              ? 'بحذف الياء المشددة وإضافة همزة بعد الياء الساكنة مع ياء مدية بعد الهمزة مع ثلاثة البدل'
+              : 'بحذف الياء المشددة وإضافة همزة بعد الياء الساكنة مع ياء مدية بعد الهمزة',
         );
         // Its small ya after the hamza, apart from it.
         expect(nabiyyin.text, matches(RegExp('ـ[ِٕ]+ـۧ')), reason: id);

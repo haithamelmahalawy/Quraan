@@ -1599,6 +1599,17 @@ class Manzumat {
   Set<int> _reviewedVerses(Poem poem, Variant v, String hafs) {
     final kabir = _abuAmrKabir(poem, v, hafs);
     if (kabir.isNotEmpty) return kabir;
+    // Warsh's ذوات الياء, by khulf, the taqlil preferred: «... وَذَوَاتِ الْيَا لَهُ
+    // الْخُلْفُ جُمِّلَا» (314); at the head of an ayah with its ha, «غَيْرَ مَاهَا
+    // فِيهِ» (315) beside it (the user, 2026-11-29).
+    if (poem == Poem.shatibiyya &&
+        v.riwayaId == 'warsh' &&
+        v.isImala &&
+        v.description.contains('والتقليل مقدم')) {
+      return const {79, 91}.contains(v.surah) && v.text.contains('هَا')
+          ? {314, 315}
+          : {314};
+    }
     // The ya of the speaker opened before a hamza with a fatha (إِنِّيَ أَعۡلَمُ)
     // by Nafi', Ibn Kathir and Abu 'Amr: «فَتِسْعُونَ مَعْ هَمْزٍ بِفَتْحٍ وَتِسْعُهَا
     // سَمَا فَتْحُهَا إِلَّا مَوَاضِعَ هُمَّلَا» (390) (the user, 2026-11-26).
@@ -3893,7 +3904,14 @@ class Manzumat {
           // ذِكْرًا وسِتْرًا وبابه: «وَتَفْخِيمُهُ ذِكْرًا وَسِتْرًا وَبَابَهُ».
           return v.description.contains('تفخيم') ? {346} : {343, 344};
         case 'taghliz':
-          return {359, 360};
+          // طال and the lam stilled at the stop (يُوصَلَ): «وَفي طَالَ خُلْفٌ ...
+          // وَعِنْدَماَ يُسَكَّنُ وَقْفاً وَالمُفَخَّمُ فُضِّلَا» (361).
+          // With the taqlil at the stop (مُصَلّٗى): «وَحُكْمُ ذَوَاتِ الْياَءِ مِنْهاَ
+          // كَهذِهِ» (362).
+          if (v.description.contains('ولم يقلل')) return {359, 360, 362};
+          return RegExp('وقفًا|وترقيقها').hasMatch(v.description)
+              ? {359, 360, 361}
+              : {359, 360};
         case 'tasheel_word':
           return v.usulWays.length == 1 ? {183} : {183, 184};
         case 'tasheel_pair':

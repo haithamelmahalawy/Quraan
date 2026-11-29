@@ -14,7 +14,7 @@ String _bare(String t) => t.replaceAll(RegExp('[ً-ٰٟۖ-ۭـ]'), '');
 bool _ofBab(String hafs) => RegExp('نبي|نبو').hasMatch(_bare(hafs));
 
 final _told = RegExp(
-  r'زيادة الهمزة|^بالهمز|^بصلة ميم الجمع والهمز|إبدال الياء همزة',
+  r'زيادة الهمزة|إضافة همزة|^بالهمز|^بصلة ميم الجمع والهمز|إبدال الياء همزة',
 );
 
 /// Nafi''s and Abu Ja'far's «وَٱلصَّٰبِـِٔينَ، وَٱلصَّٰبِـُٔونَ» without the hamza:
@@ -212,6 +212,11 @@ void applyHamzaZaida(String id, Map quran, List rows) {
     if (_bare(words[key]!).contains('أنبيا')) {
       how = how.replaceFirst(RegExp(r'^بالهمز$'), 'بإبدال الياء همزة');
     }
+    // «ٱلنَّبِيٓـِٕـۧنَ» told letter by letter (the user, 2026-11-29).
+    how = how.replaceFirst(
+      'بزيادة الهمزة وإسكان الياء مخففة وحذف الياء',
+      'بحذف الياء المشددة وإضافة همزة بعد الياء الساكنة مع ياء مدية بعد الهمزة',
+    );
     if (id == 'warsh' && badal.contains(key)) how = '$how مع ثلاثة البدل';
     while (v.length < 8) {
       v.add('');

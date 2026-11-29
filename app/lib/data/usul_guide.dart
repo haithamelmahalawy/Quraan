@@ -583,6 +583,10 @@ String _singleHamzaKind(Variant v, String hafs) {
   if (v.rule == 'ha_antum') return 'الهمز المتحرك';
   if (v.rule == 'hamza_mutatarrif') return 'الهمز المتطرف';
   // Nafi''s «ٱلنَّبِيٓءُ» and its bab, Warsh's too.
+  // «أَنۢبِئَآءَ»: its ya made a hamza, under the ibdal (the user, 2026-11-29).
+  if (v.rule == 'hamza_zaida' && v.description.contains('إبدال الياء همزة')) {
+    return 'إبدال الياء همزة';
+  }
   if (v.rule == 'hamza_zaida') return 'زيادة الهمزة';
   // «وَٱلصَّٰبِـِٔينَ» without it, for Nafi' and Abu Ja'far.
   if (v.rule == 'hamza_hadhf') return 'حذف الهمزة';

@@ -114,6 +114,11 @@ List<String> usulOf(Variant v) {
   if (v.rule == 'hamza_mutatarrif') return ['الهمز المفرد (الهمز المتطرف)'];
   if (v.rule == 'hamza_hadhf') return ['الهمز المفرد (حذف الهمزة)'];
   // «ٱلنَّبِيٓءُ» and its bab, for Warsh as for Qalun.
+  // «أَنۢبِئَآءَ»: its ya made a hamza, told under the ibdal (the user,
+  // 2026-11-29).
+  if (v.rule == 'hamza_zaida' && d.contains('إبدال الياء همزة')) {
+    return [_singleHamzaIbdal];
+  }
   if (v.rule == 'hamza_zaida') {
     return [
       'الهمز المفرد (زيادة الهمزة)',

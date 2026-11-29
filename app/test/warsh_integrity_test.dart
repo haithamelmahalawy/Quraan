@@ -552,8 +552,11 @@ void main() {
                 .firstOrNull
                 ?.text;
             final written = marked ?? rawSource;
+            // His taqlil drawn with the diamond (the user, 2026-11-29): the
+            // source's dot.
+            final drawn = (shown?.text ?? '').replaceAll(taqlilSign, imalaSign);
             expect(
-              shown?.text ?? '',
+              drawn,
               last ??
                   (eased
                       ? ayah.words[w]
@@ -566,7 +569,7 @@ void main() {
             // archived source; all other letters and marks remain exact.
             (actual[ayah.surah] ??= StringBuffer()).write(
               marked == null && !eased && !zaida && last == null
-                  ? shown?.text ?? ''
+                  ? drawn
                   : rawSource,
             );
             words++;

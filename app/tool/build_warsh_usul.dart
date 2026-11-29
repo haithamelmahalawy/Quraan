@@ -692,7 +692,91 @@ Map<String, int> correctWarshUsul(
     }
     return 0;
   });
+  warshDhawatYaKhulf(quran, variants);
   return counts;
+}
+
+/// Warsh's ذوات الياء read by khulf, the taqlil preferred: «... وَذَوَاتِ الْيَا
+/// لَهُ الْخُلْفُ جُمِّلَا» (314) (the user, 2026-11-29). Not the ra's (taqlil
+/// alone), the heads of the ayat of the eleven surahs without a ha (315), nor
+/// the opening letters.
+void warshDhawatYaKhulf(Map quran, List variants) {
+  const khulf = 'بخلف، والتقليل مقدم';
+  const ruus = {20, 53, 70, 75, 79, 80, 87, 91, 92, 93, 96};
+  final marks = RegExp('[ً-ٰٟۖ-ۭـ]');
+  final ayahs = <String, List<String>>{
+    for (final a in quran['ayahs'] as List)
+      '${a[0]}:${a[1]}': [
+        for (final w in (a[4] as String).split(RegExp(r'\s+')))
+          if (w.isNotEmpty && !RegExp(r'^[ۖ-ۭ]+$').hasMatch(w)) w,
+      ],
+  };
+  bool dhawatYa(List r) {
+    final words = ayahs['${r[0]}:${r[1]}'] ?? const <String>[];
+    final w = r[2] as int;
+    final hafs = w < words.length ? words[w] : '';
+    final t = r[4] as String;
+    // حمٓ، الٓرۚ: their letters, not a word.
+    if (w == 0 &&
+        r[1] == 1 &&
+        hafs.contains('ٓ') &&
+        !RegExp('[َ-ِ]').hasMatch(hafs)) {
+      return false;
+    }
+    // The ra leaned (ذِكۡرَىٰ، رَءَا), or before the kasra of a ra
+    // (ٱلنَّارِ، أَبۡصَٰرِهِمۡ، ٱلۡكَٰفِرِينَ).
+    if (RegExp('ر[ً-ْٰ]*۪').hasMatch(t) ||
+        RegExp('ك[^ء-ي]*۪[^ء-ي]*ا?ف[^ء-ي]*ر').hasMatch(t)) {
+      return false;
+    }
+    String? letter;
+    String after;
+    final i = t.lastIndexOf('۪');
+    if (i > 0) {
+      var j = i - 1;
+      while (j >= 0 && RegExp('[ً-ْٰۡـ]').hasMatch(t[j])) {
+        j--;
+      }
+      letter = j >= 0 ? t[j] : null;
+      after = t.substring(i + 1).replaceAll(marks, '');
+    } else {
+      final bare = hafs.replaceAll(marks, '');
+      final m =
+          RegExp(r'(.)([ىا])$').firstMatch(bare) ??
+          RegExp(r'(.)(ى)[^ى]*$').firstMatch(bare);
+      if (m == null) return true;
+      letter = m[1];
+      after = m[2]!;
+    }
+    if (letter == 'ر' || RegExp('^ا?ر').hasMatch(after)) return false;
+    final last = w == words.length - 1;
+    final withHa = RegExp(r'ه[اآ]?$')
+        .hasMatch((t.isNotEmpty ? t : hafs).replaceAll(marks, ''));
+    return !(ruus.contains(r[0]) && last && !withHa);
+  }
+
+  for (final raw in variants) {
+    final r = raw as List;
+    final d = r[6] as String;
+    // The usul, and a hamza's rule told with it (ٱلۡأُولَىٰ «بنقل حركة الهمزة
+    // إلى اللام، بالتقليل»); not the book's farsh (أَلۡهَىٰكُمُ).
+    if (r[5] != 'u' && !(r[5] == 'h' && r.length > 7 && '${r[7]}'.isNotEmpty)) {
+      continue;
+    }
+    if (!d.contains('تقليل') ||
+        d.contains('والتقليل مقدم') && d.contains('بخلف') ||
+        RegExp('^بتقليل|^بخلف|تغليظ').hasMatch(d) ||
+        !dhawatYa(r)) {
+      continue;
+    }
+    if (d == 'بالتقليل، وله الفتح والتقليل والتقليل مقدم') {
+      r[6] = 'بالتقليل $khulf';
+    } else if (RegExp(r'بالتقليل بخلف( عنه)?$').hasMatch(d)) {
+      r[6] = d.replaceFirst(RegExp(r'بخلف( عنه)?$'), khulf);
+    } else if (RegExp(r'التقليل( وقفًا)?$').hasMatch(d)) {
+      r[6] = '$d $khulf';
+    }
+  }
 }
 
 String _ibdal(String letter, int length) =>

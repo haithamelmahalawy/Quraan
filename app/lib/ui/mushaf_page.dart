@@ -38,6 +38,22 @@ import 'word_swap.dart';
 
 typedef WordTap = void Function(Ayah ayah, int word);
 
+/// A chapter's title in the band: «مد البدل» with its three faces (the user,
+/// 2026-11-29).
+const _israilNote = 'ملحوظة: كلمة إسرائيل: لا ترقق راؤه لأنه اسم أعجمي';
+
+/// Hafs's «إِسۡرَٰٓءِيلَ», with a letter before it or not.
+bool isIsrail(String word) =>
+    word.replaceAll(RegExp('[^ء-ي]'), '').contains(RegExp('سر.?ءيل'));
+
+/// A word's letters alone, its marks and its alif maqsura's dots aside.
+String _lettersOf(String word) =>
+    word.replaceAll(RegExp('[^ء-ي]'), '').replaceAll('ى', 'ي');
+
+String _chapterTitle(String label) => label == 'مد البدل'
+    ? 'مد البدل (تثليث البدل القصر - التوسط - الإشباع)'
+    : label;
+
 const _ashabSilah = {'qalun', 'bazzi', 'qunbul', 'ibn_wardan', 'ibn_jammaz'};
 
 /// The riwayat whose eased hamza is drawn on Hafs's word, the tasheel dot in
@@ -1807,9 +1823,22 @@ class _MushafPageState extends State<MushafPage>
           .firstOrNull;
       if (source.isEmpty) return null;
       // Warsh's complete text writes يَٰعِبَادِے with the ya in the word's body.
-      final written = base.any((v) => v.word == w && v.rule == 'ya_zaida')
+      var written = base.any((v) => v.word == w && v.rule == 'ya_zaida')
           ? withSmallYa(marked ?? source)
           : marked ?? source;
+      // Warsh's taqlil in his own text: the diamond, not the imala's dot
+      // (the user, 2026-11-29); not the sign under the wasl alif begun with
+      // kasra (اِ۪سْتَو۪ىٰ).
+      if (s.displayed == 'warsh' &&
+          base.any(
+            (v) =>
+                v.word == w &&
+                v.isImala &&
+                !v.fathPreferred &&
+                v.description.contains('تقليل'),
+          )) {
+        written = warshTaqlil(written);
+      }
       return (text: written, font: 'Hafs');
     }
     // The riwaya shown in place of Hafs: its reading takes the place of the
@@ -2341,13 +2370,14 @@ class _MushafPageState extends State<MushafPage>
             if (l.contains(imalaSign)) i,
         ];
       }
-      final signed = text.contains(imalaSign)
+      // Warsh's own text with the taqlil's diamond (the user, 2026-11-29).
+      final signed = text.contains(imalaSign) || text.contains(taqlilSign)
           ? letters
           : lettersOf(withImalaSign(text, v.text));
       if (signed.length != letters.length) return const [];
       return [
         for (final (i, l) in signed.indexed)
-          if (l.contains(imalaSign)) i,
+          if (l.contains(imalaSign) || l.contains(taqlilSign)) i,
       ];
     }
 
@@ -3807,6 +3837,16 @@ int? _withinWord(List<String> letters, (String, String)? into) {
       return i;
     }
   }
+  // In Hafs's text, read with the izhar (أَتَّخَذۡتُمۡ for Warsh's
+  // «اَتَّخَذتُّمْ»): the quiet letter and the one after it (the user,
+  // 2026-11-29).
+  for (var i = 0; i + 1 < letters.length; i++) {
+    if (letters[i].startsWith(into.$1) &&
+        RegExp('[ْۡ]').hasMatch(letters[i]) &&
+        letters[i + 1].startsWith(into.$2)) {
+      return i;
+    }
+  }
   return null;
 }
 
@@ -3961,6 +4001,13 @@ _Readings _readingsOf(
       !s.compareHafs &&
       {...s.selected, s.displayed}.length == 1;
   if (!alone) all.addAll(base.where((v) => v.isMarginNote));
+  // Warsh's «إِسۡرَٰٓءِيلَ» told below the page, under ترقيق الراء, not in the
+  // hamesh (the user, 2026-11-29).
+  all.removeWhere(
+    (v) =>
+        v.riwayaId == 'warsh' &&
+        RegExp('لا ترقق راؤه.*أعجمي').hasMatch('${v.description} ${v.bookHow}'),
+  );
   final shown = all
       .where(
         (v) =>
@@ -4187,6 +4234,18 @@ List<_UsulGroup> _usulNotes(
       }
     }
   }
+  // Warsh's «إِسۡرَٰٓءِيلَ»: not in the hamesh, but a note after the words of
+  // ترقيق الراء (the user, 2026-11-29).
+  if ({...s.selected, ?s.displayed}.contains('warsh') &&
+      s.kinds.contains(VariantKind.usul) &&
+      words.any((e) => isIsrail(e.$1.words[e.$2]))) {
+    (groups.values.where((g) => g.label == 'ترقيق الراء').firstOrNull ??
+            (groups['ترقيق الراء:'] = _UsulGroup(
+              'ترقيق الراء',
+              MushafColors.rule,
+            )))
+        .note = _israilNote;
+  }
   // «الوقف على الهمز» last, «السكت قبل الهمز» just before it, the others in
   // the order of the page (the user, 2026-11-18).
   int last(_UsulGroup g) => switch (usulGuideLabel(g.label)) {
@@ -4378,6 +4437,9 @@ class _UsulGroup {
   final Color color;
   final items = <String, _UsulItem>{};
   final ways = <String>{};
+
+  /// Told after its words (ترقيق الراء: «ملحوظة: كلمة إسرائيل ...»).
+  String? note;
 }
 
 /// The tasheel dot of Ashab al-Silah in [item]'s text, as on the page: the
@@ -5972,7 +6034,7 @@ class _UsulBox extends StatelessWidget {
                   const SizedBox(width: 4),
                   Flexible(
                     child: Text(
-                      '$chapter:',
+                      '${_chapterTitle(chapter)}:',
                       style: TextStyle(
                         fontSize: 10 * scale,
                         fontWeight: FontWeight.bold,
@@ -6308,7 +6370,7 @@ class _UsulBox extends StatelessWidget {
                   const SizedBox(width: 4),
                   Flexible(
                     child: Text(
-                      '${g.label}:',
+                      '${_chapterTitle(g.label)}:',
                       style: TextStyle(
                         fontSize: 9 * scale,
                         fontWeight: FontWeight.bold,
@@ -6345,6 +6407,12 @@ class _UsulBox extends StatelessWidget {
                     ),
                   ),
                 ],
+              ),
+            if (g.note != null)
+              Text(
+                g.note!,
+                key: const ValueKey('usul-note'),
+                style: TextStyle(fontSize: 8.5 * scale, color: g.color),
               ),
           ],
         ),
@@ -6442,6 +6510,20 @@ class _UsulBox extends StatelessWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         _usulWord(i, g.color),
+        // A word told more than once in the chapter, each by its own ruling:
+        // its ayah beside it (مُوسَىٰ - آية ٥١، مُوسَىٰ - آية ٥٣ (وقفًا فقط), the
+        // user, 2026-11-29). Not in the farsh.
+        if (_together(g.items.values)
+                .where((e) => _lettersOf(e.$1.text) == _lettersOf(i.text))
+                .length >
+            1)
+          Text(
+            ' - آية ${arabicDigits(i.ayah.number)}',
+            key: ValueKey(
+              'usul-ayah:${g.label}:${i.ayah.surah}:${i.ayah.number}:${i.word}',
+            ),
+            style: TextStyle(fontSize: 8.5 * scale, color: g.color),
+          ),
         // Right after the word, before what is told of it (عِمۡرَٰنَ (معًا)
         // (بخلف عنه), the user, 2026-11-21).
         if (places > 1) _togetherText(g, i, places),
@@ -6485,6 +6567,20 @@ class _UsulBox extends StatelessWidget {
                 readers == null ? ' ($d)' : ' ($d: $readers)',
                 style: TextStyle(fontSize: 9 * scale, color: g.color),
               ),
+        // The letters merged, beside the word under الإدغام (أَتَّخَذۡتُمۡ
+        // (بإدغام الذال في التاء), the user, 2026-11-29), by each reader if
+        // they differ.
+        if (g.label == 'الإدغام')
+          for (final (d, readers) in _descriptionsOf([
+            for (final v in i.readings)
+              if (v.bandNote.isEmpty &&
+                  RegExp(r'^بإدغام \S+ في \S+$').hasMatch(v.shownDescription))
+                v,
+          ]))
+            Text(
+              readers == null ? ' ($d)' : ' ($d: $readers)',
+              style: TextStyle(fontSize: 9 * scale, color: g.color),
+            ),
         // A naql told in words of its own (مِنِ ٱجۡلِ، مِلُ), not the bare rule.
         for (final d in {
           for (final v in i.readings)
@@ -6543,18 +6639,32 @@ class _UsulBox extends StatelessWidget {
             ' (بترك الصلة)',
             style: TextStyle(fontSize: 9 * scale, color: g.color),
           ),
-        // Warsh's taqlil of يُجَٰزِيٓ, read with another face.
+        // Warsh's taqlil read with another face, the taqlil preferred where
+        // told (ذوات الياء: ٱلۡهُدَىٰ (بخلف والتقليل المقدم), the user, 2026-11-29).
         if (i.readings.any(
           (v) =>
               v.riwayaId == 'warsh' &&
               v.isImala &&
-              v.description.contains('بخلف'),
+              v.description.contains('بخلف') &&
+              !v.description.contains('والتقليل مقدم'),
         ))
           Text(
             ' (بخلف)',
             style: TextStyle(fontSize: 9 * scale, color: g.color),
           ),
-        // بَنَىٰهَا and its neighbours, with the fath.
+        // Warsh's ra leaned (ٱشۡتَرَىٰهُ): its ra thin with it (the user,
+        // 2026-11-29).
+        if (g.label == 'التقليل' &&
+            i.readings.any(
+              (v) =>
+                  v.riwayaId == 'warsh' &&
+                  v.isImala &&
+                  RegExp('ر[ً-ْٰ]*۪').hasMatch(v.text),
+            ))
+          Text(
+            ' (مع ترقيق الراء)',
+            style: TextStyle(fontSize: 9 * scale, color: g.color),
+          ),
         if (i.readings.any(
           (v) =>
               v.riwayaId == 'warsh' &&
@@ -6562,7 +6672,26 @@ class _UsulBox extends StatelessWidget {
               v.description.contains('والتقليل مقدم'),
         ))
           Text(
-            ' (له الفتح والتقليل والتقليل مقدم)',
+            ' (بخلف والتقليل المقدم)',
+            style: TextStyle(fontSize: 9 * scale, color: g.color),
+          ),
+        // Its lam thick in joining, and at the stop read with the fath alone
+        // (مُصَلّٗى: «وَحُكْمُ ذَوَاتِ الْياَءِ مِنْهاَ كَهذِهِ» (362), the user,
+        // 2026-11-29).
+        if (i.readings.any(
+          (v) => v.rule == 'taghliz' && v.description.contains('ولم يقلل'),
+        ))
+          Text(
+            ' (وصلًا ووقفًا إذا فتح ولم يقلل حيث لا يجتمع التغليظ مع التقليل)',
+            style: TextStyle(fontSize: 9 * scale, color: g.color),
+          ),
+        // A final lam made thick in joining, both faces at the stop (يُوصَلَ،
+        // فَصَلَ، ظَلَّ: «وَعِنْدَماَ يُسَكَّنُ وَقْفاً» (361), the user, 2026-11-29).
+        if (i.readings.any(
+          (v) => v.rule == 'taghliz' && v.description.contains('وله وقفًا'),
+        ))
+          Text(
+            ' (وصلًا وله وقفًا الوجهان التغليظ والترقيق)',
             style: TextStyle(fontSize: 9 * scale, color: g.color),
           ),
         // Its two faces (ذِكۡرًا، سِتۡرًا، إِمۡرًا).

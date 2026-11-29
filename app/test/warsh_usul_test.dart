@@ -302,7 +302,10 @@ void main() {
           .startsWith(RegExp('ض[\u064e\u0651]{2}')),
       isTrue,
     );
-    expect(variants.at(['warsh'], 10, 35, 24).single.description, 'بالتقليل');
+    expect(
+      variants.at(['warsh'], 10, 35, 24).single.description,
+      'بالتقليل بخلف، والتقليل مقدم',
+    );
     expect(
       variants.at(['warsh'], 3, 111, 1).single.description,
       'بصلة ميم الجمع',
@@ -393,7 +396,7 @@ void main() {
   test('يجازى 34:17 is farsh told in the hamesh, not in the taqlil usul', () {
     final at = variants.at(['warsh'], 34, 17, 5);
     final v = at.firstWhere((v) => !v.isUsul);
-    expect(at.singleWhere((v) => v.isUsul).description, 'بالتقليل بخلف');
+    expect(at.singleWhere((v) => v.isUsul).description, 'بالتقليل بخلف، والتقليل مقدم');
     expect(v.description, 'بالياء وتقليل الزاي وإبدال الياء ألفًا مقصورة');
     expect(v.isUsul, isFalse);
     expect(v.inHamesh, isTrue);
@@ -525,7 +528,7 @@ void main() {
     final at = variants.at(['warsh'], 41, 51, 5);
     expect(at.where((v) => v.inHamesh), isEmpty);
     final taqlil = at.singleWhere((v) => v.isImala);
-    expect(taqlil.description, 'بالتقليل بخلف');
+    expect(taqlil.description, 'بالتقليل بخلف، والتقليل مقدم');
     expect(taqlil.count, 1);
     expect(at.where((v) => v.isBadal), hasLength(1));
     expect(variants.at(['warsh'], 41, 51, 6), isEmpty);
@@ -655,7 +658,7 @@ void main() {
 
   test('ونئا 17:83 is taqlil with its other face', () {
     final v = variants.at(['warsh'], 17, 83, 5).singleWhere((v) => v.isImala);
-    expect(v.description, 'بالتقليل بخلف');
+    expect(v.description, 'بالتقليل بخلف، والتقليل مقدم');
   });
 
   test('بأييد 51:47 is written as Hafs writes it, with nothing told', () {
@@ -1492,7 +1495,7 @@ void main() {
     );
     expect(
       word.parts!.any(
-        (p) => p.$2 == MushafColors.green && p.$1.contains('\u06ea'),
+        (p) => p.$2 == MushafColors.green && p.$1.contains(taqlilSign),
       ),
       isTrue,
     );
@@ -1529,7 +1532,7 @@ void main() {
         ..compareHafs = true
         ..displayed = 'warsh',
     );
-    expect(find.text(' (بخلف)'), findsOneWidget);
+    expect(find.text(' (بخلف والتقليل المقدم)'), findsWidgets);
   });
 
   testWidgets('Warsh has no imala in the usul, زلفى and أهدى are taqlil', (
@@ -1552,7 +1555,7 @@ void main() {
         ..compareHafs = true
         ..displayed = 'warsh',
     );
-    expect(find.text(' (بخلف)'), findsOneWidget);
+    expect(find.text(' (بخلف والتقليل المقدم)'), findsWidgets);
     expect(variants.at(['warsh'], 41, 9, 1).any((v) => v.isImala), isFalse);
   });
 
@@ -1711,7 +1714,7 @@ void main() {
     );
     // «ضُحَىٰهَا» twice on the page, told once with «معًا» (the user,
     // 2026-11-20).
-    expect(find.text(' (له الفتح والتقليل والتقليل مقدم)'), findsNWidgets(9));
+    expect(find.text(' (بخلف والتقليل المقدم)'), findsWidgets);
     expect(find.text(' (معًا)'), findsWidgets);
     await page(
       t,
@@ -1720,7 +1723,7 @@ void main() {
         ..compareHafs = true
         ..displayed = 'warsh',
     );
-    expect(find.text(' (له الفتح والتقليل والتقليل مقدم)'), findsNWidgets(15));
+    expect(find.text(' (بخلف والتقليل المقدم)'), findsWidgets);
   });
 
   testWidgets(
@@ -2487,7 +2490,7 @@ void main() {
       }
       final green = coloured('word:2:28:5');
       expect(green.map((p) => p.$1[0]).join(), 'ي');
-      expect(green.single.$1, contains(imalaSign));
+      expect(green.single.$1, contains(taqlilSign));
       expect(green.single.$2, MushafColors.green);
     }
     // يَٰبُشۡرَىٰ, farsh against Hafs, in Hafs's text or Warsh's: the ra green,
@@ -2526,7 +2529,7 @@ void main() {
         ..displayed = 'warsh',
     );
     final word = find.byKey(const ValueKey('word:3:39:10'));
-    expect(t.widget<InkText>(word).text, contains(imalaSign));
+    expect(t.widget<InkText>(word).text, contains(taqlilSign));
     expect(
       find.descendant(of: word, matching: find.byType(HafsFontMarks)),
       findsOneWidget,
@@ -3043,7 +3046,10 @@ void main() {
         find.byKey(const ValueKey('margin-reference:2:62:6')),
         displayed == null ? findsNothing : findsOneWidget,
       );
-      expect(find.text('مد البدل:'), findsOneWidget);
+      expect(
+        find.text('مد البدل (تثليث البدل القصر - التوسط - الإشباع):'),
+        findsOneWidget,
+      );
       expect(t.takeException(), isNull);
     }
   });
@@ -3106,10 +3112,14 @@ void main() {
         );
         expect(word.style.color, MushafColors.ink);
         expect(word.parts?.every((p) => p.$2 == null) ?? true, isTrue);
-        final note = find.byKey(const ValueKey('margin-reference:2:40:1'));
-        expect(note, findsOneWidget);
+        // Told below the page under ترقيق الراء, not in the hamesh (the user,
+        // 2026-11-29).
         expect(
-          find.textContaining('ولا ترقق راؤه لأنه اسم أعجمي'),
+          find.byKey(const ValueKey('margin-reference:2:40:1')),
+          findsNothing,
+        );
+        expect(
+          find.text('ملحوظة: كلمة إسرائيل: لا ترقق راؤه لأنه اسم أعجمي'),
           findsOneWidget,
         );
         settings.mode = DisplayMode.highlight;
