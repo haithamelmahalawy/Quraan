@@ -463,6 +463,7 @@ class Manzumat {
             b,
             majraha: reading.surah == 11 && reading.ayah == 41,
             surah: reading.surah,
+            ayah: reading.ayah,
           ),
       ],
       mention: mention,
@@ -630,8 +631,37 @@ class Manzumat {
     Bayt b, {
     bool majraha = false,
     int? surah,
+    int? ayah,
   }) =>
+      // Abu 'Amr's «وَجَٰعِلُ ٱلَّيۡلِ» (الأنعام ٩٦): «وَجَاعِلُ اقْصُرْ وَفَتْحُ
+      // الْكَسْرِ وَالرَّفْعِ ثُمِّلَا وَعَنْهُمْ بِنَصْبِ اللَّيْلِ» (655-656) (the
+      // user, 2026-11-29).
       poem == Poem.shatibiyya &&
+          surah == 6 &&
+          ayah == 96 &&
+          (b.n == 655 || b.n == 656) &&
+          const {'duri_abuamr', 'susi'}.contains(riwayaId)
+      ? b.n == 655
+            ? (n: b.n, chapter: b.chapter, sadr: 'وَجَا', ajz: b.ajz)
+            : (
+                n: b.n,
+                chapter: b.chapter,
+                sadr: 'وَعَنْهُمْ بِنَصْبِ اللَّيْلِ',
+                ajz: '',
+              )
+      // «فَمُسۡتَقِرّٞ» (الأنعام ٩٨): «وَاكْسِرْ بِمُسْتَقَرْ رٌ الْقَافَ حَقًّا» (656).
+      : poem == Poem.shatibiyya &&
+            surah == 6 &&
+            ayah == 98 &&
+            b.n == 656 &&
+            const {'duri_abuamr', 'susi'}.contains(riwayaId)
+      ? (
+          n: b.n,
+          chapter: b.chapter,
+          sadr: 'وَاكْسِرْ بِمُسْتَقَرْ',
+          ajz: 'رٌ الْقَافَ حَقًّا',
+        )
+      : poem == Poem.shatibiyya &&
           b.n == 468 &&
           surah != null &&
           surah != 15 &&
@@ -1599,6 +1629,30 @@ class Manzumat {
   Set<int> _reviewedVerses(Poem poem, Variant v, String hafs) {
     final kabir = _abuAmrKabir(poem, v, hafs);
     if (kabir.isNotEmpty) return kabir;
+    // Abu 'Amr's «رُسۡلُنَا، رُسۡلُكُم، رُسۡلُهُم، سُبۡلَنَا» with the sin quiet:
+    // «وَفي رُسُلُنَا مَعْ رُسْلُكُم ثُمَّ رُسْلُهُمْ وَفي سُبْلَنَا فِي الضَّمِّ
+    // الاِسْكَانُ حُصِّلَا» (616) (the user, 2026-11-29).
+    if (poem == Poem.shatibiyya &&
+        const {'duri_abuamr', 'susi'}.contains(v.riwayaId) &&
+        RegExp(r'^[وفبل]*(رسل(نا|كم|هم)|سبلنا)$').hasMatch(_letters(hafs))) {
+      return {616};
+    }
+    // «وَجَٰعِلُ ٱلَّيۡلِ» (الأنعام ٩٦) (the user, 2026-11-29).
+    if (poem == Poem.shatibiyya &&
+        const {'duri_abuamr', 'susi'}.contains(v.riwayaId) &&
+        v.surah == 6 &&
+        v.ayah == 96 &&
+        (v.word == 2 || v.word == 3)) {
+      return {655, 656};
+    }
+    if (poem == Poem.shatibiyya &&
+        const {'duri_abuamr', 'susi'}.contains(v.riwayaId) &&
+        v.surah == 6 &&
+        v.ayah == 98 &&
+        v.word == 6 &&
+        !v.isUsul) {
+      return {656};
+    }
     // Warsh's ذوات الياء, by khulf, the taqlil preferred: «... وَذَوَاتِ الْيَا لَهُ
     // الْخُلْفُ جُمِّلَا» (314); at the head of an ayah with its ha, «غَيْرَ مَاهَا
     // فِيهِ» (315) beside it (the user, 2026-11-29).

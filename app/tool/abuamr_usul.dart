@@ -459,6 +459,32 @@ Map<String, int> buildAbuAmrUsul(
         row(w.s, w.a, w.w, 1, text, 'h', 'بإبدال الهمزة $name', 'ibdal_single'),
       );
     }
+    // The still hamza after a wasl alif (ٱلۡهُدَى ٱئۡتِنَا، ٱؤۡتُمِنَ): drawn
+    // and told as Abu Ja'far's (the user, 2026-11-29).
+    for (final list in sources.verified['ibn_wardan']!.values) {
+      for (final x in list) {
+        final hafs = index[_key(x[0] as int, x[1] as int, x[2] as int)]?.t;
+        if (x.length < 8 ||
+            x[7] != 'ibdal_single' ||
+            hafs == null ||
+            !RegExp('^ٱ[ؤئأ]ۡ').hasMatch(hafs) ||
+            told.contains(_key(x[0] as int, x[1] as int, x[2] as int))) {
+          continue;
+        }
+        put(
+          row(
+            x[0] as int,
+            x[1] as int,
+            x[2] as int,
+            1,
+            '${x[4]}',
+            'h',
+            '${x[6]}',
+            'ibdal_single',
+          ),
+        );
+      }
+    }
   }
 
   // ---- الهمزتان من كلمة: كقالون، بلا صلة ميم الجمع؛ لا «أرأيت» (يحققها
@@ -802,6 +828,10 @@ Map<String, int> buildAbuAmrUsul(
               _alike(other[i], mine[i]);
         }
         if (!same) continue;
+        // Not one whose wording adds the idgham's ghunna the book does not
+        // tell (فَمُسۡتَقِرّٞ: Ibn Kathir's «بكسر القاف», not Rawh's; the user,
+        // 2026-11-29).
+        if ('${x[6]}'.contains('غنة') && !how.contains('غنة')) continue;
         his = x;
         who = r;
         break;
@@ -1315,14 +1345,103 @@ Map<String, int> buildAbuAmrUsul(
     }
   }
 
+  _abuAmrRaaa(data['variants'] as List, index);
+  // The extraction's «بالهمز» on a word read as Hafs's, its letters his
+  // (ءَآلذَّكَرَيۡنِ, الأنعام ١٤٣; the user, 2026-11-29).
+  (data['variants'] as List).removeWhere((r) {
+    final v = r as List;
+    return v[6] == 'بالهمز' &&
+        (v.length < 8 || v[7] == '') &&
+        '${v[4]}'.replaceAll('آ', 'آ') ==
+            index[_key(v[0], v[1], v[2])]?.t;
+  });
   return counts;
+}
+
+/// Abu 'Amr's «رَأَىٰ»: its hamza leaned alone, not its ra, «وَفي هَمْزِهِ
+/// حُسْنٌ»; before a sakin (رَءَا ٱلۡقَمَرَ) the fath in joining, the hamza
+/// leaned at the stop (the user, 2026-11-29).
+void _abuAmrRaaa(List variants, Map<String, _Word> index) {
+  const always = 'بإمالة الهمزة فقط وقفًا ووصلًا';
+  const stopped = 'بإمالة الهمزة فقط وقفًا وبالفتح وصلًا';
+  String letters(String t) => t
+      .replaceAll(RegExp('[^ء-ي]'), '')
+      .replaceAll(RegExp('[أإ]'), 'ء')
+      .replaceAll('ى', 'ا');
+  bool raaa(List r) {
+    final w = index[_key(r[0], r[1], r[2])];
+    return w != null &&
+        RegExp(r'^[وف]?رءا(ك|ه|ها)?$').hasMatch(letters(w.t)) &&
+        r[5] == 'u' &&
+        RegExp('إمالة|تقليل').hasMatch('${r[6]}');
+  }
+
+  final places = {
+    for (final r in variants.cast<List>())
+      if (raaa(r)) _key(r[0], r[1], r[2]): r,
+  };
+  for (final MapEntry(key: at, value: first) in places.entries) {
+    final i = variants.indexOf(first);
+    variants.removeWhere(
+      (r) => raaa(r as List) && _key(r[0], r[1], r[2]) == at,
+    );
+    final (s, a, w) = (first[0] as int, first[1] as int, first[2] as int);
+    final word = index[at]!.t;
+    // The hamza's letter with the sign, the ra's without.
+    final signed = word.replaceFirstMapped(
+      RegExp('([ءأ])(َ)'),
+      (m) => '${m[1]}${m[2]}۪',
+    );
+    final next = index[_key(s, a, w + 1)]?.t;
+    // Its alif before the sakin, no pronoun between (not رَءَاكَ ٱلَّذِينَ).
+    final rows =
+        next != null && next.startsWith('ٱ') && letters(word).endsWith('رءا')
+        ? [
+            [
+              s,
+              a,
+              w,
+              1,
+              '',
+              'u',
+              stopped,
+              '',
+              {'source': 'abuamr_book', 'stopOnly': true, 'noBand': true},
+            ],
+            [
+              s,
+              a,
+              w,
+              1,
+              '${word.replaceAll(RegExp('[ۖ-ۛ]'), '')} $next',
+              'u',
+              stopped,
+              '',
+              {'source': 'abuamr_book', 'bandOnly': true, 'stopOnly': true},
+            ],
+          ]
+        : [
+            [
+              s,
+              a,
+              w,
+              1,
+              signed,
+              'u',
+              always,
+              '',
+              {'source': 'abuamr_book'},
+            ],
+          ];
+    variants.insertAll(i, rows);
+  }
 }
 
 /// The book's wording of the farsh words its extraction left bare; where al-Duri
 /// has a verified reader's wording, al-Susi takes the same.
 const _abuAmrBookWording = {
   // «حَيۡثُ يَجۡعَلُ رِسَالَٰتِهِۦ» (ص ١٠٥).
-  '6:124:17': 'بإثبات الألف وكسر التاء وكسر الهاء والياء',
+  '6:124:17': 'بإثبات الألف وكسر التاء وكسر الهاء',
   // «خَطَٰيَٰكُمۡ» (ص ١١٨).
   '7:161:17': 'بفتح الطاء وبعدها ألف وفتح الياء وحذف الهمزة والتاء',
   '8:70:7': 'بضم الهمزة وفتح السين وإثبات الألف',

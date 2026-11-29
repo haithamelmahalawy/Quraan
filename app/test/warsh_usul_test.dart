@@ -2435,13 +2435,10 @@ void main() {
     // ٱلَّذِي ٱؤۡتُمِنَ: a ya after the kasra.
     expect(rule(2, 283, 15, 'ibdal_ya').hamzaReplacement, 'ي');
     expect(rule(8, 32, 16, 'ibdal_ya').description, 'بإبدال الهمزة ياءً');
-    // ٱلۡهُدَى ٱئۡتِنَا: an alif after the fatha.
-    expect(
-      rule(6, 71, 28, 'ibdal_single').description,
-      'بإبدال الهمزة ألفًا وصلاً، وياءً ابتداءً',
-    );
-    // An alif in the circle on its seat.
-    expect(rule(6, 71, 28, 'ibdal_single').hamzaReplacement, 'ا');
+    // ٱلۡهُدَى ٱئۡتِنَا: an alif after the fatha, written and told as Abu
+    // Ja'far's (the user, 2026-11-29).
+    expect(rule(6, 71, 28, 'ibdal_single').description, 'بإبدال الهمزة ألفًا');
+    expect(rule(6, 71, 28, 'ibdal_single').text, 'ٱاتِنَاۗ');
   });
 
   testWidgets('a farsh word with its ibdal: farsh colour, the ibdal letter', (

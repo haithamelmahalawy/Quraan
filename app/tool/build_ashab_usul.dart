@@ -4213,6 +4213,12 @@ void _finishRows(
   // «ءَأَن كَانَ» (القلم ١٤): told as the reviewed farsh tells it.
   qalamAn(id, data['variants'] as List);
   qawariran(id, data['variants'] as List);
+  // «رِسَالَٰتِهِۦ» worded as all who read it so (the user, 2026-11-29).
+  for (final v in (data['variants'] as List).cast<List>()) {
+    if (v[4] == 'رِسَالَٰتِهِۦ' && v[5] == 'f') {
+      v[6] = 'بإثبات الألف وكسر التاء وكسر الهاء';
+    }
+  }
   _idghamChain(data['variants'] as List);
   _saktInSpan(data['variants'] as List);
   // The plural's mim told only where the reader's ha before it is not

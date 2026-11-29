@@ -45,6 +45,22 @@ void main() {
     surahs,
   );
 
+  test("Abu 'Amr's رسلنا and سبلنا with the quiet letter cite 616", () {
+    for (final id in ['duri_abuamr', 'susi']) {
+      for (final (hafs, text) in [
+        ('رُسُلُنَا', 'رُسۡلُنَا'),
+        ('بِرُسُلِنَا', 'بِرُسۡلِنَا'),
+        ('سُبُلَنَاۚ', 'سُبۡلَنَاۚ'),
+      ]) {
+        expect(
+          ref(id, 6, hafs, text: text, description: 'بإسكان السين').mention,
+          {616},
+          reason: '$id $hafs',
+        );
+      }
+    }
+  });
+
   test("Warsh's ذوات الياء by khulf cite 314, the stilled lam 361", () {
     expect(
       ref(

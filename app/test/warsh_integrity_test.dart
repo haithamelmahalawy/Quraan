@@ -548,7 +548,13 @@ void main() {
             // «ٱلَّٰٓـِٔي», its row's rasm (الهمز المتطرف), as Abu Ja'far's.
             final last = variants
                 .at(['warsh'], ayah.surah, ayah.number, w)
-                .where((v) => v.word == w && v.rule == 'hamza_mutatarrif')
+                .where(
+                  (v) =>
+                      v.word == w &&
+                      (v.rule == 'hamza_mutatarrif' ||
+                          // «ٱاتِنَا» as Abu Ja'far's (the user, 2026-11-29).
+                          v.rule == 'ibdal_single' && v.text.startsWith('ٱا')),
+                )
                 .firstOrNull
                 ?.text;
             final written = marked ?? rawSource;

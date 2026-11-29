@@ -479,6 +479,18 @@ Map<String, int> correctWarshUsul(
         'ِ' => 'ياءً',
         _ => 'ألفًا',
       };
+      // After a fatha (ٱلۡهُدَى ٱئۡتِنَا، ثُمَّ ٱئۡتُواْ): written and told as
+      // Abu Ja'far's, «ٱاتِنَا بإبدال الهمزة ألفًا» (the user, 2026-11-29).
+      if (read == 'ألفًا') {
+        tag(
+          v,
+          'ibdal_single',
+          'بإبدال الهمزة ألفًا',
+          context: '${previous.text} ${w.text}',
+        );
+        v[4] = w.text.replaceFirst(RegExp('[ؤئأ]ۡ'), 'ا');
+        continue;
+      }
       tag(
         v,
         switch (vowel) {

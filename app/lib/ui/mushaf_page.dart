@@ -604,6 +604,18 @@ class _MushafPageState extends State<MushafPage>
   /// Room before a word whose ibdal mark stands ahead of its alif (ءَالِهَةٗ),
   /// in ems, so the mark keeps clear of the word before it.
   double _wordGap(Ayah ayah, int w) {
+    // A line begun with a waw (وَقَالُواْ, ص ١٤٦): its tail clear of the frame,
+    // the line's spaces made room for it (the user, 2026-11-29).
+    if (ayah.words[w].startsWith('و') &&
+        (widget.quran.lines(widget.page) ?? const []).any(
+          (l) =>
+              l is TextLine &&
+              l.words.isNotEmpty &&
+              l.words.first.$1 == ayah &&
+              l.words.first.$2 == w,
+        )) {
+      return .4;
+    }
     final replacement = _replacementAt(ayah, w)?.hamzaReplacement;
     final text = _display(ayah, w)?.text;
     if (replacement == null || text == null) return 0;
@@ -1794,6 +1806,19 @@ class _MushafPageState extends State<MushafPage>
         .firstOrNull;
     if (source != null && last != null && last.text.isNotEmpty) {
       return (text: last.text, font: 'Hafs');
+    }
+    // «ٱلۡهُدَى ٱاتِنَا» of Warsh as of Abu Ja'far and al-Susi, its row's rasm
+    // (the user, 2026-11-29).
+    final waslIbdal = base
+        .where(
+          (v) =>
+              v.word == w &&
+              v.rule == 'ibdal_single' &&
+              v.text.startsWith('ٱا'),
+        )
+        .firstOrNull;
+    if (source != null && waslIbdal != null) {
+      return (text: waslIbdal.text, font: 'Hafs');
     }
     // A word of the riwaya's own text read as Hafs's, no reading on it: the
     // print's glyph (the user, 2026-11-21: Warsh's page too in the Madinah
@@ -4240,11 +4265,12 @@ List<_UsulGroup> _usulNotes(
       s.kinds.contains(VariantKind.usul) &&
       words.any((e) => isIsrail(e.$1.words[e.$2]))) {
     (groups.values.where((g) => g.label == 'ترقيق الراء').firstOrNull ??
-            (groups['ترقيق الراء:'] = _UsulGroup(
-              'ترقيق الراء',
-              MushafColors.rule,
-            )))
-        .note = _israilNote;
+                (groups['ترقيق الراء:'] = _UsulGroup(
+                  'ترقيق الراء',
+                  MushafColors.rule,
+                )))
+            .note =
+        _israilNote;
   }
   // «الوقف على الهمز» last, «السكت قبل الهمز» just before it, the others in
   // the order of the page (the user, 2026-11-18).
@@ -4540,6 +4566,9 @@ bool _leanedLettersTold(_UsulItem i) =>
     i.readings.every(
       (v) =>
           RegExp(r'^بإمالة (الراء|الهمزة)( فقط| والهمزة) (وقفًا|وصلًا)$')
+              .hasMatch(v.description) ||
+          // Abu 'Amr's hamza alone (the user, 2026-11-29).
+          RegExp(r'^بإمالة الهمزة فقط وقفًا( ووصلًا| وبالفتح وصلًا)$')
               .hasMatch(v.description),
     );
 
@@ -6514,9 +6543,15 @@ class _UsulBox extends StatelessWidget {
         // its ayah beside it (مُوسَىٰ - آية ٥١، مُوسَىٰ - آية ٥٣ (وقفًا فقط), the
         // user, 2026-11-29). Not in the farsh.
         if (_together(g.items.values)
-                .where((e) => _lettersOf(e.$1.text) == _lettersOf(i.text))
-                .length >
-            1)
+                    .where((e) => _lettersOf(e.$1.text) == _lettersOf(i.text))
+                    .length >
+                1 &&
+            // In more than one place, not one place of several readers.
+            {
+                  for (final o in g.items.values)
+                    if (_lettersOf(o.text) == _lettersOf(i.text)) ...o.spots,
+                }.length >
+                1)
           Text(
             ' - آية ${arabicDigits(i.ayah.number)}',
             key: ValueKey(
