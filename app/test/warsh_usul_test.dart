@@ -304,7 +304,7 @@ void main() {
     );
     expect(
       variants.at(['warsh'], 10, 35, 24).single.description,
-      'بالتقليل بخلف، والتقليل مقدم',
+      'بالتقليل بخلف',
     );
     expect(
       variants.at(['warsh'], 3, 111, 1).single.description,
@@ -396,7 +396,7 @@ void main() {
   test('يجازى 34:17 is farsh told in the hamesh, not in the taqlil usul', () {
     final at = variants.at(['warsh'], 34, 17, 5);
     final v = at.firstWhere((v) => !v.isUsul);
-    expect(at.singleWhere((v) => v.isUsul).description, 'بالتقليل بخلف، والتقليل مقدم');
+    expect(at.singleWhere((v) => v.isUsul).description, 'بالتقليل بخلف');
     expect(v.description, 'بالياء وتقليل الزاي وإبدال الياء ألفًا مقصورة');
     expect(v.isUsul, isFalse);
     expect(v.inHamesh, isTrue);
@@ -528,7 +528,7 @@ void main() {
     final at = variants.at(['warsh'], 41, 51, 5);
     expect(at.where((v) => v.inHamesh), isEmpty);
     final taqlil = at.singleWhere((v) => v.isImala);
-    expect(taqlil.description, 'بالتقليل بخلف، والتقليل مقدم');
+    expect(taqlil.description, 'بالتقليل بخلف');
     expect(taqlil.count, 1);
     expect(at.where((v) => v.isBadal), hasLength(1));
     expect(variants.at(['warsh'], 41, 51, 6), isEmpty);
@@ -658,7 +658,7 @@ void main() {
 
   test('ونئا 17:83 is taqlil with its other face', () {
     final v = variants.at(['warsh'], 17, 83, 5).singleWhere((v) => v.isImala);
-    expect(v.description, 'بالتقليل بخلف، والتقليل مقدم');
+    expect(v.description, 'بالتقليل بخلف');
   });
 
   test('بأييد 51:47 is written as Hafs writes it, with nothing told', () {
@@ -1532,7 +1532,7 @@ void main() {
         ..compareHafs = true
         ..displayed = 'warsh',
     );
-    expect(find.text(' (بخلف والتقليل المقدم)'), findsWidgets);
+    expect(find.text(' (بخلف)'), findsWidgets);
   });
 
   testWidgets('Warsh has no imala in the usul, زلفى and أهدى are taqlil', (
@@ -1555,7 +1555,7 @@ void main() {
         ..compareHafs = true
         ..displayed = 'warsh',
     );
-    expect(find.text(' (بخلف والتقليل المقدم)'), findsWidgets);
+    expect(find.text(' (بخلف)'), findsWidgets);
     expect(variants.at(['warsh'], 41, 9, 1).any((v) => v.isImala), isFalse);
   });
 
@@ -1702,7 +1702,7 @@ void main() {
       final words = quran.ayah(91, a).words;
       final w = words.indexWhere((t) => t.contains('\u0670\u0647\u064e\u0627'));
       final v = variants.at(['warsh'], 91, a, w).singleWhere((v) => v.isImala);
-      expect(v.description, contains('والتقليل مقدم'), reason: '91:$a');
+      expect(v.description, endsWith('بخلف'), reason: '91:$a');
       expect(variants.sourceTextAt('warsh', 91, a, w), contains('۪'));
     }
     await page(
@@ -1714,7 +1714,7 @@ void main() {
     );
     // «ضُحَىٰهَا» twice on the page, told once with «معًا» (the user,
     // 2026-11-20).
-    expect(find.text(' (بخلف والتقليل المقدم)'), findsWidgets);
+    expect(find.text(' (بخلف)'), findsWidgets);
     expect(find.text(' (معًا)'), findsWidgets);
     await page(
       t,
@@ -1723,7 +1723,7 @@ void main() {
         ..compareHafs = true
         ..displayed = 'warsh',
     );
-    expect(find.text(' (بخلف والتقليل المقدم)'), findsWidgets);
+    expect(find.text(' (بخلف)'), findsWidgets);
   });
 
   testWidgets(
@@ -3011,6 +3011,36 @@ void main() {
         ),
         findsNothing,
       );
+      expect(t.takeException(), isNull);
+    }
+  });
+
+  // A ya of the idafa or a small idgham the readers differ in: Hafs told
+  // beside Warsh under its chapter, not a farsh in the hamesh (the user,
+  // 2026-11-30).
+  testWidgets('Hafs told beside Warsh in the ya of the idafa and the idgham', (
+    t,
+  ) async {
+    Finder key(String k) => find.byKey(ValueKey(k));
+    for (final displayed in ['warsh', null]) {
+      final settings = ReaderSettings.memory(selected: {'warsh'})
+        ..compareHafs = true
+        ..displayed = displayed;
+      await page(t, 6, settings: settings);
+      expect(
+        key('usul-reference:ياءات الإضافة:2:30:23:hafs'),
+        findsOneWidget,
+        reason: '$displayed',
+      );
+      expect(key('margin-reference:2:30:23'), findsNothing);
+      expect(find.text(' (بإسكان ياء الإضافة)'), findsWidgets);
+      await page(t, 12, settings: settings);
+      expect(
+        key('usul-reference:الإدغام:2:80:8:hafs'),
+        findsOneWidget,
+        reason: '$displayed',
+      );
+      expect(find.text(' (بالإظهار)'), findsWidgets);
       expect(t.takeException(), isNull);
     }
   });

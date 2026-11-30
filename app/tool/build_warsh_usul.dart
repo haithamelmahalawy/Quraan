@@ -713,7 +713,8 @@ Map<String, int> correctWarshUsul(
 /// alone), the heads of the ayat of the eleven surahs without a ha (315), nor
 /// the opening letters.
 void warshDhawatYaKhulf(Map quran, List variants) {
-  const khulf = 'بخلف، والتقليل مقدم';
+  // «بخلف» alone, the taqlil preferred not told (the user, 2026-11-30).
+  const khulf = 'بخلف';
   const ruus = {20, 53, 70, 75, 79, 80, 87, 91, 92, 93, 96};
   final marks = RegExp('[ً-ٰٟۖ-ۭـ]');
   final ayahs = <String, List<String>>{
@@ -776,7 +777,7 @@ void warshDhawatYaKhulf(Map quran, List variants) {
       continue;
     }
     if (!d.contains('تقليل') ||
-        d.contains('والتقليل مقدم') && d.contains('بخلف') ||
+        RegExp(r'التقليل( وقفًا)? بخلف$').hasMatch(d) ||
         RegExp('^بتقليل|^بخلف|تغليظ').hasMatch(d) ||
         !dhawatYa(r)) {
       continue;

@@ -228,6 +228,12 @@ void main() {
         readingTextKey('مَرْقَدِنَاۜ'),
         isNot(readingTextKey('مَرْقَدِنَا')),
       );
+      // Hamza's sakt drawn on a quiet letter of a farsh: no part of it,
+      // Khalaf and Khallad one row (the user, 2026-11-30).
+      expect(
+        readingTextKey('يَكُن فِتۡنَتَهُمۡۜ'),
+        readingTextKey('يَكُن فِتۡنَتَهُمۡ'),
+      );
       expect(readingTextKey('مِّثْلِ'), readingTextKey('مِثۡلِ'));
       expect(readingTextKey('مِثْلِ'), isNot(readingTextKey('مِثْلُ')));
       expect(readingTextKey('مَلِكِ'), isNot(readingTextKey('مَٰلِكِ')));

@@ -8,7 +8,17 @@ import 'variant_repository.dart';
 /// position of tanween. Recitation marks remain separate usul annotations.
 /// The key of a reading's text, for comparing it with another's. The non-joiner
 /// marks a reading written as Hafs's but read otherwise (لَأَتَوْهَا): it differs.
+/// [text] without Hamza's sakt drawn on a quiet letter of a farsh
+/// (فِتۡنَتَهُمۡۜ): told under its usul, not part of the farsh.
+String withoutFarshSakt(String text) =>
+    text.replaceAll(RegExp('(?<=[ْۡ])ۜ'), '');
+
 String readingTextKey(String text, {String? baseline}) {
+  // The sakt drawn on a farsh (فِتۡنَتَهُمۡۜ for Khalaf) is no part of it:
+  // Khalaf and Khallad told as one (the user, 2026-11-30).
+  // On a quiet letter only: over a sad it is the sin read (ٱلۡمُصَۜيۡطِرُونَ),
+  // after Hafs's alif his own sakt (مَرۡقَدِنَاۜ).
+  text = withoutFarshSakt(text);
   final key = _textKey(text, baseline: baseline);
   return text.contains('\u200c') ? '$key:read-otherwise' : key;
 }

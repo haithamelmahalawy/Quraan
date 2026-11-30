@@ -1659,7 +1659,7 @@ class Manzumat {
     if (poem == Poem.shatibiyya &&
         v.riwayaId == 'warsh' &&
         v.isImala &&
-        v.description.contains('والتقليل مقدم')) {
+        RegExp(r'التقليل( وقفًا)? بخلف$').hasMatch(v.description)) {
       return const {79, 91}.contains(v.surah) && v.text.contains('هَا')
           ? {314, 315}
           : {314};

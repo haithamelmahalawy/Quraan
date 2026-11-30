@@ -2784,7 +2784,10 @@ class _MushafPageState extends State<MushafPage>
         } else {
           mark(0, ReadingColors.idghamBilaGhunna);
         }
-      } else if (RegExp('إدغام|ادغام').hasMatch(d)) {
+      } else if (RegExp('إدغام|ادغام').hasMatch(d) &&
+          // Qalun's «ٱلنَّبِيِّ إِلَّآ»: its idgham in joining told, the word
+          // under the hamza added, in its colour (the user, 2026-11-30).
+          v.rule != 'hamza_zaida') {
         final merged = const {'hisham', 'ibn_dhakwan'}.contains(v.riwayaId)
             ? _mergedLetters(d, letters)
             : null;
@@ -4026,6 +4029,33 @@ _Readings _readingsOf(
       !s.compareHafs &&
       {...s.selected, s.displayed}.length == 1;
   if (!alone) all.addAll(base.where((v) => v.isMarginNote));
+  // A ya of the idafa or a small idgham the readers differ in: told under
+  // its chapter (facesTold), not as a farsh in the hamesh, unless the word
+  // has a farsh of its own besides (the user, 2026-11-30).
+  // Over every word Hafs's row spans (مَا هِيَهۡ: the ha of the sakt on the
+  // second, the user, 2026-11-30). The big idgham too, over either of its two
+  // words: Hafs's izhar not told at all.
+  bool toldAsUsul(Variant c) {
+    if (c.rule != 'comparison') return false;
+    final covering = [
+      for (var k = c.word; k < c.word + c.count; k++)
+        ...variants.at(
+          {...s.selected, ?s.displayed},
+          ayah.surah,
+          ayah.number,
+          k,
+        ),
+    ];
+    final own = [
+      for (final v in covering)
+        if (v.word >= c.word && v.word < c.word + c.count) v,
+    ];
+    return (own.any((v) => _facedRules.contains(v.rule) && !v.stopOnly) ||
+            covering.any((v) => v.rule == 'idgham_kabir')) &&
+        !own.any((v) => !v.isUsul && v.rule != 'comparison');
+  }
+
+  all.removeWhere(toldAsUsul);
   // Warsh's «إِسۡرَٰٓءِيلَ» told below the page, under ترقيق الراء, not in the
   // hamesh (the user, 2026-11-29).
   all.removeWhere(
@@ -4114,14 +4144,19 @@ List<_UsulGroup> _usulNotes(
     // Equal rule descriptions can still have different written examples
     // (e.g. Warsh's extended mim silah versus Ibn Kathir's). Do not use
     // the main text's comparison filter to choose the margin examples.
-    for (final v in ajamiTold(
-      majrahaTold(
-        irkabTold(
-          variants.forBand(
-            {...s.selected, ?s.displayed},
-            ayah.surah,
-            ayah.number,
+    for (final v in facesTold(
+      ajamiTold(
+        majrahaTold(
+          irkabTold(
+            variants.forBand(
+              {...s.selected, ?s.displayed},
+              ayah.surah,
+              ayah.number,
+              w,
+            ),
+            ayah,
             w,
+            s,
           ),
           ayah,
           w,
@@ -4129,15 +4164,17 @@ List<_UsulGroup> _usulNotes(
         ),
         ayah,
         w,
-        s,
       ),
       ayah,
       w,
+      s,
     )) {
+      final told = v.usulKind == toldBeside;
       if (!s.kinds.contains(v.kind) ||
           v.word != w ||
           v.inHamesh ||
           v.riwayaId == hafsId &&
+              !told &&
               v.bandNote != 'بالإدغام' &&
               !isHafsMajraha(v) &&
               !isHafsAjami(v) ||
@@ -4146,8 +4183,9 @@ List<_UsulGroup> _usulNotes(
           // A ya read unlike Hafs told for all who read it, the shown
           // riwaya's fellows with it (وَجۡهِي: حمزة والكسائي وخلف العاشر, the
           // user, 2026-11-14).
-          !(_showYaIdafa(v, ayah, variants, s) ||
-              showYaqubYaIdafaExample(v, ayah.words[w])) ||
+          !told &&
+              !(_showYaIdafa(v, ayah, variants, s) ||
+                  showYaqubYaIdafaExample(v, ayah.words[w])) ||
           v.rule == 'naql_source' ||
           v.rule == 'hamza_source') {
         continue;
@@ -4415,6 +4453,119 @@ Iterable<Variant> irkabTold(
   ];
 }
 
+/// A chapter's title with one unbroken line under it, the space between its
+/// words too (ياءات الإضافة، مد البدل): the font's underline breaks there
+/// (the user, 2026-11-30).
+Widget _underlined(bool on, Color color, Widget child) => !on
+    ? child
+    : DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: color, width: 0.8)),
+        ),
+        child: child,
+      );
+
+/// Whether [i]'s word is told in [g] more than once for one reader, by
+/// different rulings at different places (مُوسَىٰ - آية ٥١، مُوسَىٰ - آية ٥٣).
+bool _repeatedFor(_UsulGroup g, _UsulItem i) {
+  final alike = [
+    for (final (o, _) in _together(g.items.values))
+      if (_lettersOf(o.text) == _lettersOf(i.text)) o,
+  ];
+  final seen = <String>{};
+  for (final o in alike) {
+    for (final id in o.riwayat) {
+      if (!seen.add(id)) return true;
+    }
+  }
+  return false;
+}
+
+/// A reader's face told beside the others' in their chapter, not a row of his
+/// own data ([facesTold]).
+const toldBeside = 'told-beside';
+
+/// The rules whose faces change the word's vowel or build (إِنِّيَ، ٱتَّخَذتُّمُ):
+/// told as usul, each reader beside the word, never a farsh in the hamesh.
+const _facedRules = {'ya_idafa', 'idgham_saghir', 'ha_damir', 'ha_sakt'};
+
+/// Where the readers on the page differ in a ya of the idafa or a small
+/// idgham, every one of them told beside the word in its chapter: Hafs, or
+/// the riwaya shown, or one of the hamesh, «إِنِّيٓ (بإسكان ياء الإضافة)
+/// (حفص)» beside «إِنِّيَ (بفتح ياء الإضافة) (ورش)», «أَتَّخَذۡتُمۡ (بالإظهار)
+/// (حفص)» beside «(بإدغام الذال في التاء) (ورش)» (the user, 2026-11-30).
+@visibleForTesting
+Iterable<Variant> facesTold(
+  Iterable<Variant> rows,
+  Ayah ayah,
+  int w,
+  ReaderSettings s,
+) {
+  final list = rows.toList();
+  // «ٱرۡكَب مَّعَنَا» told by its own (irkabTold).
+  if (ayah.surah == 11 && ayah.number == 42 && w == 13) return list;
+  final readers = {
+    ...s.selected,
+    ?s.displayed,
+    if (s.displayed == null || s.compareHafs) hafsId,
+  };
+  for (final rule in _facedRules) {
+    final own = list
+        .where((v) => v.word == w && v.rule == rule && !v.stopOnly)
+        .toList();
+    if (own.isEmpty) continue;
+    final count = own.first.count;
+    if (w + count > ayah.words.length) continue;
+    final missing = readers.difference({for (final v in own) v.riwayaId});
+    if (missing.isEmpty) continue;
+    // Those without a row read as Hafs: told only where one with a row
+    // reads otherwise (Ya'qub's «إِنِّيٓ» quiet as Hafs's is no difference).
+    final String note;
+    if (rule == 'ya_idafa') {
+      final hafsOpen = RegExp(
+        'يَ[ۖ-ۭ]*\$',
+      ).hasMatch(ayah.words[w + count - 1]);
+      if (!own.any((v) => v.description.contains('فتح') != hafsOpen)) continue;
+      note = hafsOpen ? 'بفتح ياء الإضافة' : 'بإسكان ياء الإضافة';
+    } else if (rule == 'ha_sakt') {
+      // Ya'qub's ha of the sakt dropped in joining (مَا هِيَهۡ): Hafs's kept
+      // (the user, 2026-11-30).
+      if (!own.any((v) => v.description.contains('حذف'))) continue;
+      note = 'بإثبات الهاء وصلًا ووقفًا';
+    } else if (rule == 'ha_damir') {
+      // Hafs's ha by its own vowel (بِهِمُ ٱلۡأَسۡبَابُ، عَلَيۡهِمۡ): told where a
+      // reader's differs (the user, 2026-11-30).
+      final hafsDamma = RegExp('هُ').hasMatch(ayah.words[w]);
+      if (!own.any((v) => v.description.contains('بضم') != hafsDamma)) {
+        continue;
+      }
+      note = hafsDamma ? 'بضم الهاء' : 'بكسر الهاء';
+    } else {
+      note = own.every((v) => v.description == 'بالإظهار')
+          ? 'بالإدغام'
+          : 'بالإظهار';
+    }
+    for (final id in missing) {
+      list.add(
+        Variant(
+          riwayaId: id,
+          surah: ayah.surah,
+          ayah: ayah.number,
+          word: w,
+          count: count,
+          text: ayah.words.sublist(w, w + count).join(' '),
+          kind: VariantKind.usul,
+          description: note,
+          rule: rule,
+          usulKind: toldBeside,
+          bandNote: rule == 'ya_idafa' ? '' : note,
+        ),
+      );
+    }
+  }
+  return list;
+}
+
 /// The readers verified so far share one set of chapters: their rules are
 /// told by chapter, kind, then a table of the word, reader and face.
 bool _isUnifiedGroup(_UsulGroup g) => g.items.values.every(
@@ -4592,7 +4743,7 @@ List<(String, String?)> _descriptionsOf(List<Variant> readings) {
 List<(String, String?)> _haDamirNotes(List<Variant> readings) {
   final by = <String, List<String>>{};
   for (final v in readings) {
-    if (v.rule != 'ha_damir') continue;
+    if (v.rule != 'ha_damir' || v.usulKind == toldBeside) continue;
     final d = v.description.contains('قبل الساكن')
         ? 'وصلًا فقط'
         : 'وصلًا ووقفًا';
@@ -6062,16 +6213,16 @@ class _UsulBox extends StatelessWidget {
                   ),
                   const SizedBox(width: 4),
                   Flexible(
-                    child: Text(
-                      '${_chapterTitle(chapter)}:',
-                      style: TextStyle(
-                        fontSize: 10 * scale,
-                        fontWeight: FontWeight.bold,
-                        color: of.first.color,
-                        decoration: onGuide == null
-                            ? null
-                            : TextDecoration.underline,
-                        decorationColor: of.first.color,
+                    child: _underlined(
+                      onGuide != null,
+                      of.first.color,
+                      Text(
+                        '${_chapterTitle(chapter)}:',
+                        style: TextStyle(
+                          fontSize: 10 * scale,
+                          fontWeight: FontWeight.bold,
+                          color: of.first.color,
+                        ),
                       ),
                     ),
                   ),
@@ -6306,7 +6457,7 @@ class _UsulBox extends StatelessWidget {
               '، ',
               style: TextStyle(fontSize: 9 * scale, color: g.color),
             ),
-          _item(g, i, named: false, places: places),
+          _item(g, i, named: false, places: places, inTable: true),
         ],
       ],
     );
@@ -6398,16 +6549,16 @@ class _UsulBox extends StatelessWidget {
                   ),
                   const SizedBox(width: 4),
                   Flexible(
-                    child: Text(
-                      '${_chapterTitle(g.label)}:',
-                      style: TextStyle(
-                        fontSize: 9 * scale,
-                        fontWeight: FontWeight.bold,
-                        color: g.color,
-                        decoration: onGuide == null
-                            ? null
-                            : TextDecoration.underline,
-                        decorationColor: g.color,
+                    child: _underlined(
+                      onGuide != null,
+                      g.color,
+                      Text(
+                        '${_chapterTitle(g.label)}:',
+                        style: TextStyle(
+                          fontSize: 9 * scale,
+                          fontWeight: FontWeight.bold,
+                          color: g.color,
+                        ),
                       ),
                     ),
                   ),
@@ -6476,7 +6627,14 @@ class _UsulBox extends StatelessWidget {
         ..sort((a, b) => _riwayaRank(a).compareTo(_riwayaRank(b)));
       sets.putIfAbsent(readers.join(','), () => ([], readers)).$1.add(i);
     }
+    // Those told beside the others (facesTold) after them: the reader's own
+    // face first, Hafs's after it (the user, 2026-11-30).
+    bool told(List<_UsulItem> items) => items.every(
+      (i) => i.readings.every((v) => v.usulKind == toldBeside),
+    );
     return sets.values.toList()..sort((a, b) {
+      final after = (told(a.$1) ? 1 : 0) - (told(b.$1) ? 1 : 0);
+      if (after != 0) return after;
       final many = (b.$2.length > 1 ? 1 : 0) - (a.$2.length > 1 ? 1 : 0);
       if (many != 0) return many;
       return _riwayaRank(a.$2.first).compareTo(_riwayaRank(b.$2.first));
@@ -6527,6 +6685,7 @@ class _UsulBox extends StatelessWidget {
     _UsulItem i, {
     bool named = true,
     int places = 1,
+    bool inTable = false,
   }) => InkWell(
     key: ValueKey(
       'usul-reference:${g.label}:${i.ayah.surah}:${i.ayah.number}:${i.word}:${i.riwayat.join(',')}'
@@ -6542,16 +6701,10 @@ class _UsulBox extends StatelessWidget {
         // A word told more than once in the chapter, each by its own ruling:
         // its ayah beside it (مُوسَىٰ - آية ٥١، مُوسَىٰ - آية ٥٣ (وقفًا فقط), the
         // user, 2026-11-29). Not in the farsh.
-        if (_together(g.items.values)
-                    .where((e) => _lettersOf(e.$1.text) == _lettersOf(i.text))
-                    .length >
-                1 &&
-            // In more than one place, not one place of several readers.
-            {
-                  for (final o in g.items.values)
-                    if (_lettersOf(o.text) == _lettersOf(i.text)) ...o.spots,
-                }.length >
-                1)
+        // A reader told the word twice, each by another ruling; not several
+        // readers each once at the same places (إِنِّيٓ for Hafs beside
+        // Warsh's, the user, 2026-11-30).
+        if (_repeatedFor(g, i))
           Text(
             ' - آية ${arabicDigits(i.ayah.number)}',
             key: ValueKey(
@@ -6647,7 +6800,10 @@ class _UsulBox extends StatelessWidget {
         // Told beside the word, under its chapter (وَزَادَهُۥ (بخلف)).
         for (final d in {
           for (final v in i.readings)
-            if (v.bandNote.isNotEmpty) v.bandNote,
+            // A face told beside (facesTold) in a table: its own column.
+            if (v.bandNote.isNotEmpty &&
+                !(v.usulKind == toldBeside && inTable))
+              v.bandNote,
         })
           Text(
             ' (${_susiWithDuri(d, i) ?? _khulfOf(d, i)})',
@@ -6674,14 +6830,13 @@ class _UsulBox extends StatelessWidget {
             ' (بترك الصلة)',
             style: TextStyle(fontSize: 9 * scale, color: g.color),
           ),
-        // Warsh's taqlil read with another face, the taqlil preferred where
-        // told (ذوات الياء: ٱلۡهُدَىٰ (بخلف والتقليل المقدم), the user, 2026-11-29).
+        // Warsh's taqlil read with another face (ذوات الياء: ٱلۡهُدَىٰ (بخلف),
+        // the user, 2026-11-30).
         if (i.readings.any(
           (v) =>
               v.riwayaId == 'warsh' &&
               v.isImala &&
-              v.description.contains('بخلف') &&
-              !v.description.contains('والتقليل مقدم'),
+              v.description.contains('بخلف'),
         ))
           Text(
             ' (بخلف)',
@@ -6700,16 +6855,6 @@ class _UsulBox extends StatelessWidget {
             ' (مع ترقيق الراء)',
             style: TextStyle(fontSize: 9 * scale, color: g.color),
           ),
-        if (i.readings.any(
-          (v) =>
-              v.riwayaId == 'warsh' &&
-              v.isImala &&
-              v.description.contains('والتقليل مقدم'),
-        ))
-          Text(
-            ' (بخلف والتقليل المقدم)',
-            style: TextStyle(fontSize: 9 * scale, color: g.color),
-          ),
         // Its lam thick in joining, and at the stop read with the fath alone
         // (مُصَلّٗى: «وَحُكْمُ ذَوَاتِ الْياَءِ مِنْهاَ كَهذِهِ» (362), the user,
         // 2026-11-29).
@@ -6717,7 +6862,7 @@ class _UsulBox extends StatelessWidget {
           (v) => v.rule == 'taghliz' && v.description.contains('ولم يقلل'),
         ))
           Text(
-            ' (وصلًا ووقفًا إذا فتح ولم يقلل حيث لا يجتمع التغليظ مع التقليل)',
+            ' (وصلًا أما وقفًا فيغلظ اللام إذا فتح فقط ولم يقلل حيث لا يجتمع التغليظ مع التقليل)',
             style: TextStyle(fontSize: 9 * scale, color: g.color),
           ),
         // A final lam made thick in joining, both faces at the stop (يُوصَلَ،
@@ -6777,7 +6922,10 @@ class _UsulBox extends StatelessWidget {
     final eased =
         item.replacement == null &&
             item.readings.isNotEmpty &&
-            item.readings.every((v) => _ashabSilah.contains(v.riwayaId))
+            (item.readings.every((v) => _ashabSilah.contains(v.riwayaId)) ||
+                // An eased hamza on the line (أَٰءِ۬نَّ): the dot in its
+                // place, not over it (the user, 2026-11-29).
+                RegExp('ء[َُِ]?۬').hasMatch(item.text))
         ? _usulEasedDot(item)
         : null;
     if (eased != null) {
@@ -6822,9 +6970,15 @@ class _UsulBox extends StatelessWidget {
         hafs[h][0],
       );
     }
+    // Hafs reading the word with one hamza (إِنَّ for Ruways's «أَءِ۬نَّ»):
+    // the reader's own hamza there (the user, 2026-11-29).
+    final own = lettersOf(item.text.substring(start)).elementAtOrNull(h);
     return HamzaReplacementMark(
       text: markedText,
-      originalHamza: hafs[h],
+      originalHamza:
+          h < hafs.length && RegExp('^[ءأإآؤئ]').hasMatch(hafs[h])
+          ? hafs[h]
+          : own ?? hafs.last,
       offset: start + before,
       letter: item.replacement!,
       style: style,
@@ -7251,7 +7405,11 @@ class _EntryView extends StatelessWidget {
     final out = <_Reading>[];
     void add(String name, Color color, String font, Variant v) {
       final key = readingVariantKey(v, baseline: baseline);
-      final text = v.marginText.isNotEmpty ? v.marginText : v.text;
+      // The farsh without the sakt drawn on it (فِتۡنَتَهُمۡۜ, the user,
+      // 2026-11-30): told under its own usul.
+      final text = withoutFarshSakt(
+        v.marginText.isNotEmpty ? v.marginText : v.text,
+      );
       // A farsh read alike but for the silah of the ha (نَنكُسۡهُ، ولابن كثير
       // بالصلة): one line, the silah told of its readers.
       final bare = withoutHaSilah(text);
@@ -7280,10 +7438,10 @@ class _EntryView extends StatelessWidget {
             [],
             font,
             v.marginText.isNotEmpty
-                ? v.marginText
+                ? text
                 : _spacedImala(v)
-                ? spacedImalaSigns(v.text)
-                : v.text,
+                ? spacedImalaSigns(text)
+                : text,
             _brief(v),
             key,
             imala: v.isImala,

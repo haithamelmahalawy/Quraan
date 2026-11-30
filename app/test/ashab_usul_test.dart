@@ -994,7 +994,7 @@ void main() {
               v[0] == 7 &&
               v[1] == a &&
               v[2] == w &&
-              '${v[6]}'.endsWith('بالتقليل بخلف، والتقليل مقدم'),
+              '${v[6]}'.endsWith('بالتقليل بخلف'),
         ),
         hasLength(1),
         reason: 'warsh 7:$a',
@@ -1024,10 +1024,13 @@ void main() {
       expect(row(id)[4], 'بَصۡطَةٗۖ', reason: id);
       expect(row(id)[6], 'بالصاد', reason: id);
     }
+    // Khallad's sad first: the small sin under it (the user, 2026-11-30).
+    expect(row('ibn_dhakwan')[4], 'بَصۜۡطَةٗۖ');
+    expect(row('khallad')[4], 'بَصۣۡطَةٗۖ');
     for (final id in ['ibn_dhakwan', 'khallad']) {
-      expect(row(id)[4], 'بَصۜۡطَةٗۖ', reason: id);
       expect(row(id)[6], 'بخلف عنه، بالوجهين: السين والصاد', reason: id);
-      expect((row(id)[8] as Map)['hamesh'], isTrue, reason: id);
+      // Khallad's a farsh, shaded (the user, 2026-11-30).
+      expect((row(id)[8] as Map)['hamesh'], id == 'khallad' ? isNull : isTrue, reason: id);
       expect((row(id)[8] as Map)['ways'], ['السين', 'الصاد'], reason: id);
     }
   });
@@ -1057,7 +1060,6 @@ void main() {
       'idris',
     ];
     for (final (s, a, w, base, readers) in [
-      (7, 113, 4, inna, [...ashab, 'shubah', 'ibn_dhakwan', 'rawh']),
       (7, 81, 0, kum, [...ashab, 'shubah', 'ibn_dhakwan', 'rawh', 'ruways']),
       (29, 28, 4, kum, [...ashab, 'shubah']),
     ]) {
@@ -1068,10 +1070,17 @@ void main() {
         expect(text(id, s, a, w), eased(idkhal(base)), reason: '$id $s:$a');
       }
     }
-    expect(text('hisham', 7, 113, 4), idkhal(inna));
+    // «إِنَّ لَنَا» (الأعراف ١١٣): its hamza on the line (the user, 2026-11-29).
+    final onLine = inna.replaceFirst(of([0x626]), of([0x621]));
+    for (final id in [...ashab, 'shubah', 'ibn_dhakwan', 'rawh']) {
+      expect(text(id, 7, 113, 4), onLine, reason: id);
+    }
+    for (final id in ['duri_abuamr', 'susi']) {
+      expect(text(id, 7, 113, 4), eased(idkhal(onLine)), reason: id);
+    }
+    expect(text('ruways', 7, 113, 4), eased(onLine));
+    expect(text('hisham', 7, 113, 4), idkhal(onLine));
     expect(text('hisham', 7, 81, 0), idkhal(kum));
-    // Ruways's tasheel told by its own row, as in ٨١.
-    expect(text('ruways', 7, 113, 4), inna);
     for (final id in ['bazzi', 'qunbul']) {
       expect(
         text(id, 7, 81, 0),

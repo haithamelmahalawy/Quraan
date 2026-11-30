@@ -357,11 +357,12 @@ void main() {
       contains('الوقف على الهمز'),
     );
     final hisham = usulOfRiwaya(variants, quran, 'hisham')['الهمزتان من كلمة']!;
-    // «ءَأَن كَانَ» (القلم ١٤) added to both (the user, 2026-11-25).
-    expect(hisham, hasLength(54));
+    // «ءَأَن كَانَ» (القلم ١٤) added to both (the user, 2026-11-25); «أَٰءِنَّ لَنَا»
+    // (الأعراف ١١٣) (the user, 2026-11-29).
+    expect(hisham, hasLength(55));
     expect(
       usulOfRiwaya(variants, quran, 'ibn_dhakwan')['الهمزتان من كلمة'],
-      hasLength(6),
+      hasLength(7),
     );
     // ءامنتم: for Ibn Amir its farsh and its usul together; Rawh and Shu'bah
     // its farsh alone.

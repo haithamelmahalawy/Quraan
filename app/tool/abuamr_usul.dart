@@ -405,7 +405,9 @@ Map<String, int> buildAbuAmrUsul(
     for (final v in raw) {
       if (v[5] != 'h' && v[5] != 'f') continue;
       final how = '${v[6]}';
-      if (!RegExp('إبدال الهمزة|^بتخفيف الهمزة').hasMatch(how)) continue;
+      if (!RegExp('إبدال الهمزة|^بتخفيف الهمزة|^بالإدغام وتخفيف الهمزة')
+          .hasMatch(how))
+        continue;
       final w = index[_key(v[0], v[1], v[2])];
       if (w == null) continue;
       final m = sakin.firstMatch(w.t);
@@ -1352,8 +1354,7 @@ Map<String, int> buildAbuAmrUsul(
     final v = r as List;
     return v[6] == 'بالهمز' &&
         (v.length < 8 || v[7] == '') &&
-        '${v[4]}'.replaceAll('آ', 'آ') ==
-            index[_key(v[0], v[1], v[2])]?.t;
+        '${v[4]}'.replaceAll('آ', 'آ') == index[_key(v[0], v[1], v[2])]?.t;
   });
   return counts;
 }

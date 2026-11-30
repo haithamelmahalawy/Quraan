@@ -68,7 +68,7 @@ void main() {
         2,
         'بِٱلۡهُدَىٰ',
         text: 'بِالْهُد۪ىٰ',
-        description: 'بالتقليل بخلف، والتقليل مقدم',
+        description: 'بالتقليل بخلف',
         kind: VariantKind.usul,
       ).mention,
       {314},

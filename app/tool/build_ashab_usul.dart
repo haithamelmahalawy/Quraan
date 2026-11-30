@@ -4346,6 +4346,9 @@ void _finishRows(
         v[2] == 28 &&
         v[7] == 'idgham_bila_ghunna',
   );
+  // After the nabra above: this one's hamza on the line (the user,
+  // 2026-11-29).
+  _innaLana(id, data['variants'] as List);
 }
 
 /// The farsh the user set (2026-11-12) where the book's rows fall short.
@@ -4748,22 +4751,21 @@ void _userFarsh(String id, List variants) {
       },
     ]);
   }
-  // Khallad's «بَصۜۡطَةٗ» (الأعراف ٦٩) with his khulf, the sin and the sad, in
-  // the hamesh, drawn as Hafs's with the small sin over the sad (the user,
-  // 2026-11-20).
+  // Khallad's «بَصۣۡطَةٗ» (الأعراف ٦٩) with his khulf, the sin and the sad, in
+  // the hamesh; the sad his first, the small sin under it, shaded as his farsh
+  // (the user, 2026-11-30; it was Hafs's drawing, 2026-11-20).
   if (id == 'khallad') {
     put([
       7,
       69,
       21,
       1,
-      'بَصۜۡطَةٗۖ',
+      'بَصۣۡطَةٗۖ',
       'f',
       'بخلف عنه، بالوجهين: السين والصاد',
       '',
       {
         'source': ashabSource,
-        'hamesh': true,
         'ways': ['السين', 'الصاد'],
       },
     ]);
@@ -5306,4 +5308,87 @@ void _raaaKawkab(String id, List variants) {
     );
   }
   return null;
+}
+
+/// «إِنَّ لَنَا لَأَجۡرًا» (الأعراف ١١٣) read with the question by Abu 'Amr,
+/// Ibn 'Amir, Shu'ba, Hamza, al-Kisa'i, Ya'qub and Khalaf: its hamza added in
+/// the farsh, its two hamzas by each reader's own rule under the usul; the
+/// second written on the line, its tasheel dot in its place (the user,
+/// 2026-11-29).
+const innaLanaReaders = {
+  'duri_abuamr': (
+    'أَٰءِ۬نَّ',
+    'بتسهيل الهمزة الثانية مع الإدخال',
+    ['تسهيل الهمزة الثانية مع الإدخال'],
+  ),
+  'susi': (
+    'أَٰءِ۬نَّ',
+    'بتسهيل الهمزة الثانية مع الإدخال',
+    ['تسهيل الهمزة الثانية مع الإدخال'],
+  ),
+  'hisham': (
+    'أَٰءِنَّ',
+    'بوجهين: تحقيق الهمزة الثانية مع الإدخال؛ أو تحقيقها دون إدخال',
+    ['تحقيق الهمزة الثانية مع الإدخال', 'تحقيق الهمزة الثانية دون إدخال'],
+  ),
+  'ruways': (
+    'أَءِ۬نَّ',
+    'بتسهيل الهمزة الثانية بلا إدخال',
+    ['تسهيل الهمزة الثانية بين بين بلا إدخال'],
+  ),
+  'ibn_dhakwan': ('أَءِنَّ', 'بتحقيق الهمزتين', ['تحقيق الهمزتين']),
+  'shubah': ('أَءِنَّ', 'بتحقيق الهمزتين', ['تحقيق الهمزتين']),
+  'khalaf_hamzah': ('أَءِنَّ', 'بتحقيق الهمزتين', ['تحقيق الهمزتين']),
+  'khallad': ('أَءِنَّ', 'بتحقيق الهمزتين', ['تحقيق الهمزتين']),
+  'abul_harith': ('أَءِنَّ', 'بتحقيق الهمزتين', ['تحقيق الهمزتين']),
+  'duri_kisai': ('أَءِنَّ', 'بتحقيق الهمزتين', ['تحقيق الهمزتين']),
+  'ishaq': ('أَءِنَّ', 'بتحقيق الهمزتين', ['تحقيق الهمزتين']),
+  'idris': ('أَءِنَّ', 'بتحقيق الهمزتين', ['تحقيق الهمزتين']),
+  'rawh': ('أَءِنَّ', 'بتحقيق الهمزتين', ['تحقيق الهمزتين']),
+};
+
+/// The rows of «إِنَّ لَنَا» for [id], in place of any it has.
+List<List> innaLanaRows(String id) {
+  final r = innaLanaReaders[id];
+  if (r == null) return const [];
+  final (raw, how, ways) = r;
+  // The shadda before the fatha, as the data keeps them.
+  final text = raw.replaceAll('َّ', 'َّ');
+  final farsh = how == 'بتحقيق الهمزتين'
+      ? 'بإضافة همزة'
+      : 'بإضافة همزة مع مراعاة الأصول بالأسفل في الهمزتين في كلمة';
+  return [
+    [7, 113, 4, 1, text, 'f', farsh, ''],
+    [
+      7,
+      113,
+      4,
+      1,
+      text,
+      'u',
+      how,
+      'tasheel_word',
+      {'context': 'أَئِنَّ', 'ways': ways},
+    ],
+  ];
+}
+
+void _innaLana(String id, List variants) {
+  final rows = innaLanaRows(id);
+  if (rows.isEmpty) return;
+  variants.removeWhere(
+    (v) =>
+        v is List &&
+        v[0] == 7 &&
+        v[1] == 113 &&
+        v[2] == 4 &&
+        (v.length < 8 || v[7] != 'hisham_waqf'),
+  );
+  final i = variants.indexWhere(
+    (v) =>
+        v is List &&
+        (v[0] as int) * 1000000 + (v[1] as int) * 1000 + (v[2] as int) >
+            7113004,
+  );
+  variants.insertAll(i < 0 ? variants.length : i, rows);
 }
