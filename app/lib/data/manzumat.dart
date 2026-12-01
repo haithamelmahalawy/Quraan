@@ -1755,6 +1755,18 @@ class Manzumat {
         yaBeforeOpenHamza.contains('${v.surah}:${v.ayah}:${v.word}')) {
       return {390};
     }
+    // Before a hamza with a kasra: «وَثِنْتَانِ مَعْ خَمْسِينَ مَعْ كَسْرِ هَمْزَةٍ
+    // بِفتْحٍ أُولِي حُكْمٍ» (400); Nafi''s alone with «بَنَاتِيْ وَأَنْصَارِيْ
+    // عِبَادِيْ وَلَعْنَتِيْ وَمَا بَعْدَهُ إِنْ شَاءَ» (401) (the user, 2026-12-02).
+    if (poem == Poem.shatibiyya &&
+        v.rule == 'ya_idafa' &&
+        v.description.contains('فتح') &&
+        const {'qalun', 'warsh', 'duri_abuamr', 'susi'}.contains(v.riwayaId) &&
+        yaBeforeBrokenHamza.contains('${v.surah}:${v.ayah}:${v.word}')) {
+      return RegExp('بناتي|انصاري|عبادي|لعنتي|ستجدني').hasMatch(_letters(hafs))
+          ? {400, 401}
+          : {400};
+    }
     // The ya of the speaker before the article, its fourteen (عَهۡدِيَ
     // ٱلظَّٰلِمِينَ، رَبِّيَ ٱلَّذِي): «وَفِي اللاَّمِ لِلتَّعْرِيفِ أَرْبَعُ عَشْرَةٍ
     // فَإِسْكَانُهَا فَاشٍ وَعَهْدِيَ فِي عُلَا» (407), for every reader of the
@@ -3820,7 +3832,11 @@ class Manzumat {
           '28:27:1',
           '39:11:1',
         }.contains('${v.surah}:${v.ayah}:${v.word}')) {
-      if (poem == Poem.shatibiyya && v.riwayaId == 'qalun') return {405, 406};
+      // Warsh too, Nafi''s other (the user, 2026-12-02).
+      if (poem == Poem.shatibiyya &&
+          const {'qalun', 'warsh'}.contains(v.riwayaId)) {
+        return {405, 406};
+      }
       if (poem == Poem.durrah && qiraaOf(v.riwayaId).id == 'abu_jafar') {
         return {52};
       }
@@ -4458,6 +4474,7 @@ const _farshBayts = <String, (String, Set<int>)>{
   '6:96:3': ('اليل', {655, 656}),
   '7:176:19': ('يلهث', {284}), // يَلْهَثْ لَهُ دَارِ جُهَّلَا
   '9:61:8': ('اذن', {616, 617}), // وَكَيْفَ أَتى أُذْنٌ بِهِ نَافِعٌ تَلَا
+  '10:2:24': ('لسحر', {742}), // سَاحِرٌ ظُبَى، not 751 of «آلسِّحْرُ»
   '14:2:0': (
     'الله',
     {797},
