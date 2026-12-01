@@ -116,7 +116,12 @@ List<String> usulOf(Variant v) {
   // «ٱلنَّبِيٓءُ» and its bab, for Warsh as for Qalun.
   // «أَنۢبِئَآءَ»: its ya made a hamza, told under the ibdal (the user,
   // 2026-11-29).
-  if (v.rule == 'hamza_zaida' && d.contains('إبدال الياء همزة')) {
+  // «هُزُؤٗا»: its waw made a hamza, under the ibdal too (the user,
+  // 2026-12-01).
+  if (v.rule == 'hamza_zaida' &&
+      (RegExp('إبدال (الياء|الواو) همزة|بإسكان الزاي وبالهمز').hasMatch(d) ||
+          // Hafs's «بالواو» told beside it.
+          d == 'بالواو')) {
     return [_singleHamzaIbdal];
   }
   if (v.rule == 'hamza_zaida') {

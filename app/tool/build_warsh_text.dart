@@ -369,6 +369,11 @@ String withHafsStops(String warsh, String hafs) {
 /// source writes it bare (أَنَا before إِلَّا); read with the madd before a
 /// hamza (أَنَآ), it stays.
 String withHafsForms(String warsh, String hafs) {
+  // «فَٱدَّٰرَٰءۡتُمۡ» (البقرة ٧٢): drawn as Hafs's, its hamza on the line (the
+  // user, 2026-12-01).
+  if (hafs.replaceAll(RegExp('[ً-ٰٟۖ-ۭ]'), '') == 'فٱدرءتم') {
+    return hafs;
+  }
   // The small ya counted as the letter it is, before the marks go.
   String bare(String s) => s
       .replaceAll('\u06E7', 'ي')

@@ -10,6 +10,7 @@ import 'services/audio_library.dart';
 import 'services/ayah_player.dart';
 import 'ui/ayah_sheet.dart';
 import 'ui/home_screen.dart';
+import 'services/error_report.dart';
 import 'ui/intro_screen.dart';
 import 'ui/recitation_player.dart';
 import 'ui/theme.dart';
@@ -119,15 +120,19 @@ class _QiraatAppState extends State<QiraatApp> {
           final brightness = Theme.of(context).brightness;
           final style = MushafStyle.named(widget.settings.mushafStyle);
           MushafColors.use(brightness, style);
-          return KeyedSubtree(
-            // By the brightness alone: a new look repaints the reader through
-            // its settings, its screens kept.
-            key: ValueKey(brightness),
-            child: RecitationPlayerHost(
-              player: _player,
-              quran: widget.mushafs.of(widget.settings.edition),
-              onOpen: _openRecitation,
-              child: child!,
+          // The whole screen, taken for «الإبلاغ عن خطأ».
+          return RepaintBoundary(
+            key: ErrorReport.screenKey,
+            child: KeyedSubtree(
+              // By the brightness alone: a new look repaints the reader
+              // through its settings, its screens kept.
+              key: ValueKey(brightness),
+              child: RecitationPlayerHost(
+                player: _player,
+                quran: widget.mushafs.of(widget.settings.edition),
+                onOpen: _openRecitation,
+                child: child!,
+              ),
             ),
           );
         },

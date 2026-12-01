@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import '../models/quran.dart';
+import '../services/error_report.dart';
 import '../state/reader_settings.dart';
 import 'theme.dart';
 
@@ -290,19 +291,20 @@ class _LampState extends State<Lamp> {
     final left = (word.center.dx - width / 2)
         .clamp(4.0, area.width - width - 4)
         .toDouble();
-    final above = word.top > area.height * .4;
-    return Positioned(
-      key: const ValueKey('lamp-panel'),
-      left: left,
-      width: width,
-      // Under the lamp, not over it.
-      top: above
-          ? null
-          : (lampBottom > word.bottom ? lampBottom : word.bottom) + 4,
-      bottom: above ? area.height - word.top + 4 : null,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: area.height * .5),
+    // Above the word where it fits, its words seen clearly; under the lamp
+    // only where it is too long for the room above (the user, 2026-12-01).
+    return Positioned.fill(
+      // Keyed: the lamp's body after it keeps its drag when the panel comes.
+      key: const ValueKey('lamp-panel-area'),
+      child: CustomSingleChildLayout(
+        delegate: _PanelPlace(
+          word: word,
+          below: (lampBottom > word.bottom ? lampBottom : word.bottom) + 4,
+          left: left,
+          width: width,
+        ),
         child: IgnorePointer(
+          key: const ValueKey('lamp-panel'),
           ignoring: _dragging,
           child: DecoratedBox(
             decoration: BoxDecoration(
@@ -319,9 +321,46 @@ class _LampState extends State<Lamp> {
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(10),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(8),
-                child: _panel,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // On the left: the screen taken and sent with the
+                  // reader's words (the user, 2026-12-01).
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 4, top: 2),
+                      child: TextButton.icon(
+                        key: const ValueKey('report-error'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: MushafColors.rose,
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                        onPressed: () {
+                          final tag = _tag;
+                          ErrorReport.report(
+                            context,
+                            where: tag == null
+                                ? null
+                                : 'سورة ${tag.ayah.surah}، آية '
+                                      '${tag.ayah.number}، الكلمة '
+                                      '«${tag.ayah.words[tag.word]}»',
+                          );
+                        },
+                        icon: const Icon(Icons.flag_outlined, size: 18),
+                        label: const Text('الإبلاغ عن خطأ'),
+                      ),
+                    ),
+                  ),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                      child: _panel,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -451,4 +490,51 @@ class _Beam extends CustomPainter {
 
   @override
   bool shouldRepaint(_Beam old) => old.lit != lit || old.glowing != glowing;
+}
+
+/// The lamp's panel above the word when the room there holds it, else under
+/// the lamp, else on the larger side, its height kept to that room.
+class _PanelPlace extends SingleChildLayoutDelegate {
+  _PanelPlace({
+    required this.word,
+    required this.below,
+    required this.left,
+    required this.width,
+  });
+
+  final Rect word;
+
+  /// The top of the room under the lamp.
+  final double below;
+  final double left;
+  final double width;
+
+  double _above() => word.top - 4;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    final under = constraints.maxHeight - below - 4;
+    final room = math.max(_above(), under);
+    return BoxConstraints(
+      minWidth: width,
+      maxWidth: width,
+      maxHeight: math.max(0, room),
+    );
+  }
+
+  @override
+  Offset getPositionForChild(Size size, Size child) {
+    final above = _above();
+    final under = size.height - below - 4;
+    final up =
+        child.height <= above || (child.height > under && above >= under);
+    return Offset(left, up ? math.max(0, above - child.height) : below);
+  }
+
+  @override
+  bool shouldRelayout(_PanelPlace old) =>
+      old.word != word ||
+      old.below != below ||
+      old.left != left ||
+      old.width != width;
 }

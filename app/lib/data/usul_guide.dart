@@ -587,6 +587,11 @@ String _singleHamzaKind(Variant v, String hafs) {
   if (v.rule == 'hamza_zaida' && v.description.contains('إبدال الياء همزة')) {
     return 'إبدال الياء همزة';
   }
+  // «هُزُؤٗا» (the user, 2026-12-01).
+  if (v.rule == 'hamza_zaida' &&
+      RegExp('إبدال الواو همزة|بإسكان الزاي وبالهمز').hasMatch(v.description)) {
+    return 'إبدال الواو همزة';
+  }
   if (v.rule == 'hamza_zaida') return 'زيادة الهمزة';
   // «وَٱلصَّٰبِـِٔينَ» without it, for Nafi' and Abu Ja'far.
   if (v.rule == 'hamza_hadhf') return 'حذف الهمزة';

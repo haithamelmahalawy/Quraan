@@ -47,3 +47,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // FileProvider: the screen taken for «الإبلاغ عن خطأ», shared with WhatsApp.
+    implementation("androidx.core:core:1.13.1")
+}

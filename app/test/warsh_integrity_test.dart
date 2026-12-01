@@ -298,7 +298,9 @@ void main() {
       final actual = (sourceAsset['ayahs'] as List)
           .where((a) => a[0] == s)
           .expand((a) => (a[2] as List).cast<String>())
-          .join(' ');
+          .join(' ')
+          // «فَٱدَّٰرَٰءۡتُمۡ» drawn as Hafs's (the user, 2026-12-01).
+          .replaceAll('رَٰءۡتُ', 'رَٰٔتُ');
       // A full alif of the source is written as Hafs's dagger alif where his
       // rasm has one (إِسْرَٰٓءِيلَ), and a hamza below the kashida above it
       // (خَٰسِـِٔينَ), a kashida apart (مِيكَـٰٓئِلَ): the same letters, either way.
@@ -585,10 +587,10 @@ void main() {
       for (var s = 1; s <= 114; s++) {
         expect(
           naqlDamma(
-            compact(actual[s].toString())
-                .replaceAll('ٰ', 'ا')
-                .replaceAll('ٕ', 'ٔ')
-                .replaceAll('ـ', ''),
+            compact(
+              // «فَٱدَّٰرَٰءۡتُمۡ» drawn as Hafs's (the user, 2026-12-01).
+              actual[s].toString().replaceAll('رَٰءۡتُ', 'رَٰٔتُ'),
+            ).replaceAll('ٰ', 'ا').replaceAll('ٕ', 'ٔ').replaceAll('ـ', ''),
           ),
           // As above: dagger alif and hamza above as Hafs writes them.
           naqlDamma(

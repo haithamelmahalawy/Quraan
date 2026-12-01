@@ -3030,11 +3030,11 @@ void main() {
       // In the chapter's table, even of one row: Hafs in his two columns
       // beside the reader's (the user, 2026-12-01).
       expect(key('margin-reference:2:30:23'), findsNothing);
-      expect(find.text('إسكان ياء الإضافة'), findsWidgets, reason: '$displayed');
-      expect(find.text('حفص'), findsWidgets);
+      expect(find.text('إسكان ياء الإضافة كحفص'), findsWidgets, reason: '$displayed');
+      expect(find.text('بقية القراء'), findsWidgets);
       await page(t, 12, settings: settings);
-      expect(find.text('الإظهار'), findsWidgets, reason: '$displayed');
-      expect(find.text('حفص'), findsWidgets);
+      expect(find.text('الإظهار كحفص'), findsWidgets, reason: '$displayed');
+      expect(find.text('بقية القراء'), findsWidgets);
       expect(t.takeException(), isNull);
     }
   });
@@ -3062,10 +3062,11 @@ void main() {
         find.byKey(const ValueKey('usul-reference:مد البدل:2:62:6:warsh')),
         findsNothing,
       );
-      // Hafs's word beside the page when Warsh is shown: his hamza is dropped.
+      // Hafs's word not in the hamesh when Warsh is shown: his hamza told
+      // beside Warsh's in the usul (the user, 2026-12-01).
       expect(
         find.byKey(const ValueKey('margin-reference:2:62:6')),
-        displayed == null ? findsNothing : findsOneWidget,
+        findsNothing,
       );
       expect(
         find.text('مد البدل (تثليث البدل القصر - التوسط - الإشباع):'),

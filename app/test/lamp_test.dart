@@ -91,6 +91,27 @@ void main() {
       ),
       findsOneWidget,
     );
+    // «الإبلاغ عن خطأ» on the panel's left: the reader's words asked for
+    // before sending (the user, 2026-12-01).
+    final report = find.byKey(const ValueKey('report-error'));
+    expect(report, findsOneWidget);
+    expect(
+      t.getCenter(report).dx,
+      lessThan(t.getCenter(find.byKey(const ValueKey('lamp-panel'))).dx),
+    );
+    await t.tap(report);
+    for (var i = 0; i < 5; i++) {
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byKey(const ValueKey('report-text')), findsOneWidget);
+    expect(find.byKey(const ValueKey('report-send')), findsOneWidget);
+    await t.tap(find.text('إلغاء'));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    expect(find.byKey(const ValueKey('report-text')), findsNothing);
     // Off the word, to the page's top: put away at once (the user,
     // 2026-11-26).
     final off = await t.startGesture(t.getCenter(lamp));
