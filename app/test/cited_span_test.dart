@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qiraat_mushaf/ui/poem_verse.dart';
+import 'package:qiraat_mushaf/data/manzumat.dart';
 
 void main() {
   List<String> verse(String s) => s.split(' ');
@@ -48,5 +49,15 @@ void main() {
     expect(reviewedSpan(ev, 11, 'تُرۡجَعُونَ', 'بإسكان الهاء'), (3, 5));
     expect(reviewedSpan(ev, 11, 'تُرۡجَعُونَ', 'بالياء'), (3, 11));
     expect(reviewedSpan(null, 11, 'تُرۡجَعُونَ', ''), isNull);
+  });
+
+  test('a key short but for its alifs names the word with them', () {
+    const ev = <EvidenceSpan>[
+      (keys: ['جزء'], span: (0, 5)),
+      (keys: ['أكل'], span: (5, 13)),
+      (keys: ['*'], span: null),
+    ];
+    expect(reviewedSpan(ev, 13, 'أُكُلَهَا', 'بإسكان الكاف'), (5, 13));
+    expect(reviewedSpan(ev, 13, 'جُزۡءٗا', 'بضم الزاي'), (0, 5));
   });
 }

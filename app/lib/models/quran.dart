@@ -227,10 +227,13 @@ class Variant {
       return 'بحذف الألف';
     }
     final own = description.isNotEmpty ? description : bookHow;
-    // Ways the riwaya's own note already tells are not told again.
+    // Ways the riwaya's own note already tells are not told again; nor the
+    // book's beginning with the word where the note tells it (إِمِّهَٰتِكُمۡ،
+    // النور ٦١, the user, 2026-12-01).
     return [
       own,
-      if (!own.contains('بوجهين')) bookWujuh,
+      if (!own.contains('بوجهين') && !own.contains('حالة الابتداء'))
+        bookWujuh,
     ].where((s) => s.isNotEmpty).join('، ');
   }
 

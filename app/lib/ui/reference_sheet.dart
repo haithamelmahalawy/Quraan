@@ -188,6 +188,177 @@ class _ReadingReferencesState extends State<ReadingReferences> {
   }
 }
 
+/// A reading's evidence in the lamp's panel, under its description: the
+/// words of the one bayt that are its evidence, boxed, its poem and number
+/// beside, smaller than the sheet's; the bayt's explanation behind a
+/// button, the panel growing with it (the user, 2026-12-01).
+class ReadingEvidence extends StatefulWidget {
+  const ReadingEvidence({
+    super.key,
+    required this.reading,
+    required this.word,
+    required this.surahNames,
+    this.after = const [],
+    this.fontSize = 13,
+  });
+
+  final Variant reading;
+
+  /// The page's word the bayts are cited for.
+  final String word;
+  final List<String> surahNames;
+  final List<String> after;
+  final double fontSize;
+
+  static final Future<(Manzumat, Kharouf)> _sources =
+      _ReadingReferencesState._loadSources();
+
+  @override
+  State<ReadingEvidence> createState() => _ReadingEvidenceState();
+}
+
+class _ReadingEvidenceState extends State<ReadingEvidence> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+    future: ReadingEvidence._sources,
+    builder: (context, snapshot) {
+      final data = snapshot.data;
+      if (data == null) return const SizedBox.shrink();
+      final (manzumat, book) = data;
+      final v = widget.reading;
+      final r = manzumat.referenceOf(
+        v,
+        widget.word,
+        v.surah,
+        widget.surahNames,
+        entries: book.at(v.surah, v.ayah, v.word),
+      );
+      final cited = [
+        for (final b in r.asl)
+          (
+            Poem.durrah,
+            b,
+            evidenceOf(
+              b,
+              widget.word,
+              after: widget.after,
+              evidence: manzumat.evidence(Poem.durrah, b.n),
+              description: v.shownDescription,
+            ),
+          ),
+        for (final b in r.verses)
+          if (r.mention.contains(b.n))
+            (
+              r.poem,
+              b,
+              evidenceOf(
+                b,
+                widget.word,
+                after: widget.after,
+                evidence: manzumat.evidence(r.poem, b.n),
+                description: v.shownDescription,
+              ),
+            ),
+      ];
+      if (cited.isEmpty) return const SizedBox.shrink();
+      // The one bayt with the word's own evidence, else one cut from a
+      // bayt, else the first.
+      final (poem, bayt, ev) =
+          cited.where((c) => c.$3.own).firstOrNull ??
+          cited.where((c) => !c.$3.whole).firstOrNull ??
+          cited.first;
+      final explanation = manzumat.explanation(poem, bayt.n);
+      const red = Color(0xFFC62828);
+      final size = widget.fontSize;
+      return Container(
+        key: ValueKey('lamp-evidence:${poem.name}:${bayt.n}'),
+        margin: const EdgeInsets.only(top: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: MushafColors.goldLight.withAlpha(70),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Text(
+                  '${poem.nameAr} ${bayt.n}: ',
+                  style: TextStyle(
+                    fontSize: size * .8,
+                    color: MushafColors.frame,
+                  ),
+                ),
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: red, width: 1.3),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      ev.words.join(' '),
+                      style: TextStyle(
+                        fontSize: size,
+                        height: 1.6,
+                        fontWeight: FontWeight.bold,
+                        color: red,
+                      ),
+                    ),
+                  ),
+                ),
+                if (explanation != null)
+                  IconButton(
+                    key: const ValueKey('lamp-evidence-explain'),
+                    tooltip: _expanded
+                        ? 'إخفاء شرح البيت ${bayt.n}'
+                        : 'شرح البيت ${bayt.n}',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => setState(() => _expanded = !_expanded),
+                    icon: Icon(
+                      _expanded ? Icons.expand_less : Icons.help_outline,
+                      color: MushafColors.green,
+                      size: 19,
+                    ),
+                  ),
+              ],
+            ),
+            if (_expanded && explanation != null) ...[
+              const Divider(height: 8),
+              Text(
+                '${bayt.sadr}\n${bayt.ajz}',
+                style: TextStyle(fontSize: size, color: MushafColors.ink),
+              ),
+              const SizedBox(height: 4),
+              SelectableText(
+                explanation.text,
+                key: const ValueKey('lamp-evidence-explanation'),
+                style: TextStyle(
+                  fontSize: size,
+                  height: 1.7,
+                  color: MushafColors.ink,
+                ),
+              ),
+              Text(
+                '${explanation.source}\n${explanation.page}',
+                style: TextStyle(
+                  fontSize: size * .8,
+                  color: MushafColors.frame,
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+    },
+  );
+}
+
 class _ReadingReference extends StatefulWidget {
   const _ReadingReference({
     super.key,

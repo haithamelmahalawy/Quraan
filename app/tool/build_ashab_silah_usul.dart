@@ -409,6 +409,11 @@ Map<String, int> buildAshabSilahUsul(
     for (final v in at['9:109:16'] ?? const <List>[]) {
       v[6] = 'بالإمالة الكبرى';
     }
+    // «سَأَلَ» (المعارج ١): an ibdal as Abu Ja'far's, not an easing (the
+    // user, 2026-12-01).
+    for (final v in at['70:1:0'] ?? const <List>[]) {
+      if (v[6] == 'بتخفيف الهمزة') v[6] = 'إبدال الهمزة ألفاً';
+    }
   }
 
   // ---- الهمزتان من كلمة: rows told only as an eased hamza.

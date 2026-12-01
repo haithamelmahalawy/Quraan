@@ -66,29 +66,84 @@ class _PoemVerseState extends State<PoemVerse> {
         ? null
         : reviewedSpan(evidence, words.length, cue, description) ??
               citedSpan([for (final (_, w) in words) w], cue, after);
+    const red = Color(0xFFC62828);
+    const bold = TextStyle(fontWeight: FontWeight.bold, color: red);
+    // Evidence from within the bayt: in a box, «الدليل» and a hand pointing
+    // at it above (the user, 2026-12-01).
+    final boxed = span != null && (span.$1 > 0 || span.$2 < words.length);
     Widget half(int h) {
       final own = [
         for (final (i, (at, w)) in words.indexed)
           if (at == h) (i, w),
       ];
+      bool inSpan(int i) => span != null && i >= span.$1 && i < span.$2;
+      final evidence = [
+        for (final (i, w) in own)
+          if (inSpan(i)) w,
+      ];
+      // The label over the evidence's first box only, where it opens.
+      final labelled = own.any((e) => e.$1 == span?.$1);
+      InlineSpan box() => WidgetSpan(
+        alignment: PlaceholderAlignment.bottom,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (labelled) ...[
+              Text(
+                'الدليل',
+                style: style.copyWith(
+                  fontSize: (style.fontSize ?? 16) * .7,
+                  height: 1.2,
+                  fontWeight: FontWeight.bold,
+                  color: red,
+                ),
+              ),
+              Transform.rotate(
+                angle: 3.14159,
+                child: Icon(
+                  Icons.pan_tool_alt,
+                  size: (style.fontSize ?? 16) * 1.1,
+                  color: red,
+                ),
+              ),
+            ],
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              decoration: BoxDecoration(
+                border: Border.all(color: red, width: 1.5),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Text(
+                evidence.join(' '),
+                textDirection: TextDirection.rtl,
+                style: style.merge(bold),
+              ),
+            ),
+          ],
+        ),
+      );
       return Text.rich(
         TextSpan(
           children: [
             for (final (n, (i, w)) in own.indexed)
-              TextSpan(
-                text: n == 0 ? w : ' $w',
-                style: span == null
-                    ? null
-                    : i >= span.$1 && i < span.$2
-                    ? const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFFC62828),
-                      )
-                    : TextStyle(
-                        fontWeight: FontWeight.w300,
-                        color: MushafColors.ink.withValues(alpha: .5),
-                      ),
-              ),
+              if (boxed && inSpan(i))
+                if (i == own.firstWhere((e) => inSpan(e.$1)).$1) ...[
+                  if (n > 0) const TextSpan(text: ' '),
+                  box(),
+                ] else
+                  const TextSpan()
+              else
+                TextSpan(
+                  text: n == 0 ? w : ' $w',
+                  style: span == null
+                      ? null
+                      : inSpan(i)
+                      ? bold
+                      : TextStyle(
+                          fontWeight: FontWeight.w300,
+                          color: MushafColors.ink.withValues(alpha: .5),
+                        ),
+                ),
           ],
         ),
         textDirection: TextDirection.rtl,
@@ -287,29 +342,67 @@ bool _names(String w, String core) {
   String description,
 ) {
   if (evidence == null) return null;
-  bool names(String key) {
-    if (key.startsWith('~')) return description.contains(key.substring(1));
-    final k = _plain(key);
-    if (k.isEmpty) return false;
-    return cue.split(' ').any((w) {
-      final p = _plain(w);
-      // A short key, the word itself after its «و» or «ف» (أَن، وَأَن).
-      if (k.length < 3) {
-        return p == k ||
-            p.replaceFirst(RegExp('^[وف]'), '') == k ||
-            _core(w) == k;
-      }
-      return p.contains(k);
-    });
-  }
-
   (int, int) clamp((int, int)? s) =>
       s == null ? (0, length) : (s.$1.clamp(0, length), s.$2.clamp(0, length));
   for (final e in evidence) {
-    if (e.keys.any((k) => k != '*' && names(k))) return clamp(e.span);
+    if (e.keys.any((k) => k != '*' && _keyNames(k, cue, description))) {
+      return clamp(e.span);
+    }
   }
   for (final e in evidence) {
     if (e.keys.contains('*')) return clamp(e.span);
   }
   return null;
+}
+
+/// Whether an evidence entry's [key] names a word of [cue], or its «~»
+/// fragment is in the reading's [description].
+bool _keyNames(String key, String cue, String description) {
+  if (key.startsWith('~')) return description.contains(key.substring(1));
+  final k = _plain(key);
+  if (k.isEmpty) return false;
+  return cue.split(' ').any((w) {
+    final p = _plain(w);
+    // A short key, the word itself after its «و» or «ف» (أَن، وَأَن).
+    if (k.length < 3) {
+      // Short but for its alifs (أكل، أذن، ءايت): the word as written
+      // with them (أُكُلَهَا).
+      final b = _bare(key);
+      if (b.length >= 3 && _bare(w).contains(b)) return true;
+      return p == k ||
+          p.replaceFirst(RegExp('^[وف]'), '') == k ||
+          _core(w) == k;
+    }
+    return p.contains(k);
+  });
+}
+
+/// The words of [bayt] that are [cue]'s evidence, and whether an entry was
+/// given for the word itself, not the bayt's default: the lamp tells that
+/// alone, of the one bayt that has it (the user, 2026-12-01).
+({List<String> words, bool own, bool whole}) evidenceOf(
+  Bayt bayt,
+  String cue, {
+  List<String> after = const [],
+  List<EvidenceSpan>? evidence,
+  String description = '',
+}) {
+  final words = [
+    for (final half in [bayt.sadr, bayt.ajz])
+      for (final w in half.split(' '))
+        if (w.isNotEmpty) w,
+  ];
+  final own =
+      evidence != null &&
+      evidence.any(
+        (e) => e.keys.any((k) => k != '*' && _keyNames(k, cue, description)),
+      );
+  final span =
+      reviewedSpan(evidence, words.length, cue, description) ??
+      citedSpan(words, cue, after);
+  return (
+    words: span == null ? words : words.sublist(span.$1, span.$2),
+    own: own,
+    whole: span == null || span.$2 - span.$1 >= words.length,
+  );
 }

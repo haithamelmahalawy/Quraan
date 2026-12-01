@@ -91,6 +91,17 @@ void main() {
       ),
       findsOneWidget,
     );
+    // Its words made larger and smaller again (the user, 2026-12-01).
+    double zoom() => MediaQuery.textScalerOf(
+      t.element(find.byKey(const ValueKey('lamp-panel-words'))),
+    ).scale(1);
+    expect(zoom(), 1);
+    await t.tap(find.byKey(const ValueKey('lamp-zoom-in')));
+    await t.pump();
+    expect(zoom(), 1.25);
+    await t.tap(find.byKey(const ValueKey('lamp-zoom-out')));
+    await t.pump();
+    expect(zoom(), 1);
     // «الإبلاغ عن خطأ» on the panel's left: the reader's words asked for
     // before sending (the user, 2026-12-01).
     final report = find.byKey(const ValueKey('report-error'));

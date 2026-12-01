@@ -1002,7 +1002,12 @@ void main() {
           'إِ${hafs(s, a, w).substring(2)}',
           reason: '$id $s:$a',
         );
-        expect(v[6], 'بكسر الهمزة وفتح الميم المشددة', reason: id);
+        expect(
+          v[6],
+          'بكسر الهمزة وفتح الميم المشددة وصلًا، وفي حالة الابتداء بها تقرأ كحفص '
+          '«أُمَّهَٰتِكُمۡ» بضم الهمزة وفتح الميم',
+          reason: id,
+        );
       }
       for (final id in ['khalaf_hamzah', 'khallad']) {
         final v = at(id, s, a, w, 'f')!;
@@ -1013,7 +1018,12 @@ void main() {
           (['ِ', 'ّ'])..sort(),
           reason: '$id $s:$a',
         );
-        expect(v[6], 'بكسر الهمزة وكسر الميم المشددة', reason: id);
+        expect(
+          v[6],
+          'بكسر الهمزة وكسر الميم المشددة وصلًا، وفي حالة الابتداء بها تقرأ كحفص '
+          '«أُمَّهَٰتِكُمۡ» بضم الهمزة وفتح الميم',
+          reason: id,
+        );
       }
       for (final id in ['ishaq', 'idris']) {
         expect(at(id, s, a, w, 'f'), isNull, reason: '$id $s:$a');
@@ -1243,8 +1253,16 @@ void main() {
       for (final stop in ['20:7:6', '20:10:17', '20:12:8']) {
         expect(leaned[stop]![6], 'بإمالة الألف وقفًا', reason: '$id $stop');
       }
-      expect('${leaned['20:12:8']![4]}', matches(RegExp('و[ً-ٰ]*۪')), reason: id);
-      expect('${leaned['20:10:17']![4]}', matches(RegExp('د[ً-ٰ]*۪')), reason: id);
+      expect(
+        '${leaned['20:12:8']![4]}',
+        matches(RegExp('و[ً-ٰ]*۪')),
+        reason: id,
+      );
+      expect(
+        '${leaned['20:10:17']![4]}',
+        matches(RegExp('د[ً-ٰ]*۪')),
+        reason: id,
+      );
     }
   });
 }

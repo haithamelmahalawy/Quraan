@@ -2006,9 +2006,11 @@ void _finishRows(
               ? 'إِ${rest.replaceFirst(RegExp('^م[ًٌٍَُِّْ]+'), 'مِّ')}'
               : 'إِ$rest',
           'f',
-          _hamza.contains(id)
-              ? 'بكسر الهمزة وكسر الميم المشددة'
-              : 'بكسر الهمزة وفتح الميم المشددة',
+          // In joining; begun with, both read as Hafs (the user,
+          // 2026-12-01).
+          '${_hamza.contains(id) ? 'بكسر الهمزة وكسر الميم المشددة' : 'بكسر الهمزة وفتح الميم المشددة'}'
+              ' وصلًا، وفي حالة الابتداء بها تقرأ كحفص «أُمَّهَٰتِكُمۡ» بضم '
+              'الهمزة وفتح الميم',
           '',
           {'source': ashabSource},
         ]);
@@ -4225,6 +4227,27 @@ void _finishRows(
     if (v[4] == 'رِسَالَٰتِهِۦ' && v[5] == 'f') {
       v[6] = 'بإثبات الألف وكسر التاء وكسر الهاء';
     }
+    // «فِيٓ إِمِّ ٱلۡكِتَٰبِ» (الزخرف ٤)، «فِيٓ إِمِّهَا» (القصص ٥٩): Hamza's and
+    // al-Kisa'i's kasra in joining only, Hafs's damma begun with (the user,
+    // 2026-12-01).
+    if (v[5] == 'f' &&
+        v[6] == 'بكسر الهمزة' &&
+        (_key(v[0], v[1], v[2]) == _key(43, 4, 2) ||
+            _key(v[0], v[1], v[2]) == _key(28, 59, 8))) {
+      final hafs = v[0] == 43 ? 'أُمِّ' : 'أُمِّهَا';
+      v[6] =
+          'بكسر الهمزة وصلًا فقط، وفي حالة الابتداء بها تقرأ كحفص «$hafs» '
+          'بضم الهمزة';
+    }
+    // «فَلِإِمِّهِ» (النساء ١١): in joining and at the stop, its lam with the
+    // kasra joined to it (the user, 2026-12-01).
+    if (v[5] == 'f' &&
+        v[6] == 'بكسر الهمزة' &&
+        v[0] == 4 &&
+        v[1] == 11 &&
+        (v[2] == 40 || v[2] == 46)) {
+      v[6] = 'بكسر الهمزة وصلًا ووقفًا لاتصال اللام المكسورة بالكلمة';
+    }
   }
   _idghamChain(data['variants'] as List);
   _saktInSpan(data['variants'] as List);
@@ -4885,8 +4908,11 @@ void _saktOnFarsh(List variants) {
         .replaceAll(RegExp('[ۖ-ۭـ]'), '')
         .replaceAll('ٱ', 'ا');
     final atEnd = RegExp(r'ۜ[اى]?[ۖ-ۛ]*$').hasMatch(text);
+    // On the article, its word's own vowels too (وَٱلۡۜأَرۡضِ for Hafs's
+    // «وَٱلۡأَرۡضَ»، إبراهيم ١٩; the user, 2026-12-01).
+    final onArticle = RegExp(r'^(?:[وفبكل][َُِ]?)?[ٱا]لۡۜ').hasMatch(text);
     if (letters(own) == letters(text) &&
-        (!atEnd || vowelled(own) == vowelled(text))) {
+        (!(atEnd || onArticle) || vowelled(own) == vowelled(text))) {
       continue;
     }
     if (RegExp(r'^(?:[وفبكل][َُِ]?)?[ٱا]لۡۜ').hasMatch(text) &&

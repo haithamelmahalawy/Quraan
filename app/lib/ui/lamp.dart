@@ -54,8 +54,8 @@ class Lamp extends StatefulWidget {
   final Widget? Function(Ayah ayah, int word) panelFor;
 
   /// The lamp's body and its light above it: twice its first area, the
-  /// same shape (the user, 2026-12-01).
-  static const scale = 1.4142;
+  /// same shape (the user, 2026-12-01), and a third more again (√(8/3)).
+  static const scale = 1.633;
   static const width = 34.0 * scale;
   static const bodyHeight = 34.0 * scale;
   static const beamHeight = 22.0 * scale;
@@ -76,6 +76,42 @@ class _LampState extends State<Lamp> {
 
   /// Being dragged: the panel lets the beam through to the words beneath.
   bool _dragging = false;
+
+  /// The panel's words made larger by a pinch or its buttons, kept from
+  /// word to word (the user, 2026-12-01).
+  double _zoom = 1;
+  static const _minZoom = 1.0, _maxZoom = 3.0;
+  final _pointers = <int, Offset>{};
+  double? _pinchFrom, _zoomFrom;
+
+  void _setZoom(double z) =>
+      setState(() => _zoom = z.clamp(_minZoom, _maxZoom).toDouble());
+
+  double? _spread() {
+    if (_pointers.length < 2) return null;
+    final [a, b, ...] = _pointers.values.toList();
+    return (a - b).distance;
+  }
+
+  void _pinch(PointerEvent e) {
+    if (e is PointerDownEvent || e is PointerMoveEvent) {
+      _pointers[e.pointer] = e.localPosition;
+    } else {
+      _pointers.remove(e.pointer);
+    }
+    final spread = _spread();
+    if (spread == null || spread == 0) {
+      _pinchFrom = null;
+      return;
+    }
+    if (_pinchFrom == null) {
+      _pinchFrom = spread;
+      _zoomFrom = _zoom;
+      return;
+    }
+    _setZoom(_zoomFrom! * spread / _pinchFrom!);
+  }
+
   Rect? _wordRect;
 
   /// The beam's tip: the top of its light, over the middle of the body.
@@ -326,38 +362,77 @@ class _LampState extends State<Lamp> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   // On the left: the screen taken and sent with the
-                  // reader's words (the user, 2026-12-01).
-                  Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: Padding(
-                      padding: const EdgeInsetsDirectional.only(end: 4, top: 2),
-                      child: TextButton.icon(
-                        key: const ValueKey('report-error'),
-                        style: TextButton.styleFrom(
-                          foregroundColor: MushafColors.rose,
+                  // reader's words (the user, 2026-12-01); the words larger
+                  // or smaller beside it.
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 4, top: 2),
+                    child: Row(
+                      children: [
+                        IconButton(
+                          key: const ValueKey('lamp-zoom-in'),
+                          tooltip: 'تكبير الكلام',
                           visualDensity: VisualDensity.compact,
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          color: MushafColors.green,
+                          onPressed: _zoom < _maxZoom
+                              ? () => _setZoom(_zoom + .25)
+                              : null,
+                          icon: const Icon(Icons.zoom_in),
                         ),
-                        onPressed: () {
-                          final tag = _tag;
-                          ErrorReport.report(
-                            context,
-                            where: tag == null
-                                ? null
-                                : 'سورة ${tag.ayah.surah}، آية '
-                                      '${tag.ayah.number}، الكلمة '
-                                      '«${tag.ayah.words[tag.word]}»',
-                          );
-                        },
-                        icon: const Icon(Icons.flag_outlined, size: 18),
-                        label: const Text('الإبلاغ عن خطأ'),
-                      ),
+                        IconButton(
+                          key: const ValueKey('lamp-zoom-out'),
+                          tooltip: 'تصغير الكلام',
+                          visualDensity: VisualDensity.compact,
+                          color: MushafColors.green,
+                          onPressed: _zoom > _minZoom
+                              ? () => _setZoom(_zoom - .25)
+                              : null,
+                          icon: const Icon(Icons.zoom_out),
+                        ),
+                        const Spacer(),
+                        TextButton.icon(
+                          key: const ValueKey('report-error'),
+                          style: TextButton.styleFrom(
+                            foregroundColor: MushafColors.rose,
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                          ),
+                          onPressed: () {
+                            final tag = _tag;
+                            ErrorReport.report(
+                              context,
+                              where: tag == null
+                                  ? null
+                                  : 'سورة ${tag.ayah.surah}، آية '
+                                        '${tag.ayah.number}، الكلمة '
+                                        '«${tag.ayah.words[tag.word]}»',
+                            );
+                          },
+                          icon: const Icon(Icons.flag_outlined, size: 18),
+                          label: const Text('الإبلاغ عن خطأ'),
+                        ),
+                      ],
                     ),
                   ),
+                  // Two fingers spread or pinched: the words larger or
+                  // smaller, laid out again to the panel's width.
                   Flexible(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-                      child: _panel,
+                    child: Listener(
+                      onPointerDown: _pinch,
+                      onPointerMove: _pinch,
+                      onPointerUp: _pinch,
+                      onPointerCancel: _pinch,
+                      child: MediaQuery(
+                        data: MediaQuery.of(context).copyWith(
+                          textScaler: TextScaler.linear(
+                            MediaQuery.textScalerOf(context).scale(1) * _zoom,
+                          ),
+                        ),
+                        child: SingleChildScrollView(
+                          key: const ValueKey('lamp-panel-words'),
+                          padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                          child: _panel,
+                        ),
+                      ),
                     ),
                   ),
                 ],

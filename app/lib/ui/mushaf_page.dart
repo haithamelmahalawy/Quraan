@@ -1913,7 +1913,25 @@ class _MushafPageState extends State<MushafPage>
     }
     // The riwaya shown in place of Hafs: its reading takes the place of the
     // Hafs word(s).
-    final first = base.where((v) => v.canReplaceText).firstOrNull;
+    final firstRow = base.where((v) => v.canReplaceText).firstOrNull;
+    // Two rows from this word, the shorter first (Khalaf's «ءَأَعۡجَمِيّٞ» and
+    // his idgham «ءَأَعۡجَمِيّٞ وَّعَرَبِيّٞ», فصلت ٤٤): the longer drawn, the
+    // word after it not lost, its first words the shorter's (the user,
+    // 2026-12-01).
+    final longest = firstRow == null || firstRow.word != w
+        ? null
+        : base
+              .where((r) => r.canReplaceText && r.word == w)
+              .reduce((a, b) => b.count > a.count ? b : a);
+    final shorter =
+        longest != null &&
+            longest.count > firstRow!.count &&
+            firstRow.text.isNotEmpty &&
+            longest.text.split(' ').length == longest.count &&
+            firstRow.text.split(' ').length == firstRow.count
+        ? firstRow
+        : null;
+    final first = shorter != null ? longest : firstRow;
     // The farsh drawn with Khalaf's sakt on it, its own row without the sign
     // so the hamesh tells it with Khallad's (يُؤَدِّهۡۜ; the user, 2026-11-18).
     final v =
@@ -1998,6 +2016,12 @@ class _MushafPageState extends State<MushafPage>
         return (text: ayah.words[w], font: 'Hafs');
       }
       var text = withNaqlVowel(v.text, ayah.words[w]);
+      if (shorter != null && identical(v, first)) {
+        text = [
+          ...shorter.text.split(' '),
+          ...text.split(' ').skip(shorter.count),
+        ].join(' ');
+      }
       // Its own word read with imala: the sign under it too, as under
       // Hafs's words (al-Kisa'i's «فَنَادَ۪ىٰهُ»); each word of a row of two
       // under its own (Khalaf al-'Ashir's «قَد جَّآءَ۪كُمُ»: the idgham of the
@@ -5559,6 +5583,33 @@ String _ownPart(String description, String label) {
   return joined.startsWith('ب') ? joined : 'ب$joined';
 }
 
+/// Whether [word] ends in a stilled raa (وَنُكَفِّرْ، فَيَغْفِرْ).
+bool _stilledRaa(String word) => RegExp('ر[ْۡ][ۖ-ۜ]*\$').hasMatch(word.trim());
+
+const _stilledRaaNote = 'ورش يسكن الراء فترقق كبقية القراء لأن ما قبلها مكسور';
+
+/// Whether [word] ends in a raa after a kasra, a sakin ya, or a sakin
+/// letter after a kasra (خَبِيرٞ، خَيۡرٞ، ذِكۡرٞ، كَافِرٞ), so read soft at the
+/// stop by all; not one stopped on with an alif (خَبِيرٗا).
+bool endsInSoftRaa(String word) {
+  final letters = <(String, String)>[];
+  for (final c in word.runes.map(String.fromCharCode)) {
+    final mark = RegExp('[ً-ٰٟۖ-ۭ]').hasMatch(c);
+    if (c == 'ـ') continue;
+    if (mark && letters.isNotEmpty) {
+      letters.last = (letters.last.$1, letters.last.$2 + c);
+    } else if (!mark) {
+      letters.add((c, ''));
+    }
+  }
+  final n = letters.length;
+  if (n < 2 || letters[n - 1].$1 != 'ر') return false;
+  final (before, marks) = letters[n - 2];
+  if (marks.contains('ِ')) return true;
+  final sakin = !RegExp('[ً-ُِّ]').hasMatch(marks);
+  return sakin && (before == 'ي' || (n > 2 && letters[n - 3].$2.contains('ِ')));
+}
+
 String arabicDigits(int n) => n
     .toString()
     .split('')
@@ -7106,7 +7157,7 @@ class _UsulBox extends StatelessWidget {
           ..sort((a, b) => _riwayaRank(a).compareTo(_riwayaRank(b)));
         // Told by its faces, or else by the wording of its row.
         // Numbered where there are several; one told as it is.
-        final faces = i.readings.every((v) => v.usulKind == toldBeside)
+        final told = i.readings.every((v) => v.usulKind == toldBeside)
             ? i.readings.first.description.replaceFirst(RegExp('^ب'), '')
             : _khalladSakt(g)
             ? 'بوجهين: السكت، وعدم السكت وهو المقدّم'
@@ -7118,6 +7169,17 @@ class _UsulBox extends StatelessWidget {
                 i.readings.first.description,
                 g.label,
               ).replaceFirst(RegExp('^ب'), '');
+        // Warsh's raa at the end of the word after a kasra, a sakin ya, or a
+        // sakin after a kasra: his own in wasl only, all read it soft at the
+        // stop (خَبِيرٞ بَصِيرٞ), these words a row of their own (the user,
+        // 2026-12-01).
+        final faces =
+            g.label == 'ترقيق الراء' &&
+                told == 'ترقيق الراء' &&
+                endsInSoftRaa(i.text) &&
+                !_stilledRaa(i.text)
+            ? '$told وصلًا، أما وقفًا فيرققها جميع الرواة'
+            : told;
         byRow
             .putIfAbsent(
               '${ordered.join(',')}:$faces:${_khalladSakt(g) ? i.readings.first.description : ''}',
@@ -7853,6 +7915,13 @@ class _UsulBox extends StatelessWidget {
             ' (وصلًا وله وقفًا الوجهان التغليظ والترقيق)',
             style: TextStyle(fontSize: 9 * scale, color: g.color),
           ),
+        // Warsh's raa stilled in his farsh (وَنُكَفِّرْ، فَيَغْفِرْ): thin as all
+        // read it (the user, 2026-12-01).
+        if (g.label == 'ترقيق الراء' && _stilledRaa(i.text))
+          Text(
+            ' ($_stilledRaaNote)',
+            style: TextStyle(fontSize: 9 * scale, color: g.color),
+          ),
         // Its two faces (ذِكۡرًا، سِتۡرًا، إِمۡرًا).
         if (i.readings.any((v) => v.rule == 'tarqiq' && v.usulWays.length > 1))
           Text(
@@ -8031,12 +8100,37 @@ class _EntryView extends StatelessWidget {
     required this.onTap,
     required this.compact,
     this.scale = 1,
+    this.surahNames,
   });
 
   final HameshEntry entry;
   final WordTap onTap;
   final bool compact;
   final double scale;
+
+  /// Given in the lamp: each reading's bayts, its evidence boxed, under its
+  /// description (the user, 2026-12-01).
+  final List<String>? surahNames;
+
+  /// The bayts of [g]'s first reading told otherwise than Hafs, or nothing.
+  Widget? _evidence(_Reading g, HameshEntry e, double size) {
+    final names = surahNames;
+    if (names == null) return null;
+    final v = g.variants
+        .where((v) => v.riwayaId != hafsId && v.rule != 'comparison')
+        .firstOrNull;
+    if (v == null) return null;
+    final word = e.ayah.words
+        .sublist(e.word, e.word + e.readings.first.count)
+        .join(' ');
+    return ReadingEvidence(
+      reading: v,
+      word: word,
+      surahNames: names,
+      after: e.ayah.words.skip(e.word + e.readings.first.count).toList(),
+      fontSize: size,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -8128,6 +8222,7 @@ class _EntryView extends StatelessWidget {
                           ],
                         ),
                       ),
+                      ?_evidence(g, e, label.fontSize!),
                     ],
                   ],
                 ),
@@ -8196,28 +8291,35 @@ class _EntryView extends StatelessWidget {
                 ),
               ),
               cell(
-                Text.rich(
-                  TextSpan(
-                    children: [
-                      if (g.text.isNotEmpty ||
-                          g.description.isEmpty ||
-                          g.imala) ...[
-                        _wordSpan(g, e, reading),
-                        ?_togetherSpan(e, label),
-                      ],
-                      if (g.description.isNotEmpty)
-                        _descriptionSpan(
-                          g.description,
-                          label.copyWith(color: MushafColors.frame),
-                          reading * 13 / 17,
-                        ),
-                      if (!(g.text.isNotEmpty ||
-                          g.description.isEmpty ||
-                          g.imala))
-                        ?_togetherSpan(e, label),
-                      ?tick,
-                    ],
-                  ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          if (g.text.isNotEmpty ||
+                              g.description.isEmpty ||
+                              g.imala) ...[
+                            _wordSpan(g, e, reading),
+                            ?_togetherSpan(e, label),
+                          ],
+                          if (g.description.isNotEmpty)
+                            _descriptionSpan(
+                              g.description,
+                              label.copyWith(color: MushafColors.frame),
+                              reading * 13 / 17,
+                            ),
+                          if (!(g.text.isNotEmpty ||
+                              g.description.isEmpty ||
+                              g.imala))
+                            ?_togetherSpan(e, label),
+                          ?tick,
+                        ],
+                      ),
+                    ),
+                    ?_evidence(g, e, label.fontSize!),
+                  ],
                 ),
               ),
             ],
@@ -8432,6 +8534,7 @@ class _EntryView extends StatelessWidget {
       // wording of another read alike (لَآ تَّنَاصَرُونَ «بتشديد التاء»).
       if (group.description.isEmpty) group.description = _brief(v);
       group.names.add((name, color));
+      group.variants.add(v);
       byRiwaya[v.riwayaId] = group;
       if (bare != text) {
         group.silah.add(name);
@@ -8564,6 +8667,9 @@ class _Reading {
   });
 
   final List<(String, Color)> names;
+
+  /// Its readers' readings, the bayts of the first told in the lamp.
+  final variants = <Variant>[];
   final String font;
   String text;
 
@@ -8785,7 +8891,13 @@ Widget? flashlightPanel({
         _UsulBox(groups: groups, onTap: (_) {}, scale: 1.4),
       if (groups.isNotEmpty && entries.isNotEmpty) const SizedBox(height: 6),
       for (final e in entries)
-        _EntryView(entry: e, onTap: onWordTap, compact: false, scale: 1.1),
+        _EntryView(
+          entry: e,
+          onTap: onWordTap,
+          compact: false,
+          scale: 1.1,
+          surahNames: [for (final s in quran.surahs) s.nameAr],
+        ),
     ],
   );
 }

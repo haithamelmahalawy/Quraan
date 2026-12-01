@@ -471,6 +471,9 @@ void _certify(String id, Map<int, List<Variant>> index, String book) {
           }
           // Do not duplicate an existing rule as a lexical book variant.
           if ((p[4] as String).isEmpty && _matchesUsul(v, how)) found = true;
+          // Warsh's naql the book writes out (أَلَانَ، الأنفال ٦٦): told in
+          // the usul, no farsh (the user, 2026-12-01).
+          if (v.rule == 'naql' && how.contains('نقل')) found = true;
           // Nafi''s «ٱلنَّبِيٓءُ» and its bab, told in the usul; the book's
           // «مع المد المتصل» with it is the madd of the added hamza.
           // And «وَٱلصَّٰبِـِٔينَ» without it.
