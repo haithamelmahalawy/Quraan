@@ -13,7 +13,12 @@ class PoemVerse extends StatefulWidget {
     required this.explanation,
     required this.bookExplanation,
     this.fontSize = 16,
+    this.cue,
   });
+
+  /// The word the verse is cited for: its evidence drawn bold and red, the
+  /// rest of the verse thin and faint (the user, 2026-12-01).
+  final String? cue;
 
   final Bayt bayt;
   final bool named;
@@ -26,6 +31,54 @@ class PoemVerse extends StatefulWidget {
 }
 
 class _PoemVerseState extends State<PoemVerse> {
+  /// The verse's two halves; where [cue] is named in it, its evidence, from
+  /// the clause it opens (the «و» before it) to the verse's end, bold and red,
+  /// the rest thin and faint («وَحَيْـ / ثُماَ أُكْلُهَا ذِكْراً وَفي الْغَيْرِ ذُو
+  /// حُلَا», البقرة ٢٦٥).
+  static List<Widget> _halves(Bayt bayt, String? cue, TextStyle style) {
+    final halves = [bayt.sadr, if (bayt.ajz.isNotEmpty) bayt.ajz];
+    final words = [
+      for (final (h, half) in halves.indexed)
+        for (final w in half.split(' '))
+          if (w.isNotEmpty) (h, w),
+    ];
+    final from = cue == null
+        ? null
+        : citedFrom([for (final (_, w) in words) w], cue);
+    Widget half(int h) {
+      final own = [
+        for (final (i, (at, w)) in words.indexed)
+          if (at == h) (i, w),
+      ];
+      return Text.rich(
+        TextSpan(
+          children: [
+            for (final (n, (i, w)) in own.indexed)
+              TextSpan(
+                text: n == 0 ? w : ' $w',
+                style: from == null
+                    ? null
+                    : i >= from
+                    ? const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFFC62828),
+                      )
+                    : TextStyle(
+                        fontWeight: FontWeight.w300,
+                        color: MushafColors.ink.withValues(alpha: .5),
+                      ),
+              ),
+          ],
+        ),
+        textDirection: TextDirection.rtl,
+        textAlign: h == 1 ? TextAlign.end : TextAlign.start,
+        style: style,
+      );
+    }
+
+    return [for (var h = 0; h < halves.length; h++) half(h)];
+  }
+
   bool _expanded = false;
 
   @override
@@ -66,18 +119,7 @@ class _PoemVerseState extends State<PoemVerse> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        bayt.sadr,
-                        textDirection: TextDirection.rtl,
-                        style: style,
-                      ),
-                      if (bayt.ajz.isNotEmpty)
-                        Text(
-                          bayt.ajz,
-                          textDirection: TextDirection.rtl,
-                          textAlign: TextAlign.end,
-                          style: style,
-                        ),
+                      ..._halves(bayt, named ? widget.cue : null, style),
                     ],
                   ),
                 ),
@@ -137,4 +179,35 @@ class _PoemVerseState extends State<PoemVerse> {
       ),
     );
   }
+}
+
+/// A word's letters for matching a verse's: no marks or kashida, the hamza's
+/// seats and the wasl alif one alif, the ta marbuta a ha, the alif maqsura a ya.
+String _bare(String w) => w
+    .replaceAll(RegExp('[ً-ٰٟۖ-ۭـ]'), '')
+    .replaceAll(RegExp('[أإآٱء]'), 'ا')
+    .replaceAll('ؤ', 'و')
+    .replaceAll('ئ', 'ي')
+    .replaceAll('ة', 'ه')
+    .replaceAll('ى', 'ي');
+
+/// The index in [words] where the evidence for [cue] begins: the clause of
+/// the first word naming it, from the «و» opening it up to three words
+/// before; null where the verse names it not.
+@visibleForTesting
+int? citedFrom(List<String> words, String cue) {
+  var core = _bare(cue).replaceFirst(RegExp('^[وف](?=.{3})'), '');
+  core = core.replaceFirst(RegExp('^ال(?=.{3})'), '');
+  if (core.length < 3) return null;
+  final bare = [for (final w in words) _bare(w)];
+  final at = bare.indexWhere(
+    (w) =>
+        w.contains(core) ||
+        core.length >= 4 && w.contains(core.substring(0, core.length - 1)),
+  );
+  if (at < 0) return null;
+  for (var i = at; i >= 0 && i >= at - 3; i--) {
+    if (i < at && bare[i].startsWith('و') && bare[i].length > 1) return i;
+  }
+  return at;
 }

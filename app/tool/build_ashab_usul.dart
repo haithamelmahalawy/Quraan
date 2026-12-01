@@ -1757,6 +1757,13 @@ void _finishRows(
       );
       variants.insert(i < 0 ? variants.length : i, row);
     }
+    // Khallad's drawn by his first face, the idgham, as Hafs's; his two faces
+    // told as they were (the user, 2026-12-01).
+    if (id == 'khallad') {
+      for (final r in variants.cast<List>()) {
+        if (here(r) && r[7] == 'idgham_saghir') r[4] = 'ٱرۡكَب مَّعَنَا';
+      }
+    }
   }
   // al-Kisa'i's and Khalaf al-'Ashir's «ٱلذِّيبُ» (يوسف ١٣، ١٤، ١٧): its hamza a
   // ya, as Warsh's and Abu Ja'far's, in the usul (the user, 2026-11-14).

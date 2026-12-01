@@ -4344,7 +4344,105 @@ List<_UsulGroup> _usulNotes(
   return [
     for (final at in const [0, 1, 2])
       ...groups.values.where((g) => last(g) == at),
+    // After the usul: where the chosen differ in counting the ayat.
+    ?_ayahCounting(words, s, quran),
   ];
+}
+
+/// The new asl after the usul (the user, 2026-12-01).
+const ayahCountLabel = 'الإختلاف في عد الآي';
+
+/// Where the chosen readers, the shown one among them, count an ayah's end
+/// otherwise than Hafs on these words: those alike in it on one row, by
+/// their words and their own ayah number; Hafs and those reading as he does
+/// not told (the user, 2026-12-01).
+///
+/// Counted where Hafs does not: its last three words, then its number
+/// (﴿صِرَٰطَ ٱلَّذِينَ أَنۡعَمۡتَ عَلَيۡهِمۡ ٦﴾). Not counted where Hafs does:
+/// those three words, dots for the rest of the ayah, its last two words
+/// where it ends, then its number. Al-Fatiha's basmala, not counted by those
+/// who do not count it, told alone.
+_UsulGroup? _ayahCounting(
+  Iterable<(Ayah, int)> words,
+  ReaderSettings s,
+  QuranRepository quran,
+) {
+  final numbering = quran.numbering;
+  if (numbering == null || !s.kinds.contains(VariantKind.usul)) return null;
+  final readers = {...s.selected, ?s.displayed}.where((r) => r != hafsId);
+  const kufi = 'kufi';
+  final systems = {
+    for (final r in readers) r: AudioNumbering.displaySystemFor(r),
+  };
+  if (systems.values.every((v) => v == kufi)) return null;
+  // The ayah's number, which the print's font draws in its end sign.
+  String end(int n) => ' ${arabicDigits(n)}';
+  final g = _UsulGroup(ayahCountLabel, MushafColors.green);
+  for (final (ayah, w) in words) {
+    final hafs = numbering.markerAt(kufi, ayah.surah, ayah.number, w) != null;
+    // Each reader unlike Hafs here, by what his row tells.
+    final rows =
+        <String, (String text, String how, String where, List<String> who)>{};
+    for (final r in readers) {
+      final system = systems[r]!;
+      final own = numbering.markerAt(system, ayah.surah, ayah.number, w);
+      if ((own != null) == hafs) continue;
+      final start = math.max(0, w - 2);
+      final three = ayah.words.sublist(start, w + 1).join(' ');
+      final String text;
+      final String how;
+      // Where his ayah ends, told beside the face (لم يعدّها رأس آية).
+      var where = '';
+      if (own != null) {
+        text = '$three${end(own)}';
+        how = 'عدّها رأس آية';
+      } else if (ayah.surah == 1 && ayah.number == 1) {
+        // The basmala whole.
+        text = ayah.words.join(' ');
+        how = 'لم يعدّ البسملة آية';
+      } else {
+        final next = numbering.nextEnd(system, ayah.surah, ayah.number, w);
+        if (next == null) continue;
+        final at = quran.ayah(ayah.surah, next.at.ayah);
+        final from = math.max(0, next.at.word - 1);
+        final last = at.words.sublist(from, next.at.word + 1).join(' ');
+        // Hafs's words and his number; the reader's ayah beside the face
+        // (the user, 2026-12-01).
+        text = '$three${end(ayah.number)}';
+        where = '$three ... $last${end(next.number)}';
+        how = 'لم يعدّها رأس آية';
+      }
+      (rows['$how|$text|$where'] ??= (text, how, where, <String>[])).$4.add(r);
+    }
+    for (final MapEntry(key: key, value: (text, how, where, who))
+        in rows.entries) {
+      final item = g.items['${ayah.surah}:${ayah.number}:$w:$key'] = _UsulItem(
+        ayah,
+        w,
+        text,
+        false,
+        null,
+      );
+      for (final r in who) {
+        item.riwayat.add(r);
+        item.readings.add(
+          Variant(
+            riwayaId: r,
+            surah: ayah.surah,
+            ayah: ayah.number,
+            word: w,
+            count: 1,
+            text: text,
+            kind: VariantKind.usul,
+            description: how,
+            rule: 'ayah_count',
+            usulText: where,
+          ),
+        );
+      }
+    }
+  }
+  return g.items.isEmpty ? null : g;
 }
 
 /// In each verified chapter's table, beside each word told, the chosen who
@@ -6511,6 +6609,13 @@ class _UsulBox extends StatelessWidget {
                 _gridFlex[2],
                 told
                     ? _gridFace(g, _restFace(readers, faces), keyed: false)
+                    : _countWhere(items) != null
+                    ? _countFace(
+                        g,
+                        faces,
+                        _countWhere(items)!,
+                        items.first.ayah,
+                      )
                     : _gridFace(g, faces),
               ),
               if (_tellRest) ...[
@@ -6661,6 +6766,46 @@ class _UsulBox extends StatelessWidget {
       ],
     ],
   );
+
+  /// Where a reader's ayah ends, an end Hafs counts not counted by him.
+  static String? _countWhere(List<_UsulItem> items) {
+    final v = items.first.readings.firstOrNull;
+    return v != null && v.rule == 'ayah_count' && v.usulText.isNotEmpty
+        ? v.usulText
+        : null;
+  }
+
+  /// «لم يعدّها رأس آية» and beside it his ayah to its end: its first words,
+  /// dots, its last words and his number (﴿إِنَّمَا نَحۡنُ مُصۡلِحُونَ … لَا
+  /// يَشۡعُرُونَ ١١﴾).
+  Widget _countFace(_UsulGroup g, String faces, String where, Ayah ayah) =>
+      Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          _gridFace(g, faces),
+          // «لم يعدّها رأس آية، ولكن الآية (… )» (the user, 2026-12-01).
+          Text(
+            '، ولكن الآية (',
+            style: TextStyle(fontSize: 8.5 * scale, color: g.color),
+          ),
+          for (final (n, part) in where.split(' ... ').indexed) ...[
+            if (n > 0)
+              Text(
+                ' … ',
+                style: TextStyle(
+                  fontSize: 11 * scale,
+                  color: g.color,
+                  fontFamilyFallback: const ['Arial', 'Roboto'],
+                ),
+              ),
+            _usulWord(_UsulItem(ayah, 0, part, false, null), g.color),
+          ],
+          Text(
+            ')',
+            style: TextStyle(fontSize: 9 * scale, color: g.color),
+          ),
+        ],
+      );
 
   Widget _gridReaders(List<String> readers) => Text(
     readersAr(readers, const []),
@@ -7404,7 +7549,25 @@ class _UsulBox extends StatelessWidget {
     child: Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        _usulWord(i, g.color),
+        // An ayah's end not counted: its words, dots in an ordinary hand for
+        // the rest of the ayah (the print's font has none), then its last
+        // words and number (the user, 2026-12-01).
+        if (i.readings.any((v) => v.rule == 'ayah_count') &&
+            i.text.contains(' ... '))
+          for (final (n, part) in i.text.split(' ... ').indexed) ...[
+            if (n > 0)
+              Text(
+                ' … ',
+                style: TextStyle(
+                  fontSize: 11 * scale,
+                  color: g.color,
+                  fontFamilyFallback: const ['Arial', 'Roboto'],
+                ),
+              ),
+            _usulWord(_UsulItem(i.ayah, i.word, part, false, null), g.color),
+          ]
+        else
+          _usulWord(i, g.color),
         // A word told more than once in the chapter, each by its own ruling:
         // its ayah beside it (مُوسَىٰ - آية ٥١، مُوسَىٰ - آية ٥٣ (وقفًا فقط), the
         // user, 2026-11-29). Not in the farsh.
@@ -7453,7 +7616,8 @@ class _UsulBox extends StatelessWidget {
         // بالسكت على كل حرف، الٓرۚ: بإمالة الراء), by each reader if they differ.
         // Which letters of رَءَا and تَرَٰٓءَا are leaned, and when (بإمالة الراء
         // والهمزة وقفًا، بإمالة الهمزة فقط وقفًا), by each reader if they differ.
-        if (_openingLetters(i.ayah, i.word) || _leanedLettersTold(i))
+        if (!i.readings.any((v) => v.rule == 'ayah_count') &&
+            (_openingLetters(i.ayah, i.word) || _leanedLettersTold(i)))
           for (final (d, readers) in _descriptionsOf(i.readings))
             // «بالإمالة» alone says no more than the chapter (حمٓ, the user,
             // 2026-11-16).
@@ -8615,6 +8779,31 @@ HameshEntry withAlike(
     e.word,
     e.hafs,
     e.color,
-    _hafsAgainstIkhtilas([...alike, ...described]),
+    _asHafsOnlyWithOthers(_hafsAgainstIkhtilas([...alike, ...described])),
   )..together = e.together;
+}
+
+/// «كقراءة حفص» told only where others read with him: Hafs alone the other
+/// reading, his row bare (the user, 2026-12-01).
+List<Variant> _asHafsOnlyWithOthers(List<Variant> rows) {
+  const asHafs = 'كقراءة حفص';
+  final with_ = rows.where((v) => v.description == asHafs).toList();
+  if (with_.isEmpty || with_.any((v) => v.riwayaId != hafsId)) return rows;
+  return [
+    for (final v in rows)
+      if (v.description == asHafs)
+        Variant(
+          riwayaId: v.riwayaId,
+          surah: v.surah,
+          ayah: v.ayah,
+          word: v.word,
+          count: v.count,
+          text: v.text,
+          kind: v.kind,
+          description: '',
+          rule: v.rule,
+        )
+      else
+        v,
+  ];
 }

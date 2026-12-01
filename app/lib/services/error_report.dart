@@ -214,7 +214,8 @@ class _ReportDialogState extends State<_ReportDialog> {
             ),
             const SizedBox(height: 6),
             Text(
-              'تُرسل الصورة والتوضيح والمقطع الصوتي عبر واتساب.',
+              'تُرسل الصورة والتوضيح عبر واتساب، ثم المقطع الصوتي في رسالة '
+              'ثانية بعدها.',
               style: TextStyle(
                 fontSize: 12,
                 color: MushafColors.ink.withValues(alpha: .7),

@@ -10,10 +10,13 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 
 class MainActivity : FlutterActivity() {
+    /// The voice clip sent after the picture, once WhatsApp gives the app back.
+    private var pendingAudio: Pair<String, String>? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        // «الإبلاغ عن خطأ»: the screen taken, the reader's words and his voice
-        // clip sent by WhatsApp straight to the app's number (the user,
+        // «الإبلاغ عن خطأ»: the screen taken with the reader's words, then his
+        // voice clip, sent by WhatsApp straight to the app's number (the user,
         // 2026-12-01).
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "qiraat/report")
             .setMethodCallHandler { call, result ->
@@ -23,41 +26,73 @@ class MainActivity : FlutterActivity() {
                 }
                 val phone = call.argument<String>("phone") ?: ""
                 val text = call.argument<String>("text") ?: ""
-                val files = listOfNotNull(
-                    call.argument<String>("image"),
-                    call.argument<String>("audio"),
-                )
-                result.success(sendWhatsApp(phone, text, files))
+                val image = call.argument<String>("image")
+                val audio = call.argument<String>("audio")
+                result.success(sendWhatsApp(phone, text, image, audio))
             }
     }
 
     private fun uriOf(path: String): Uri =
         FileProvider.getUriForFile(this, "$packageName.reports", File(path))
 
-    private fun sendWhatsApp(phone: String, text: String, files: List<String>): Boolean {
-        val uris = ArrayList(files.map(::uriOf))
-        val send = when (uris.size) {
-            0 -> Intent(Intent.ACTION_SEND).setType("text/plain")
-            1 -> Intent(Intent.ACTION_SEND)
-                .setType(if (files[0].endsWith(".png")) "image/png" else "audio/*")
-                .putExtra(Intent.EXTRA_STREAM, uris[0])
-            else -> Intent(Intent.ACTION_SEND_MULTIPLE)
-                .setType("*/*")
-                .putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
-        }.apply {
-            putExtra(Intent.EXTRA_TEXT, text)
+    /// One file, or the words alone, to the number's chat.
+    private fun intentTo(phone: String, text: String?, file: String?, type: String) =
+        Intent(Intent.ACTION_SEND).apply {
+            this.type = type
+            if (text != null) putExtra(Intent.EXTRA_TEXT, text)
+            if (file != null) {
+                putExtra(Intent.EXTRA_STREAM, uriOf(file))
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
             // The chat opened on the number itself.
             putExtra("jid", "$phone@s.whatsapp.net")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        // WhatsApp, or WhatsApp Business.
+
+    /// [send] given to WhatsApp, or WhatsApp Business; for its result where
+    /// [request] is set.
+    private fun launch(send: Intent, request: Int? = null): Boolean {
         for (app in listOf("com.whatsapp", "com.whatsapp.w4b")) {
             try {
-                startActivity(Intent(send).setPackage(app))
+                val target = Intent(send).setPackage(app)
+                if (request == null) startActivity(target)
+                else startActivityForResult(target, request)
                 return true
             } catch (_: ActivityNotFoundException) {
             }
         }
         return false
+    }
+
+    private fun sendWhatsApp(
+        phone: String,
+        text: String,
+        image: String?,
+        audio: String?,
+    ): Boolean {
+        // The picture as a picture, the words its caption; the voice clip in a
+        // message of its own after it.
+        val first = when {
+            image != null -> intentTo(phone, text, image, "image/png")
+            audio != null -> intentTo(phone, text, audio, "audio/mp4")
+            else -> intentTo(phone, text, null, "text/plain")
+        }
+        if (image != null && audio != null) {
+            pendingAudio = phone to audio
+            return launch(first, REPORT_PICTURE)
+        }
+        return launch(first)
+    }
+
+    @Deprecated("The voice clip after the picture.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REPORT_PICTURE) return
+        val (phone, audio) = pendingAudio ?: return
+        pendingAudio = null
+        launch(intentTo(phone, null, audio, "audio/mp4"))
+    }
+
+    private companion object {
+        const val REPORT_PICTURE = 7101
     }
 }

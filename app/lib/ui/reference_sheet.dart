@@ -148,6 +148,7 @@ class _ReadingReferencesState extends State<ReadingReferences> {
                   '${v.word}:${v.rule}:${v.text}',
                 ),
                 reading: v,
+                word: widget.word,
                 reference: manzumat.referenceOf(
                   v,
                   widget.word,
@@ -181,11 +182,15 @@ class _ReadingReference extends StatefulWidget {
   const _ReadingReference({
     super.key,
     required this.reading,
+    required this.word,
     required this.reference,
     required this.manzumat,
   });
 
   final Variant reading;
+
+  /// The page's word the verses are cited for.
+  final String word;
   final Reference reference;
   final Manzumat manzumat;
 
@@ -257,7 +262,11 @@ class _ReadingReferenceState extends State<_ReadingReference> {
             // The Durrah's asl (7، 8) told as such; a bayt of its own not.
             if (r.asl.first.n == 7)
               Text(
-                'سكتت الدرة عن الكلمة، فيقرأ ${q.shortAr} كأصله ${q.id == 'khalaf' ? 'حمزة' : q.id == 'yaqub' ? 'أبي عمرو' : 'نافع'}:',
+                'سكتت الدرة عن الكلمة، فيقرأ ${q.shortAr} كأصله ${q.id == 'khalaf'
+                    ? 'حمزة'
+                    : q.id == 'yaqub'
+                    ? 'أبي عمرو'
+                    : 'نافع'}:',
                 key: const ValueKey('reference-asl'),
                 style: TextStyle(color: MushafColors.frame, fontSize: 12),
               ),
@@ -266,6 +275,7 @@ class _ReadingReferenceState extends State<_ReadingReference> {
                 key: ValueKey('asl-${b.n}'),
                 bayt: b,
                 named: true,
+                cue: widget.word,
                 explanation: widget.manzumat.explanation(Poem.durrah, b.n),
                 bookExplanation: '',
               ),
@@ -317,6 +327,7 @@ class _ReadingReferenceState extends State<_ReadingReference> {
               key: ValueKey('${r.poem.name}-${b.n}'),
               bayt: b,
               named: r.mention.contains(b.n),
+              cue: widget.word,
               explanation: widget.manzumat.explanation(r.poem, b.n),
               bookExplanation: r.bookExplanation[b.n] ?? '',
             ),

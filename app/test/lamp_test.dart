@@ -311,5 +311,25 @@ void alike() {
       e.readings.map((v) => v.riwayaId),
       containsAll(['warsh', 'duri_kisai', 'hafs']),
     );
+    // With al-Kisa'i, Hafs's row «كقراءة حفص»; alone, bare (the user,
+    // 2026-12-01).
+    expect(
+      e.readings.where((v) => v.riwayaId == 'hafs').single.description,
+      'كقراءة حفص',
+    );
+    final alone = withAlike(
+      HameshEntry(page, 0, page.words[0], Colors.black, [
+        ...variants
+            .at({'warsh'}, 1, 4, 0)
+            .where((v) => v.word == 0 && v.inHamesh),
+      ]),
+      variants,
+      ReaderSettings.memory(selected: {'warsh'}),
+      withHafs: true,
+    );
+    expect(
+      alone.readings.where((v) => v.riwayaId == 'hafs').single.description,
+      isEmpty,
+    );
   });
 }

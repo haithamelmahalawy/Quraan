@@ -103,6 +103,28 @@ class AudioNumbering {
     throw RangeError('Word outside verse: $surah:$ayah:$word');
   }
 
+  /// The first verse end this counting system counts after the word, with
+  /// its native number; null where none follows in the surah.
+  ({VerseWord at, int number})? nextEnd(
+    String system,
+    int surah,
+    int ayah,
+    int word,
+  ) {
+    ({VerseWord at, int number})? best;
+    for (final MapEntry(key: at, value: number)
+        in _markers[system]![surah - 1].entries) {
+      final after = at.ayah > ayah || at.ayah == ayah && at.word > word;
+      if (!after) continue;
+      if (best == null ||
+          at.ayah < best.at.ayah ||
+          at.ayah == best.at.ayah && at.word < best.at.word) {
+        best = (at: at, number: number);
+      }
+    }
+    return best;
+  }
+
   /// Null at a Hafs end that this counting system does not count.
   int? markerAt(String system, int surah, int ayah, int word) =>
       _markers[system]![surah - 1][(ayah: ayah, word: word)];
