@@ -1716,6 +1716,17 @@ class Manzumat {
         !v.isUsul) {
       return {656};
     }
+    // Warsh's ذوات الراء (أَرَىٰكُمۡ، أُخۡرَىٰكُمۡ): «وَذُو الرَّاءِ وَرْشٌ بَيْنَ بَيْنَ»
+    // (314) (the user, 2026-12-02).
+    if (poem == Poem.shatibiyya &&
+        v.riwayaId == 'warsh' &&
+        v.isImala &&
+        v.description.contains('تقليل') &&
+        RegExp('رَىٰ|رَى').hasMatch(hafs) &&
+        // «ٱلتَّوۡرَىٰةَ» by its own bayt (546).
+        !_letters(hafs).contains('تور')) {
+      return {314};
+    }
     // Warsh's ذوات الياء, by khulf, the taqlil preferred: «... وَذَوَاتِ الْيَا لَهُ
     // الْخُلْفُ جُمِّلَا» (314); at the head of an ayah with its ha, «غَيْرَ مَاهَا
     // فِيهِ» (315) beside it (the user, 2026-11-29).
@@ -1764,6 +1775,27 @@ class Manzumat {
         v.ayah == 236 &&
         (v.word == 16 || v.word == 19)) {
       return {513};
+    }
+    // Warsh's quiet hamza, the fa' of the word, made a madd letter
+    // (يَأۡلُونَكُمۡ، يُؤۡمِنُونَ، مُؤۡمِنُونَ): «إِذَا سَكَنَتْ فَاءً مِنَ الْفِعْلِ
+    // هَمْزَةٌ فَوَرْشٌ يُرِيهَا حَرْفَ مَدٍّ مُبَدِّلَا» (214); not «بِئۡسَ، بِئۡرٖ،
+    // ٱلذِّئۡبُ», its ain made a ya, with bayts of their own (the user,
+    // 2026-12-02).
+    if (poem == Poem.shatibiyya &&
+        v.riwayaId == 'warsh' &&
+        v.rule == 'ibdal_single' &&
+        !v.description.contains('ياء') &&
+        RegExp('[ءأؤئٔ]ۡ').hasMatch(hafs)) {
+      return {214};
+    }
+    // Its «بِئۡسَ، بِئۡرٖ، ٱلذِّئۡبُ»: «وَوَالاَهُ في بِئْرٍ وَفي بِئْسَ وَرْشُهُمْ وَفي
+    // الذِّئْبِ وَرْشٌ وَالْكِسَائِي فَأَبْدَلَا» (222), not al-Susi's (the user,
+    // 2026-12-02).
+    if (poem == Poem.shatibiyya &&
+        v.riwayaId == 'warsh' &&
+        v.rule == 'ibdal_single' &&
+        RegExp('بئس|بئر|ذئب').hasMatch(_letters(hafs))) {
+      return {222};
     }
     // Al-Susi's quiet hamza made a madd letter (يُؤۡمِنُونَ، يَأۡكُلُونَ، بِئۡرٖ):
     // «وَيُبْدَلُ لِلسُّوسِيِّ كُلُّ مُسَكَّنٍ مِنَ الْهَمْزِ مَدًّا غَيْرَ مَجْزُومٍ
@@ -4026,7 +4058,8 @@ class Manzumat {
           return {182};
         case 'tarqiq':
           // ذِكْرًا وسِتْرًا وبابه: «وَتَفْخِيمُهُ ذِكْرًا وَسِتْرًا وَبَابَهُ».
-          return v.description.contains('تفخيم') ? {346} : {343, 344};
+          // Every thin ra by 343 alone, not 344 (the user, 2026-12-02).
+          return v.description.contains('تفخيم') ? {346} : {343};
         case 'taghliz':
           // طال and the lam stilled at the stop (يُوصَلَ): «وَفي طَالَ خُلْفٌ ...
           // وَعِنْدَماَ يُسَكَّنُ وَقْفاً وَالمُفَخَّمُ فُضِّلَا» (361).
