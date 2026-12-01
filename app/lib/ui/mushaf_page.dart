@@ -71,6 +71,12 @@ const _israilBadalNote =
 
 const _israilNote = 'ملحوظة: كلمة إسرائيل: لا ترقق راؤه لأنه اسم أعجمي';
 
+/// Warsh's «عِمۡرَٰنَ», its ra thick as إسرائيل's (the user, 2026-12-01).
+const _imranNote = 'ملحوظة: كلمة عمران: لا ترقق راؤه لأنه اسم أعجمي';
+
+/// Hafs's «عِمۡرَٰنَ».
+bool isImran(String word) => _lettersOf(word) == 'عمرن';
+
 /// Hafs's «إِسۡرَٰٓءِيلَ», with a letter before it or not.
 bool isIsrail(String word) =>
     word.replaceAll(RegExp('[^ء-ي]'), '').contains(RegExp('سر.?ءيل'));
@@ -4389,16 +4395,23 @@ List<_UsulGroup> _usulNotes(
   _restTold(groups, variants, s);
   // Warsh's «إِسۡرَٰٓءِيلَ»: not in the hamesh, but a note after the words of
   // ترقيق الراء (the user, 2026-11-29).
+  // And «عِمۡرَٰنَ» likewise (the user, 2026-12-01).
   if ({...s.selected, ?s.displayed}.contains('warsh') &&
-      s.kinds.contains(VariantKind.usul) &&
-      words.any((e) => isIsrail(e.$1.words[e.$2]))) {
-    (groups.values.where((g) => g.label == 'ترقيق الراء').firstOrNull ??
-                (groups['ترقيق الراء:'] = _UsulGroup(
-                  'ترقيق الراء',
-                  MushafColors.rule,
-                )))
-            .note =
-        _israilNote;
+      s.kinds.contains(VariantKind.usul)) {
+    final notes = [
+      if (words.any((e) => isIsrail(e.$1.words[e.$2]))) _israilNote,
+      if (words.any((e) => isImran(e.$1.words[e.$2]))) _imranNote,
+    ];
+    if (notes.isNotEmpty) {
+      (groups.values.where((g) => g.label == 'ترقيق الراء').firstOrNull ??
+              (groups['ترقيق الراء:'] = _UsulGroup(
+                'ترقيق الراء',
+                MushafColors.rule,
+              )))
+          .note = notes.join(
+        '\n',
+      );
+    }
   }
   // Warsh's words of a hamza after a sound sakin joined to it, and
   // «إِسۡرَٰٓءِيلَ»: notes under مد البدل, the words not shaded (the user,

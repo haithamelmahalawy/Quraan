@@ -336,7 +336,9 @@ void main() {
       // تَبُوٓأَ: the waw of the root, moved onto too.
       expect(
         ways(5, 29, 3),
-        contains('نقل حركتها إلى الساكن قبلها ثم تسكين ما نقلت إليه بسبب الوقف'),
+        contains(
+          'نقل حركتها إلى الساكن قبلها ثم تسكين ما نقلت إليه بسبب الوقف',
+        ),
       );
       // Hamza's own reading: دَكَّآءَ، سَوَآءٌ (الحج ٢٥) against «سَوَآءٗ»
       // (الجاثية ٢١)، وَجَبۡرَئِيلُ، وَطۡـٔٗا with Hisham's «وِطَآءً» no more.
@@ -385,7 +387,13 @@ void main() {
       );
     }
     for (final id in ['khalaf_hamzah', 'khallad']) {
-      final rabbi = at(id, 2, 258, 15).where((v) => v[5] == 'f').single;
+      // Its ya in ياءات الإضافة alone (the user, 2026-12-01).
+      final rabbi = at(
+        id,
+        2,
+        258,
+        15,
+      ).where((v) => v.length > 7 && v[7] == 'ya_idafa').single;
       expect('${rabbi[4]}', endsWith('ي'), reason: id);
     }
     // «فَمَن يَطَّوَّعۡ خَيۡرٗا فَهُوَ» (١٨٤) for Hamza, al-Kisa'i and Khalaf
@@ -951,13 +959,18 @@ void main() {
   // Hamza's «ءَاتَىٰنِي ٱلۡكِتَٰبَ» (مريم ٣٠) in the rasm, its ya quiet (the user,
   // 2026-11-20).
   test('atani of Maryam in the rasm', () {
+    // Its ya in ياءات الإضافة alone (the user, 2026-12-01).
     for (final id in ['khalaf_hamzah', 'khallad']) {
       final row = (load(id)['variants'] as List).cast<List>().singleWhere(
-        (v) => v[0] == 19 && v[1] == 30 && v[2] == 4 && v[5] == 'f',
+        (v) =>
+            v[0] == 19 &&
+            v[1] == 30 &&
+            v[2] == 4 &&
+            v[5] == 'u' &&
+            v[7] == 'ya_idafa',
       );
       expect(row[4], 'ءَاتَىٰنِي', reason: id);
       expect(row[6], 'بإسكان الياء', reason: id);
-      expect((row[8] as Map).containsKey('vocalizationSource'), isFalse);
     }
   });
 
@@ -1030,7 +1043,11 @@ void main() {
     for (final id in ['ibn_dhakwan', 'khallad']) {
       expect(row(id)[6], 'بخلف عنه، بالوجهين: السين والصاد', reason: id);
       // Khallad's a farsh, shaded (the user, 2026-11-30).
-      expect((row(id)[8] as Map)['hamesh'], id == 'khallad' ? isNull : isTrue, reason: id);
+      expect(
+        (row(id)[8] as Map)['hamesh'],
+        id == 'khallad' ? isNull : isTrue,
+        reason: id,
+      );
       expect((row(id)[8] as Map)['ways'], ['السين', 'الصاد'], reason: id);
     }
   });

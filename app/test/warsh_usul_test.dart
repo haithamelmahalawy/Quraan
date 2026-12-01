@@ -499,7 +499,9 @@ void main() {
   test('تأمروني 39:64 is told in the hamesh, its ibdal still in the usul', () {
     final at = variants.at(['warsh'], 39, 64, 3);
     final farsh = at.singleWhere((v) => v.inHamesh);
-    expect(farsh.description, 'بتخفيف النون وفتح الياء مع إبدال الهمزة ألفًا');
+    // Its ya in ياءات الإضافة alone (the user, 2026-12-01).
+    expect(farsh.description, 'بتخفيف النون');
+    expect(at.where((v) => v.rule == 'ya_idafa'), hasLength(1));
     expect(farsh.text, 'تَامُرُونِيَ');
     expect(at.singleWhere((v) => v.rule == 'ibdal_single').text, isEmpty);
   });

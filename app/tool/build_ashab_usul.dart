@@ -13,6 +13,7 @@ import 'package:qiraat_mushaf/data/waqf_hamza.dart';
 
 import 'apply_dagger_alif.dart';
 import 'apply_first_sakin.dart';
+import 'correct_false_farsh.dart' show moveYaIdafa;
 import 'correct_reviewed_farsh.dart'
     show
         dropsAlif,
@@ -4213,6 +4214,8 @@ void _finishRows(
   // Drawn on the farsh as it ends, after its last corrections (بِيُوتٍۜ, not
   // the book's «بِيُوتًا» it is corrected from).
   _saktOnFarsh(data['variants'] as List);
+  // Ya' al-idafa in its chapter alone (the user, 2026-12-01).
+  moveYaIdafa(quran, data['variants'] as List);
   _idghamOnFarsh(data['variants'] as List);
   _idghamIntoYaIdafa(data['variants'] as List);
   _raaaKawkab(id, data['variants'] as List);

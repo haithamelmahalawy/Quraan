@@ -762,14 +762,16 @@ void main() {
       expect('${qalun[4]}', endsWith('اْ'));
       for (final id in ['ibn_wardan', 'ibn_jammaz']) {
         final row = where(id, 6, 140, 3).single;
-        expect(row.sublist(4, 7), qalun.sublist(4, 7), reason: id);
+        expect(row.sublist(4, 8), qalun.sublist(4, 8), reason: id);
       }
     });
 
     test('mahyay of الأنعام ١٦٢: Abu Jafar just as Qalun', () {
+      // Its ya in ياءات الإضافة alone (the user, 2026-12-01).
       final qalun = where('qalun', 6, 162, 4).single;
-      expect(qalun[5], 'f');
-      expect(qalun[6], 'بإسكان الياء مع المد المشبع');
+      expect(qalun[5], 'u');
+      expect(qalun[7], 'ya_idafa');
+      expect(qalun[6], 'بإسكان الياء');
       expect('${qalun[4]}', contains('آ'));
       for (final id in ['ibn_wardan', 'ibn_jammaz']) {
         final row = where(id, 6, 162, 4).single;

@@ -13,10 +13,27 @@ import 'dart:io';
 void main() {
   final quran =
       jsonDecode(File('assets/data/quran.json').readAsStringSync()) as Map;
-  for (final id in const ['warsh', 'qalun']) {
-    final file = File('assets/data/qiraat/$id.json');
+  // Al-Ashab's built by tool/build_ashab_usul.dart, which moves their ya.
+  const ashab = {
+    'khalaf_hamzah',
+    'khallad',
+    'abul_harith',
+    'duri_kisai',
+    'idris',
+    'ishaq',
+  };
+  for (final f in Directory(
+    'assets/data/qiraat',
+  ).listSync().whereType<File>()) {
+    final id = f.uri.pathSegments.last.replaceAll('.json', '');
+    if (!f.path.endsWith('.json') || ashab.contains(id)) continue;
+    final file = f;
     final data = jsonDecode(file.readAsStringSync()) as Map;
-    final counts = correctFalseFarsh(quran, data['variants'] as List);
+    final counts = {
+      if (const {'warsh', 'qalun', 'ibn_wardan', 'ibn_jammaz'}.contains(id))
+        ...correctFalseFarsh(quran, data['variants'] as List),
+      ...moveYaIdafa(quran, data['variants'] as List),
+    };
     file.writeAsStringSync(jsonEncode(data));
     stdout.writeln('$id: $counts');
   }
@@ -128,6 +145,44 @@ Map<String, int> correctFalseFarsh(Map quran, List variants) {
       count('taqlil at the stop');
     }
   }
+  // Ya' al-idafa told in its chapter alone, never in the farsh (the user,
+  // 2026-12-01): the farsh keeps what else the word reads otherwise (إِنِّيَ
+  // «بكسر الهمزة»), or goes when nothing is left (أَنصَارِيَ، أَرَىٰنِيَ).
+  const idafa = <String, (String?, String, bool)>{
+    // key: (what the farsh keeps, the ya's wording, with its taqlil)
+    '3:49:10': ('بكسر الهمزة', 'بفتح الياء', false),
+    '3:52:7': (null, 'بفتح الياء', false),
+    '61:14:13': (null, 'بفتح الياء', false),
+    '6:162:4': (null, 'بإسكان الياء', true),
+    '12:13:2': ('بضم الياء وكسر الزاي', 'بفتح الياء', false),
+    '12:36:7': (null, 'بفتح الياء', true),
+    '12:36:13': (null, 'بفتح الياء', true),
+    '39:64:3': ('بتخفيف النون', 'بفتح الياء', false),
+  };
+  for (final MapEntry(:key, value: (keep, ya, taqlil)) in idafa.entries) {
+    final at = rows.where((v) => '${v[0]}:${v[1]}:${v[2]}' == key).toList();
+    final farsh = at
+        .where((v) => v[5] == 'f' && RegExp('ياء').hasMatch('${v[6]}'))
+        .firstOrNull;
+    if (farsh == null || at.any((v) => v.length > 7 && v[7] == 'ya_idafa')) {
+      continue;
+    }
+    final text = '${farsh[4]}';
+    final i = variants.indexOf(farsh);
+    final usul = [
+      [farsh[0], farsh[1], farsh[2], 1, text, 'u', ya, 'ya_idafa'],
+      if (taqlil && text.contains('۪'))
+        [farsh[0], farsh[1], farsh[2], 1, text, 'u', 'بالتقليل'],
+    ];
+    if (keep == null) {
+      variants.removeAt(i);
+      variants.insertAll(i, usul);
+    } else {
+      farsh[6] = keep;
+      variants.insertAll(i + 1, usul);
+    }
+    count('ya al-idafa in its usul');
+  }
   // «حَيۡرَانَ» (الأنعام ٧١): its two ways in ترقيق الراء, not a farsh.
   final hayran = rows
       .where((v) => v[0] == 6 && v[1] == 71 && v[2] == 22)
@@ -141,6 +196,82 @@ Map<String, int> correctFalseFarsh(Map quran, List variants) {
     (t[8] as Map)['ways'] = ['ترقيق الراء', 'تفخيم الراء'];
     variants.remove(farsh.first);
     count('حيران in its usul');
+  }
+  return counts;
+}
+
+/// Words whose last ya is their own, not the speaker's (نُودِيَ، أَمَانِيُّ).
+const _ownYa = {'نودي', 'اماني', 'الاماني'};
+
+/// Ya' al-idafa told in its chapter alone in every riwaya, never in the farsh
+/// (the user, 2026-12-01): a farsh of the speaker's ya alone
+/// (بَيۡتِي «بإسكان الياء») becomes the usul's row, or goes where the usul
+/// tells it already; a farsh of the ya and more keeps the rest («أَنِّيَ»
+/// «بفتح الهمزة»). Run again, it changes nothing.
+Map<String, int> moveYaIdafa(Map quran, List variants) {
+  final words = {
+    for (final a in quran['ayahs'] as List)
+      '${a[0]}:${a[1]}': (a[4] as String).split(' '),
+  };
+  final rows = variants.cast<List>();
+  final counts = <String, int>{};
+  void count(String k) => counts[k] = (counts[k] ?? 0) + 1;
+  bool told(List v) => rows.any(
+    (r) =>
+        r[0] == v[0] &&
+        r[1] == v[1] &&
+        r[2] == v[2] &&
+        r.length > 7 &&
+        r[7] == 'ya_idafa',
+  );
+  const alone = {
+    'بفتح الياء': 'بفتح الياء',
+    'بإسكان الياء': 'بإسكان الياء',
+    'إسكان الياء': 'بإسكان الياء',
+    'بفتح ياء الإضافة': 'بفتح الياء',
+    'بإسكان ياء الإضافة': 'بإسكان الياء',
+    'باسكان ياء الإضافة': 'بإسكان الياء',
+  };
+  // The ya and more: what the farsh keeps.
+  const mixed = {
+    'بفتح الهمزة وفتح الياء': 'بفتح الهمزة',
+    'بكسر همزة (أنى) وفتح ياء الإضافة': 'بكسر الهمزة',
+    'بتخفيف النون وفتح الياء': 'بتخفيف النون',
+    'بإسكان الياء مع المد المشبع': '',
+    'بفتح الياء وفتح الراء والألف': '',
+    'بالتقليل وفتح الياء': '',
+  };
+  for (var i = 0; i < variants.length; i++) {
+    final v = variants[i] as List;
+    if (v[5] != 'f' || v[3] != 1) continue;
+    final ws = words['${v[0]}:${v[1]}'];
+    if (ws == null || (v[2] as int) >= ws.length) continue;
+    final hafs = _bare(ws[v[2] as int]).replaceAll('ى', 'ي');
+    if (!hafs.endsWith('ي') || _ownYa.contains(hafs)) continue;
+    final how = '${v[6]}';
+    final ya =
+        alone[how] ??
+        (mixed.containsKey(how)
+            ? (how.contains('إسكان') ? 'بإسكان الياء' : 'بفتح الياء')
+            : null);
+    if (ya == null) continue;
+    final keep = mixed[how];
+    final text = '${v[4]}';
+    final usul = [
+      if (!told(v)) [v[0], v[1], v[2], 1, text, 'u', ya, 'ya_idafa'],
+      if (how.startsWith('بالتقليل') && text.contains('۪'))
+        [v[0], v[1], v[2], 1, text, 'u', 'بالتقليل'],
+    ];
+    if (keep == null || keep.isEmpty) {
+      variants.removeAt(i);
+      variants.insertAll(i, usul);
+      i += usul.length - 1;
+    } else {
+      v[6] = keep;
+      variants.insertAll(i + 1, usul);
+      i += usul.length;
+    }
+    count('ya al-idafa');
   }
   return counts;
 }
