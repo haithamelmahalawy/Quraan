@@ -20,9 +20,13 @@ class ReferenceSheet extends StatelessWidget {
     required this.word,
     required this.surah,
     required this.surahNames,
+    this.after = const [],
   });
 
   final List<Variant> readings;
+
+  /// The Quran's words after it, where its evidence stops.
+  final List<String> after;
 
   /// The word as shown on the page.
   final String word;
@@ -35,6 +39,7 @@ class ReferenceSheet extends StatelessWidget {
     required String word,
     required int surah,
     required List<String> surahNames,
+    List<String> after = const [],
   }) => showModalBottomSheet(
     context: context,
     isScrollControlled: true,
@@ -51,6 +56,7 @@ class ReferenceSheet extends StatelessWidget {
           word: word,
           surah: surah,
           surahNames: surahNames,
+          after: after,
         ),
       ),
     ),
@@ -76,6 +82,7 @@ class ReferenceSheet extends StatelessWidget {
         word: word,
         surah: surah,
         surahNames: surahNames,
+        after: after,
       ),
     ],
   );
@@ -91,6 +98,7 @@ class ReadingReferences extends StatefulWidget {
     required this.surah,
     required this.surahNames,
     this.showBook = true,
+    this.after = const [],
   });
 
   final List<Variant> readings;
@@ -98,6 +106,7 @@ class ReadingReferences extends StatefulWidget {
   final int surah;
   final List<String> surahNames;
   final bool showBook;
+  final List<String> after;
 
   @override
   State<ReadingReferences> createState() => _ReadingReferencesState();
@@ -149,6 +158,7 @@ class _ReadingReferencesState extends State<ReadingReferences> {
                 ),
                 reading: v,
                 word: widget.word,
+                after: widget.after,
                 reference: manzumat.referenceOf(
                   v,
                   widget.word,
@@ -185,9 +195,11 @@ class _ReadingReference extends StatefulWidget {
     required this.word,
     required this.reference,
     required this.manzumat,
+    this.after = const [],
   });
 
   final Variant reading;
+  final List<String> after;
 
   /// The page's word the verses are cited for.
   final String word;
@@ -276,6 +288,9 @@ class _ReadingReferenceState extends State<_ReadingReference> {
                 bayt: b,
                 named: true,
                 cue: widget.word,
+                after: widget.after,
+                evidence: widget.manzumat.evidence(Poem.durrah, b.n),
+                description: v.shownDescription,
                 explanation: widget.manzumat.explanation(Poem.durrah, b.n),
                 bookExplanation: '',
               ),
@@ -328,6 +343,9 @@ class _ReadingReferenceState extends State<_ReadingReference> {
               bayt: b,
               named: r.mention.contains(b.n),
               cue: widget.word,
+              after: widget.after,
+              evidence: widget.manzumat.evidence(r.poem, b.n),
+              description: v.shownDescription,
               explanation: widget.manzumat.explanation(r.poem, b.n),
               bookExplanation: r.bookExplanation[b.n] ?? '',
             ),

@@ -464,6 +464,15 @@ class _PageReadingsState extends State<_PageReadings> {
         settings: widget.settings,
         variants: widget.variants,
         surahNames: [for (final s in widget.quran.surahs) s.nameAr],
+        nextWords: [
+          for (
+            var n = ayah.number + 1;
+            n <= widget.quran.surah(ayah.surah).ayahCount &&
+                n <= ayah.number + 3;
+            n++
+          )
+            ...widget.quran.ayah(ayah.surah, n).words,
+        ],
         onAyah: () {
           Navigator.of(context).pop();
           _openAyah(ayah);

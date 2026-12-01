@@ -24,7 +24,11 @@ class VariantSheet extends StatelessWidget {
     required this.surahNames,
     this.onMutashabihat,
     this.onAyah,
+    this.nextWords = const [],
   });
+
+  /// The words of the ayat after it, where a verse's evidence stops.
+  final List<String> nextWords;
 
   final Ayah ayah;
   final int word;
@@ -175,6 +179,7 @@ class VariantSheet extends StatelessWidget {
                     surah: ayah.surah,
                     surahNames: surahNames,
                     showBook: false,
+                    after: [...ayah.words.sublist(to), ...nextWords],
                   ),
                 ),
               if (comparedIds.isNotEmpty) ...[
@@ -274,6 +279,7 @@ class VariantSheet extends StatelessWidget {
         word: ayah.words.sublist(from, to).join(' '),
         surah: ayah.surah,
         surahNames: surahNames,
+        after: [...ayah.words.sublist(to), ...nextWords],
       ),
     );
   }

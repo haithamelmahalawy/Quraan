@@ -14,11 +14,23 @@ class PoemVerse extends StatefulWidget {
     required this.bookExplanation,
     this.fontSize = 16,
     this.cue,
+    this.after = const [],
+    this.evidence,
+    this.description = '',
   });
+
+  /// The bayt's evidence reviewed by hand, chosen by [cue] or by the
+  /// reading's [description]; the rule finds it where none is chosen.
+  final List<EvidenceSpan>? evidence;
+  final String description;
 
   /// The word the verse is cited for: its evidence drawn bold and red, the
   /// rest of the verse thin and faint (the user, 2026-12-01).
   final String? cue;
+
+  /// The Quran's words after [cue]: the evidence stops before the verse
+  /// names one (وَتَصَّدَّقُوا خِفٌّ نَمَا، not تُرْجَعُونَ).
+  final List<String> after;
 
   final Bayt bayt;
   final bool named;
@@ -32,19 +44,28 @@ class PoemVerse extends StatefulWidget {
 
 class _PoemVerseState extends State<PoemVerse> {
   /// The verse's two halves; where [cue] is named in it, its evidence, from
-  /// the clause it opens (the «و» before it) to the verse's end, bold and red,
+  /// the clause it opens (the «و» before it, or itself) to the
+  /// verse's end or the next word of the Quran it names, bold and red,
   /// the rest thin and faint («وَحَيْـ / ثُماَ أُكْلُهَا ذِكْراً وَفي الْغَيْرِ ذُو
   /// حُلَا», البقرة ٢٦٥).
-  static List<Widget> _halves(Bayt bayt, String? cue, TextStyle style) {
+  static List<Widget> _halves(
+    Bayt bayt,
+    String? cue,
+    List<String> after,
+    List<EvidenceSpan>? evidence,
+    String description,
+    TextStyle style,
+  ) {
     final halves = [bayt.sadr, if (bayt.ajz.isNotEmpty) bayt.ajz];
     final words = [
       for (final (h, half) in halves.indexed)
         for (final w in half.split(' '))
           if (w.isNotEmpty) (h, w),
     ];
-    final from = cue == null
+    final span = cue == null
         ? null
-        : citedFrom([for (final (_, w) in words) w], cue);
+        : reviewedSpan(evidence, words.length, cue, description) ??
+              citedSpan([for (final (_, w) in words) w], cue, after);
     Widget half(int h) {
       final own = [
         for (final (i, (at, w)) in words.indexed)
@@ -56,9 +77,9 @@ class _PoemVerseState extends State<PoemVerse> {
             for (final (n, (i, w)) in own.indexed)
               TextSpan(
                 text: n == 0 ? w : ' $w',
-                style: from == null
+                style: span == null
                     ? null
-                    : i >= from
+                    : i >= span.$1 && i < span.$2
                     ? const TextStyle(
                         fontWeight: FontWeight.bold,
                         color: Color(0xFFC62828),
@@ -119,7 +140,14 @@ class _PoemVerseState extends State<PoemVerse> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      ..._halves(bayt, named ? widget.cue : null, style),
+                      ..._halves(
+                        bayt,
+                        named ? widget.cue : null,
+                        widget.after,
+                        widget.evidence,
+                        widget.description,
+                        style,
+                      ),
                     ],
                   ),
                 ),
@@ -191,23 +219,97 @@ String _bare(String w) => w
     .replaceAll('ة', 'ه')
     .replaceAll('ى', 'ي');
 
-/// The index in [words] where the evidence for [cue] begins: the clause of
-/// the first word naming it, from the «و» opening it up to three words
-/// before; null where the verse names it not.
+/// The core letters a verse names a word by: no alifs (the print's small
+/// alif, the verse's full one: مَٰلِكِ، وَمَالِكِ), nor its «و»/«ف» or «ل».
+String _core(String w) {
+  var core = _plain(w).replaceFirst(RegExp('^[وف](?=.{2})'), '');
+  return core.replaceFirst(RegExp('^ل(?=.{3})'), '');
+}
+
+String _plain(String w) => _bare(w).replaceAll('ا', '');
+
+/// Whether a verse's word (its letters plain) names [core].
+bool _names(String w, String core) {
+  // A short word, as it stands, after its «و» or «ف» (هُوَ، وَهْوَ).
+  if (core.length < 3) return w.replaceFirst(RegExp('^[وف]'), '') == core;
+  return w.contains(core) ||
+      core.length >= 4 && w.contains(core.substring(0, core.length - 1));
+}
+
+/// The evidence for [cue] in [words], as indices from and before: from the
+/// first word naming it, or the «و» opening its clause up to three words
+/// before, to the verse's end or the next word naming another of [after];
+/// null where the verse names it not.
 @visibleForTesting
-int? citedFrom(List<String> words, String cue) {
-  var core = _bare(cue).replaceFirst(RegExp('^[وف](?=.{3})'), '');
-  core = core.replaceFirst(RegExp('^ال(?=.{3})'), '');
-  if (core.length < 3) return null;
-  final bare = [for (final w in words) _bare(w)];
-  final at = bare.indexWhere(
-    (w) =>
-        w.contains(core) ||
-        core.length >= 4 && w.contains(core.substring(0, core.length - 1)),
-  );
+(int, int)? citedSpan(
+  List<String> words,
+  String cue, [
+  List<String> after = const [],
+]) {
+  final core = _core(cue);
+  if (core.length < 2) return null;
+  final bare = [for (final w in words) _plain(w)];
+  final at = bare.indexWhere((w) => _names(w, core));
   if (at < 0) return null;
-  for (var i = at; i >= 0 && i >= at - 3; i--) {
-    if (i < at && bare[i].startsWith('و') && bare[i].length > 1) return i;
+  // The Quran's next words, long enough not to be the verse's own words
+  // (قُلْ، مِنْ), and not the cited word again.
+  final others = {
+    for (final w in after)
+      if (_core(w) case final c when c.length >= 4 && c != core) c,
+  };
+  bool another(String w) => others.any((c) => _names(w, c));
+  var from = at;
+  // The word opening its clause itself (وَمَيْسَرَةٍ), else a «و» before it.
+  if (!bare[at].startsWith('و')) {
+    for (var i = at - 1; i >= 0 && i >= at - 3; i--) {
+      if (another(bare[i])) break;
+      if (bare[i].startsWith('و') && bare[i].length > 1) {
+        from = i;
+        break;
+      }
+    }
   }
-  return at;
+  var to = at + 1;
+  while (to < bare.length && !another(bare[to])) {
+    to++;
+  }
+  return (from, to);
+}
+
+/// The span [evidence] gives [cue] in a bayt of [length] words: the entry
+/// whose key names one of its words, or whose «~» fragment is in the
+/// reading's [description], else the «*» one; null where none is given.
+@visibleForTesting
+(int, int)? reviewedSpan(
+  List<EvidenceSpan>? evidence,
+  int length,
+  String cue,
+  String description,
+) {
+  if (evidence == null) return null;
+  bool names(String key) {
+    if (key.startsWith('~')) return description.contains(key.substring(1));
+    final k = _plain(key);
+    if (k.isEmpty) return false;
+    return cue.split(' ').any((w) {
+      final p = _plain(w);
+      // A short key, the word itself after its «و» or «ف» (أَن، وَأَن).
+      if (k.length < 3) {
+        return p == k ||
+            p.replaceFirst(RegExp('^[وف]'), '') == k ||
+            _core(w) == k;
+      }
+      return p.contains(k);
+    });
+  }
+
+  (int, int) clamp((int, int)? s) =>
+      s == null ? (0, length) : (s.$1.clamp(0, length), s.$2.clamp(0, length));
+  for (final e in evidence) {
+    if (e.keys.any((k) => k != '*' && names(k))) return clamp(e.span);
+  }
+  for (final e in evidence) {
+    if (e.keys.contains('*')) return clamp(e.span);
+  }
+  return null;
 }

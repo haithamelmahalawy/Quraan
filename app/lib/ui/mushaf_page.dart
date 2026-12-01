@@ -40,6 +40,35 @@ typedef WordTap = void Function(Ayah ayah, int word);
 
 /// A chapter's title in the band: «مد البدل» with its three faces (the user,
 /// 2026-11-29).
+/// Warsh's words of a hamza after a sound sakin joined to it, by their
+/// letters, with the name told in the note under مد البدل (the user,
+/// 2026-12-01).
+const _sakinHamzaWords = {
+  'قرءان': 'القرآن',
+  'ظمءان': 'الظمآن',
+  'مذءوم': 'مذؤوما',
+  'مسءول': 'مسؤولا',
+  'جزء': 'جزءا',
+  'دفء': 'دفء',
+};
+
+/// The name of [word] among [_sakinHamzaWords]; null where it is none.
+String? sakinHamzaWord(String word) {
+  final letters = word
+      .replaceAll('ٔ', 'ء')
+      .replaceAll(RegExp('[^ء-ي]'), '')
+      .replaceAll('ـ', '');
+  for (final MapEntry(:key, :value) in _sakinHamzaWords.entries) {
+    if (letters.contains(key)) return value;
+  }
+  return null;
+}
+
+const _israilBadalNote =
+    'ملحوظة: كلمة إسرائيل مستثناة من مد البدل وصلًا لورش، والعلة: استثقال '
+    'مدين في كلمة أعجمية، وكثرة دورانها في القرآن، وكثرة حروفها؛ أما وقفًا '
+    'ففيها بدل عارض للسكون، وله أوجه (القصر والتوسط والإشباع)';
+
 const _israilNote = 'ملحوظة: كلمة إسرائيل: لا ترقق راؤه لأنه اسم أعجمي';
 
 /// Hafs's «إِسۡرَٰٓءِيلَ», with a letter before it or not.
@@ -3781,6 +3810,7 @@ class _MushafPageState extends State<MushafPage>
       word: shown,
       surah: ayah.surah,
       surahNames: [for (final s in widget.quran.surahs) s.nameAr],
+      after: _wordsAfter(ayah, end),
     );
   }
 
@@ -3791,7 +3821,19 @@ class _MushafPageState extends State<MushafPage>
       word: item.text,
       surah: item.ayah.surah,
       surahNames: [for (final s in widget.quran.surahs) s.nameAr],
+      after: _wordsAfter(item.ayah, item.word + 1),
     );
+  }
+
+  /// The Quran's words from [w] of the ayah to three ayat on, where a
+  /// verse's evidence for the word before stops.
+  List<String> _wordsAfter(Ayah ayah, int w) {
+    final last = widget.quran.surah(ayah.surah).ayahCount;
+    return [
+      ...ayah.words.skip(w),
+      for (var n = ayah.number + 1; n <= last && n <= ayah.number + 3; n++)
+        ...widget.quran.ayah(ayah.surah, n).words,
+    ];
   }
 
   /// A label of the key: the rule explained, for every selected riwaya that
@@ -4333,6 +4375,25 @@ List<_UsulGroup> _usulNotes(
                 )))
             .note =
         _israilNote;
+  }
+  // Warsh's words of a hamza after a sound sakin joined to it, and
+  // «إِسۡرَٰٓءِيلَ»: notes under مد البدل, the words not shaded (the user,
+  // 2026-12-01).
+  if ({...s.selected, ?s.displayed}.contains('warsh') &&
+      s.kinds.contains(VariantKind.usul)) {
+    final notes = <String>{
+      for (final e in words)
+        if (sakinHamzaWord(e.$1.words[e.$2]) case final name?)
+          'ملحوظة: كلمة $name ليس بها نقل، والسبب وقوع الهمزة بعد حرف ساكن '
+              'صحيح متصل بها',
+      if (words.any((e) => isIsrail(e.$1.words[e.$2]))) _israilBadalNote,
+    };
+    if (notes.isNotEmpty) {
+      final g =
+          groups.values.where((g) => g.label == 'مد البدل').firstOrNull ??
+          (groups['مد البدل:'] = _UsulGroup('مد البدل', MushafColors.green));
+      g.note = [?g.note, ...notes].join('\n');
+    }
   }
   // «الوقف على الهمز» last, «السكت قبل الهمز» just before it, the others in
   // the order of the page (the user, 2026-11-18).
@@ -5467,6 +5528,36 @@ _Naql? _naqlKind(Variant v) => switch (v.description) {
 /// The hamesh's few words on a reading: the riwaya file's explanation
 /// (بفتح النون وتشديد الجيم), else the certified source's wording.
 String _brief(Variant v) => v.shownDescription;
+
+/// The part of a wording told of several usul that belongs to [label]'s:
+/// «بنقل حركة الهمزة إلى اللام، بالتقليل بخلف» is «بنقل حركة الهمزة إلى
+/// اللام» under the naql, «بالتقليل بخلف» under the taqlil (وَٱلۡأُنثَىٰ, the
+/// user, 2026-12-01); a wording of one asl as it is.
+String _ownPart(String description, String label) {
+  final parts = description
+      .replaceAll(' والتقليل', '، بالتقليل')
+      .split('، ')
+      .where((p) => p.isNotEmpty)
+      .toList();
+  if (parts.length < 2) return description;
+  final mark = label == 'التقليل'
+      ? 'تقليل'
+      : label == 'النقل'
+      ? 'نقل'
+      : label == 'صلة ميم الجمع'
+      ? 'صلة'
+      : label.contains('همز')
+      ? 'همز'
+      : null;
+  if (mark == null) return description;
+  final own = [
+    for (final p in parts)
+      if (p.contains(mark)) p,
+  ];
+  if (own.isEmpty || own.length == parts.length) return description;
+  final joined = own.join('، ');
+  return joined.startsWith('ب') ? joined : 'ب$joined';
+}
 
 String arabicDigits(int n) => n
     .toString()
@@ -6997,7 +7088,7 @@ class _UsulBox extends StatelessWidget {
           // Hafs told beside (facesTold) never one with the reader's face.
           '${i.readings.every((v) => v.usulKind == toldBeside)}:'
           // Told by its wording: each wording a row of its own (\u0647\u064e\u0670\u0653\u0623\u064e\u0646\u062a\u064f\u0645\u06e1).
-          '${g.ways.isEmpty || _khalladSakt(g) ? i.readings.first.description : ''}',
+          '${g.ways.isEmpty || _khalladSakt(g) ? _ownPart(i.readings.first.description, g.label) : ''}',
           () => (i, {}),
         );
         place.$2.addAll(i.riwayat);
@@ -7023,7 +7114,10 @@ class _UsulBox extends StatelessWidget {
             ? g.ways.single
             : g.ways.isNotEmpty
             ? numberedWays(g.ways)
-            : i.readings.first.description.replaceFirst(RegExp('^ب'), '');
+            : _ownPart(
+                i.readings.first.description,
+                g.label,
+              ).replaceFirst(RegExp('^ب'), '');
         byRow
             .putIfAbsent(
               '${ordered.join(',')}:$faces:${_khalladSakt(g) ? i.readings.first.description : ''}',
@@ -7701,13 +7795,28 @@ class _UsulBox extends StatelessWidget {
             style: TextStyle(fontSize: 9 * scale, color: g.color),
           ),
         // Warsh's taqlil read with another face (ذوات الياء: ٱلۡهُدَىٰ (بخلف),
-        // the user, 2026-11-30).
-        if (i.readings.any(
-          (v) =>
-              v.riwayaId == 'warsh' &&
-              v.isImala &&
-              v.description.contains('بخلف'),
-        ))
+        // the user, 2026-11-30); under the taqlil alone, not the naql or the
+        // ibdal of the same word (وَٱلۡأُنثَىٰ، the user, 2026-12-01).
+        if (g.label == 'التقليل' &&
+            i.readings.any(
+              (v) =>
+                  v.riwayaId == 'warsh' &&
+                  v.isImala &&
+                  v.description.contains('بخلف'),
+            ))
+          Text(
+            ' (بخلف)',
+            style: TextStyle(fontSize: 9 * scale, color: g.color),
+          ),
+        // Warsh's lam thick or thin (فِصَالًا): «(بخلف)» beside it under
+        // تغليظ اللام (the user, 2026-12-01).
+        if (g.label == 'تغليظ اللام' &&
+            i.readings.any(
+              (v) =>
+                  v.riwayaId == 'warsh' &&
+                  v.rule == 'taghliz' &&
+                  v.description.contains('ترقيقها'),
+            ))
           Text(
             ' (بخلف)',
             style: TextStyle(fontSize: 9 * scale, color: g.color),

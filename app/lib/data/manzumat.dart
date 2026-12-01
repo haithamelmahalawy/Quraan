@@ -9,6 +9,9 @@ import 'background_json.dart';
 import 'kharouf.dart';
 
 /// One verse of a poem: its number, its chapter and its two halves.
+/// A bayt's evidence for the words its keys name: the words it colours.
+typedef EvidenceSpan = ({List<String> keys, (int, int)? span});
+
 typedef Bayt = ({int n, String chapter, String sadr, String ajz});
 
 /// The poems the riwayat are read by.
@@ -63,7 +66,22 @@ class BaytExplanation {
 /// tool/build_manzumat.dart from Quranpedia's books), and the place of a
 /// reading in them.
 class Manzumat {
-  Manzumat._(this._verses, this._explanations, this._durrahExplanations);
+  Manzumat._(
+    this._verses,
+    this._explanations,
+    this._durrahExplanations, [
+    this._evidence = const {},
+  ]);
+
+  /// The evidence of each cited bayt, reviewed by hand (the user,
+  /// 2026-12-01): its words named by key, or by «~» a fragment of the
+  /// reading's description, or «*» any other, with the span of words it
+  /// colours (null: the whole bayt). assets/data/evidence_spans.json.
+  final Map<String, List<EvidenceSpan>> _evidence;
+
+  /// The reviewed evidence of a bayt; null where it was not reviewed.
+  List<EvidenceSpan>? evidence(Poem poem, int n) =>
+      _evidence['${poem.name}:$n'];
 
   final Map<Poem, List<Bayt>> _verses;
   final Map<int, BaytExplanation> _explanations;
@@ -115,10 +133,31 @@ class Manzumat {
           (e[4] as List).cast<int>(),
         ),
     };
+    var evidence = <String, List<EvidenceSpan>>{};
+    try {
+      final spans = await decodeJsonApart(
+        await bundle.loadString('assets/data/evidence_spans.json'),
+      ) as Map<String, dynamic>;
+      evidence = {
+        for (final MapEntry(:key, :value) in spans.entries)
+          key: [
+            for (final e in value as List)
+              (
+                keys: ((e as Map)['k'] as List).cast<String>(),
+                span: e['s'] == null
+                    ? null
+                    : ((e['s'] as List)[0] as int, (e['s'] as List)[1] as int),
+              ),
+          ],
+      };
+    } catch (_) {
+      // Not bundled: the rule finds the evidence.
+    }
     return Manzumat._(
       {Poem.shatibiyya: verses('shatibiyya'), Poem.durrah: verses('durrah')},
       shatibiyya,
       explained('durrah', explanations['durrahSource']),
+      evidence,
     );
   }
 
@@ -670,10 +709,10 @@ class Manzumat {
             const {'duri_abuamr', 'susi'}.contains(riwayaId)
       ? (n: b.n, chapter: b.chapter, sadr: 'تُرْجِئُ هَمْزُهُ', ajz: b.ajz)
       : poem == Poem.shatibiyya &&
-          b.n == 468 &&
-          surah != null &&
-          surah != 15 &&
-          const {'bazzi', 'qunbul', 'duri_abuamr', 'susi'}.contains(riwayaId)
+            b.n == 468 &&
+            surah != null &&
+            surah != 15 &&
+            const {'bazzi', 'qunbul', 'duri_abuamr', 'susi'}.contains(riwayaId)
       ? (n: b.n, chapter: b.chapter, sadr: b.sadr, ajz: 'وَنُنْزِلُ حَقٌّ')
       : poem == Poem.shatibiyya &&
             b.n == 311 &&

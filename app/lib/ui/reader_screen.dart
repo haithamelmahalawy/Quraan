@@ -567,6 +567,14 @@ class _ReaderScreenState extends State<ReaderScreen>
         settings: widget.settings,
         variants: widget.variants,
         surahNames: [for (final s in _quran.surahs) s.nameAr],
+        nextWords: [
+          for (
+            var n = ayah.number + 1;
+            n <= _quran.surah(ayah.surah).ayahCount && n <= ayah.number + 3;
+            n++
+          )
+            ..._quran.ayah(ayah.surah, n).words,
+        ],
         onAyah: () {
           Navigator.of(context).pop();
           _openAyah(ayah, word: word);
@@ -1526,4 +1534,3 @@ class _MutashabihatButton extends StatelessWidget {
     );
   }
 }
-
