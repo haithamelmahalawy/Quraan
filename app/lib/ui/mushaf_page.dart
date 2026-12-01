@@ -51,7 +51,7 @@ String _lettersOf(String word) =>
     word.replaceAll(RegExp('[^ء-ي]'), '').replaceAll('ى', 'ي');
 
 String _chapterTitle(String label) => label == 'مد البدل'
-    ? 'مد البدل (تثليث البدل القصر - التوسط - الإشباع)'
+    ? 'مد البدل (تثليث البدل "القصر - التوسط - الإشباع")'
     : label;
 
 const _ashabSilah = {'qalun', 'bazzi', 'qunbul', 'ibn_wardan', 'ibn_jammaz'};
@@ -4719,6 +4719,23 @@ const _tightColumns = <int, TableColumnWidth>{
   2: FlexColumnWidth(),
 };
 
+typedef _UsulRow = (_UsulGroup, List<_UsulItem>, List<String>, String);
+
+/// How many names [ids] are told by: a qari for all his riwayat, else each
+/// riwaya ([readersAr]).
+int _readerUnits(List<String> ids) {
+  var n = 0;
+  for (final q in qiraat) {
+    final of = [
+      for (final r in q.riwayat)
+        if (ids.contains(r.id)) r.id,
+    ];
+    if (of.isEmpty) continue;
+    n += of.length == q.riwayat.length ? 1 : of.length;
+  }
+  return n;
+}
+
 /// A rule's table: its fields set apart by a visible line and a small gap.
 const _cellPadding = EdgeInsets.symmetric(horizontal: 4, vertical: 2);
 TableBorder get _tableBorder =>
@@ -6295,12 +6312,372 @@ class _UsulBox extends StatelessWidget {
         borderRadius: BorderRadius.circular(6),
         border: Border.all(color: MushafColors.gold.withAlpha(160)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: _rules(),
+      // One table for every asl, its columns alike (the user, 2026-12-01);
+      // the rules told one under another where the band is narrow.
+      child: LayoutBuilder(
+        builder: (context, box) => compact || box.maxWidth < _gridMinWidth
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: _rules(),
+              )
+            : _grid(context, box.maxWidth),
       ),
     );
   }
+
+  /// Below this the band tells its rules one under another.
+  static const _gridMinWidth = 320.0;
+
+  /// The columns of the one table: the word, its readers, their face, and
+  /// those told beside them with theirs.
+  static const _gridFlex = _tellRest ? [25, 15, 28, 13, 19] : [25, 15, 40];
+
+  /// The columns of «بقية القراء» and their face, put away for now (the
+  /// user, 2026-12-01): true brings them back.
+  static const _tellRest = false;
+
+  /// An asl's own colour, calm, behind its rows; its head a little deeper.
+  static Color _tint(Color c, {bool head = false, bool sub = false}) =>
+      Color.alphaBlend(
+        c.withAlpha(
+          head
+              ? 58
+              : sub
+              ? 42
+              : 26,
+        ),
+        MushafColors.paper,
+      );
+
+  /// A short word on an asl under its name: its definition's first sentence.
+  static String _shortDefinition(String chapter) {
+    var d = usulDefinition(chapter);
+    final stop = d.indexOf('.');
+    if (stop > 0) d = d.substring(0, stop + 1);
+    if (d.length > 110) {
+      final cut = d.lastIndexOf('،', 110);
+      d = '${d.substring(0, cut > 40 ? cut : 110)}…';
+    }
+    return d;
+  }
+
+  Widget _gridCell(
+    int flex,
+    Widget? child, {
+    bool first = false,
+    bool apart = false,
+  }) => Expanded(
+    flex: flex,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        border: first
+            ? null
+            : BorderDirectional(
+                start: BorderSide(
+                  color: MushafColors.gold.withAlpha(apart ? 255 : 200),
+                  width: apart ? 2 : 0.8,
+                ),
+              ),
+      ),
+      child: Padding(
+        padding: _cellPadding,
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: child ?? const SizedBox.shrink(),
+        ),
+      ),
+    ),
+  );
+
+  /// One line of the table, as high as its longest cell: every word shown,
+  /// wrapped within its cell (the user, 2026-12-01).
+  Widget _gridLine(Color color, List<Widget> cells) => IntrinsicHeight(
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: color,
+        border: Border(
+          top: BorderSide(color: MushafColors.gold.withAlpha(200), width: 0.8),
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: cells,
+      ),
+    ),
+  );
+
+  /// Every asl in one table: its name and a word on it over its rows, its
+  /// kinds under it in a smaller hand, each asl on its own calm colour.
+  Widget _grid(BuildContext context, double width) {
+    final chapters = <String, List<_UsulGroup>>{};
+    for (final g in groups) {
+      final chapter = _isUnifiedGroup(g) ? usulGuideLabel(g.label) : g.label;
+      (chapters[chapter] ??= []).add(g);
+    }
+    final all = _gridFlex.reduce((a, b) => a + b);
+    // Each asl its own table, an empty line between them; the columns of
+    // all alike (the user, 2026-12-01).
+    final tables = <Widget>[];
+    for (final MapEntry(key: chapter, value: of) in chapters.entries) {
+      final lines = <Widget>[];
+      final color = of.first.color;
+      final tint = _tint(color);
+      final labels = {for (final g in of) g.label}.toList();
+      if (chapter == 'الوقف على الهمز') {
+        int rank(String l) {
+          final at = waqfHamzaKinds.indexWhere((k) => l.endsWith('($k)'));
+          return at < 0 ? waqfHamzaKinds.length : at;
+        }
+
+        labels.sort((a, b) => rank(a).compareTo(rank(b)));
+      }
+      final alone = labels.length == 1 && labels.single == chapter;
+      lines.add(
+        _gridLine(_tint(color, head: true), [
+          _gridCell(
+            _gridFlex.first,
+            InkWell(
+              key: ValueKey(
+                alone ? 'usul-guide:$chapter' : 'usul-chapter:$chapter',
+              ),
+              onTap: onGuide == null ? null : () => onGuide!(of.first),
+              child: _gridName(context, width, chapter, color),
+            ),
+            first: true,
+          ),
+          _gridCell(
+            all - _gridFlex.first,
+            Text(
+              _shortDefinition(chapter),
+              style: TextStyle(
+                fontSize: 8 * scale,
+                height: 1.4,
+                color: MushafColors.ink.withValues(alpha: .8),
+              ),
+            ),
+          ),
+        ]),
+      );
+      for (final label in labels) {
+        final kinds = [
+          for (final g in of)
+            if (g.label == label) g,
+        ];
+        // A sub-asl set apart from the words: its own deeper band, a mark
+        // before it (the user, 2026-12-01).
+        if (label != chapter && label.length > chapter.length + 2) {
+          lines.add(
+            _gridLine(_tint(color, sub: true), [
+              _gridCell(
+                all,
+                InkWell(
+                  key: ValueKey('usul-guide:$label'),
+                  onTap: onGuide == null ? null : () => onGuide!(kinds.first),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.arrow_left, size: 12 * scale, color: color),
+                      Text(
+                        '${label.substring(chapter.length + 2, label.length - 1)}:',
+                        style: TextStyle(
+                          fontSize: 8.5 * scale,
+                          fontWeight: FontWeight.bold,
+                          color: color,
+                          decoration: TextDecoration.underline,
+                          decorationColor: color.withAlpha(140),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                first: true,
+              ),
+            ]),
+          );
+        }
+        final data = _tableData(kinds);
+        for (final (n, row) in data.rows.indexed) {
+          final (g, items, readers, faces) = row;
+          final told = data.told(row);
+          final beside = data.beside[n];
+          lines.add(
+            _gridLine(tint, [
+              _gridCell(_gridFlex[0], _gridWords(g, items), first: true),
+              _gridCell(
+                _gridFlex[1],
+                told ? _restWho(readers) : _gridReaders(readers),
+              ),
+              _gridCell(
+                _gridFlex[2],
+                told
+                    ? _gridFace(g, _restFace(readers, faces), keyed: false)
+                    : _gridFace(g, faces),
+              ),
+              if (_tellRest) ...[
+                _gridCell(
+                  _gridFlex[3],
+                  beside == null ? null : _restWho(beside.$1),
+                  apart: true,
+                ),
+                _gridCell(
+                  _gridFlex[4],
+                  beside == null
+                      ? null
+                      : _gridFace(
+                          g,
+                          _restFace(beside.$1, beside.$2),
+                          keyed: false,
+                        ),
+                ),
+              ],
+            ]),
+          );
+        }
+        for (final g in kinds) {
+          if (g.note == null) continue;
+          lines.add(
+            _gridLine(tint, [
+              _gridCell(
+                all,
+                Text(
+                  g.note!,
+                  key: const ValueKey('usul-note'),
+                  style: TextStyle(fontSize: 8.5 * scale, color: g.color),
+                ),
+                first: true,
+              ),
+            ]),
+          );
+        }
+      }
+      tables.add(
+        DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border.all(color: MushafColors.gold, width: 1),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: lines,
+          ),
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'الأصول',
+          style: TextStyle(
+            fontSize: 8 * scale,
+            fontWeight: FontWeight.bold,
+            color: MushafColors.green,
+          ),
+        ),
+        const SizedBox(height: 2),
+        for (final (n, table) in tables.indexed) ...[
+          if (n > 0) SizedBox(height: 9 * scale),
+          table,
+        ],
+      ],
+    );
+  }
+
+  /// An asl's name in its cell, and beside it a hand pointing at it, as on
+  /// social media, with what a touch gives; under it, the hand pointing up,
+  /// where the cell is too narrow for both (the user, 2026-12-01).
+  Widget _gridName(
+    BuildContext context,
+    double width,
+    String chapter,
+    Color color,
+  ) {
+    final titleStyle = TextStyle(
+      fontSize: 10 * scale,
+      fontWeight: FontWeight.bold,
+      color: color,
+    );
+    final hintStyle = TextStyle(
+      fontFamilyFallback: const [
+        'Noto Color Emoji',
+        'Apple Color Emoji',
+        'Segoe UI Emoji',
+      ],
+      fontSize: 7.5 * scale,
+      fontWeight: FontWeight.bold,
+      color: color,
+    );
+    final title = '${_chapterTitle(chapter)}:';
+    final name = _underlined(
+      onGuide != null,
+      color,
+      Text(title, style: titleStyle),
+    );
+    if (onGuide == null) return name;
+    const hint = 'اضغط هنا للمزيد';
+    double measure(String text, TextStyle style) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: TextDirection.rtl,
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout();
+      final w = painter.width;
+      painter.dispose();
+      return w;
+    }
+
+    final cell =
+        width * _gridFlex.first / _gridFlex.reduce((a, b) => a + b) -
+        _cellPadding.horizontal -
+        4;
+    final beside =
+        measure(title, titleStyle) + 6 + measure('👉 $hint', hintStyle) <= cell;
+    final more = Text(
+      '${beside ? '👉' : '👆'} $hint',
+      key: ValueKey('usul-more:$chapter'),
+      style: hintStyle,
+    );
+    return beside
+        ? Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [name, const SizedBox(width: 6), more],
+          )
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [name, more],
+          );
+  }
+
+  Widget _gridWords(_UsulGroup g, List<_UsulItem> items) => Wrap(
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
+      for (final (n, (i, places)) in _together(items).indexed) ...[
+        if (n > 0)
+          Text(
+            '، ',
+            style: TextStyle(fontSize: 9 * scale, color: g.color),
+          ),
+        _item(g, i, named: false, places: places, inTable: true),
+      ],
+    ],
+  );
+
+  Widget _gridReaders(List<String> readers) => Text(
+    readersAr(readers, const []),
+    style: TextStyle(fontSize: 8.5 * scale, color: MushafColors.ink),
+  );
+
+  Widget _gridFace(_UsulGroup g, String faces, {bool keyed = true}) => Text(
+    faces,
+    key: !keyed
+        ? null
+        : ValueKey(
+            g.label.startsWith('الهمزتان من كلمة (')
+                ? 'hamza-word-ways'
+                : 'hamza-ways:${g.label}:${g.ways.join('|')}',
+          ),
+    style: TextStyle(fontSize: 8.5 * scale, height: 1.3, color: g.color),
+  );
 
   /// The rules told: a rule with no kinds or faces on its line; the others
   /// under the name of their chapter, each kind with its table.
@@ -6454,16 +6831,24 @@ class _UsulBox extends StatelessWidget {
       g.label == 'السكت قبل الهمز' &&
       g.ways.join('|') == khalladSaktWays.join('|');
 
-  Widget _table(List<_UsulGroup> of) {
-    final rows = <(_UsulGroup, List<_UsulItem>, List<String>, String)>[];
+  /// A rule's rows: the word, its readers and the face, and those told
+  /// beside each row (by its index).
+  ({
+    List<_UsulRow> rows,
+    Map<int, (List<String>, String)> beside,
+    bool Function(_UsulRow) told,
+  })
+  _tableData(List<_UsulGroup> of) {
+    final rows = <_UsulRow>[];
     for (final g in of) {
       // One word of one face, however each reader's text writes it.
       final places = <String, (_UsulItem, Set<String>)>{};
       for (final i in g.items.values) {
         final place = places.putIfAbsent(
-          // A madd written in one reader's word only is a word of its own.
+          // One word for all who share it, the madd of one reader's text too
+          // (\u0635\u0644\u0629 \u0645\u064a\u0645 \u0627\u0644\u062c\u0645\u0639 before a hamza: \u0648\u0631\u0634\u060c \u0642\u0627\u0644\u0648\u0646\u060c \u0627\u0628\u0646 \u0643\u062b\u064a\u0631\u060c \u0623\u0628\u0648 \u062c\u0639\u0641\u0631 in
+          // one row, the user, 2026-12-01).
           '${i.ayah.surah}:${i.ayah.number}:${i.word}:${i.stopOnly}:'
-          '${i.text.endsWith('\u0653')}:'
           // Hafs told beside (facesTold) never one with the reader's face.
           '${i.readings.every((v) => v.usulKind == toldBeside)}:'
           // Told by its wording: each wording a row of its own (\u0647\u064e\u0670\u0653\u0623\u064e\u0646\u062a\u064f\u0645\u06e1).
@@ -6471,6 +6856,13 @@ class _UsulBox extends StatelessWidget {
           () => (i, {}),
         );
         place.$2.addAll(i.riwayat);
+        // Its word as written with the madd, where one reader's has it.
+        if (i.text.endsWith('ٓ') && !place.$1.text.endsWith('ٓ')) {
+          final key = places.entries
+              .firstWhere((e) => identical(e.value, place))
+              .key;
+          places[key] = (i, place.$2);
+        }
       }
       final byRow = <String, (List<_UsulItem>, List<String>, String)>{};
       for (final (i, readers) in places.values) {
@@ -6661,6 +7053,32 @@ class _UsulBox extends StatelessWidget {
     rows
       ..clear()
       ..addAll(kept);
+    if (!_tellRest) {
+      rows.removeWhere(toldRow);
+      beside.clear();
+    }
+    return (rows: rows, beside: beside, told: toldRow);
+  }
+
+  /// Those told beside a row: named where they are one or two readers or
+  /// qurra, else «بقية القراء» (the user, 2026-12-01).
+  Widget _restWho(List<String> who) => Text(
+    _readerUnits(who) <= 2 ? readersAr(who, const []) : 'بقية القراء',
+    key: _readerUnits(who) <= 2 ? null : const ValueKey('usul-rest'),
+    style: TextStyle(fontSize: 8.5 * scale, color: MushafColors.ink),
+  );
+
+  /// Their face: «كحفص» after it, unless Hafs is told alone.
+  static String _restFace(List<String> who, String faces) =>
+      who.length == 1 && who.single == hafsId
+      ? (faces == 'الواو' ? 'بالواو' : faces)
+      : '$faces كحفص';
+
+  Widget _table(List<_UsulGroup> of) {
+    final data = _tableData(of);
+    final rows = data.rows;
+    final beside = data.beside;
+    final toldRow = data.told;
     Widget cell(Widget child) => Padding(padding: _cellPadding, child: child);
     Widget wordsOf(_UsulGroup g, List<_UsulItem> items) => Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -6692,17 +7110,7 @@ class _UsulBox extends StatelessWidget {
       faces,
       style: TextStyle(fontSize: 8.5 * scale, height: 1.3, color: g.color),
     );
-    // Those told beside not named one by one: «بقية القراء», their face as
-    // Hafs's («كسر الهاء كحفص») (the user, 2026-12-01).
-    Widget rest() => Text(
-      'بقية القراء',
-      key: const ValueKey('usul-rest'),
-      style: TextStyle(fontSize: 8.5 * scale, color: MushafColors.ink),
-    );
-    String asHafs(String faces) => faces == 'الواو' ? 'بالواو' : '$faces كحفص';
-    // «هُزُوٗا»: Hafs alone reads it so, named (the user, 2026-12-01).
-    Widget restOf(List<String> who, String faces) =>
-        faces == 'الواو' ? reader(who) : rest();
+    Widget restOf(List<String> who, String faces) => _restWho(who);
     // The thicker line before the reader told beside.
     final apart = BorderSide(color: MushafColors.gold, width: 2);
     Widget besideCell(Widget? child, {bool first = false}) => TableCell(
@@ -6734,7 +7142,7 @@ class _UsulBox extends StatelessWidget {
                                 ? restOf(readers, faces)
                                 : reader(readers),
                             toldRow(rows[n])
-                                ? toldFace(g, asHafs(faces))
+                                ? toldFace(g, _restFace(readers, faces))
                                 : face(g, faces),
                             if (beside[n] case (final who, final how)) ...[
                               Divider(
@@ -6743,7 +7151,7 @@ class _UsulBox extends StatelessWidget {
                                 color: apart.color,
                               ),
                               restOf(who, how),
-                              toldFace(g, asHafs(how)),
+                              toldFace(g, _restFace(who, how)),
                             ],
                           ],
                         ),
@@ -6788,7 +7196,7 @@ class _UsulBox extends StatelessWidget {
                       ),
                       cell(
                         toldRow(rows[n])
-                            ? toldFace(g, asHafs(faces))
+                            ? toldFace(g, _restFace(readers, faces))
                             : face(g, faces),
                       ),
                       if (beside.isNotEmpty) ...[
@@ -6801,7 +7209,10 @@ class _UsulBox extends StatelessWidget {
                         besideCell(
                           beside[n] == null
                               ? null
-                              : toldFace(g, asHafs(beside[n]!.$2)),
+                              : toldFace(
+                                  g,
+                                  _restFace(beside[n]!.$1, beside[n]!.$2),
+                                ),
                         ),
                       ],
                     ],

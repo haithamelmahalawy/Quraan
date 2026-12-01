@@ -13,32 +13,47 @@ import UIKit
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     // «الإبلاغ عن خطأ»: WhatsApp takes no picture for a number from another
-    // app, so the screen is copied for pasting and the chat opened on the
-    // number with the reader's words (the user, 2026-12-01).
+    // app on iOS, so the screen, the reader's words and his voice clip go by
+    // the share sheet, WhatsApp chosen there (the user, 2026-12-01).
     guard let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "QiraatReport")
     else { return }
     let channel = FlutterMethodChannel(
       name: "qiraat/report", binaryMessenger: registrar.messenger())
     channel.setMethodCallHandler { call, result in
       guard call.method == "whatsapp",
-        let args = call.arguments as? [String: Any],
-        let phone = args["phone"] as? String
+        let args = call.arguments as? [String: Any]
       else {
         result(FlutterMethodNotImplemented)
         return
       }
-      let text = args["text"] as? String ?? ""
+      var items: [Any] = []
+      if let text = args["text"] as? String { items.append(text) }
       if let path = args["image"] as? String, let image = UIImage(contentsOfFile: path) {
-        UIPasteboard.general.image = image
+        items.append(image)
       }
-      var parts = URLComponents(string: "https://wa.me/\(phone)")
-      parts?.queryItems = [URLQueryItem(
-        name: "text", value: text + "\n(الصورة منسوخة: الصقها في المحادثة)")]
-      guard let url = parts?.url else {
+      if let path = args["audio"] as? String {
+        items.append(URL(fileURLWithPath: path))
+      }
+      guard
+        let root = UIApplication.shared.connectedScenes
+          .compactMap({ ($0 as? UIWindowScene)?.keyWindow?.rootViewController })
+          .first
+      else {
         result(false)
         return
       }
-      UIApplication.shared.open(url) { ok in result(ok) }
+      var top = root
+      while let shown = top.presentedViewController { top = shown }
+      let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
+      // On the iPad the sheet stands over the screen's middle.
+      if let popover = sheet.popoverPresentationController {
+        popover.sourceView = top.view
+        popover.sourceRect = CGRect(
+          x: top.view.bounds.midX, y: top.view.bounds.midY, width: 0, height: 0)
+        popover.permittedArrowDirections = []
+      }
+      top.present(sheet, animated: true)
+      result(true)
     }
   }
 }

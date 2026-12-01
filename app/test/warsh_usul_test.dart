@@ -3027,14 +3027,14 @@ void main() {
         ..compareHafs = true
         ..displayed = displayed;
       await page(t, 6, settings: settings);
-      // In the chapter's table, even of one row: Hafs in his two columns
-      // beside the reader's (the user, 2026-12-01).
+      // Not in the hamesh. Hafs's columns beside the reader's are put away
+      // for now (the user, 2026-12-01; _UsulBox._tellRest): only the
+      // reader's own face is told.
       expect(key('margin-reference:2:30:23'), findsNothing);
-      expect(find.text('إسكان ياء الإضافة كحفص'), findsWidgets, reason: '$displayed');
-      expect(find.text('بقية القراء'), findsWidgets);
+      expect(find.text('فتح ياء الإضافة'), findsWidgets, reason: '$displayed');
+      expect(find.text('إسكان ياء الإضافة'), findsNothing);
       await page(t, 12, settings: settings);
-      expect(find.text('الإظهار كحفص'), findsWidgets, reason: '$displayed');
-      expect(find.text('بقية القراء'), findsWidgets);
+      expect(find.text('الإظهار'), findsNothing, reason: '$displayed');
       expect(t.takeException(), isNull);
     }
   });
@@ -3069,7 +3069,7 @@ void main() {
         findsNothing,
       );
       expect(
-        find.text('مد البدل (تثليث البدل القصر - التوسط - الإشباع):'),
+        find.text('مد البدل (تثليث البدل "القصر - التوسط - الإشباع"):'),
         findsOneWidget,
       );
       expect(t.takeException(), isNull);
@@ -3494,8 +3494,10 @@ void main() {
           (w) => w is QuranWordText && w.text == text,
         ),
       );
+      // Warsh's and Ibn Kathir's silah before the hamza one row, its word
+      // with Warsh's madd (the user, 2026-12-01).
       expect(example('عَلَيۡهِمُۥٓ'), findsOneWidget);
-      expect(example('عَلَيۡهِمُۥ'), findsOneWidget);
+      expect(example('عَلَيۡهِمُۥ'), findsNothing);
       expect(example('عَذَابٌ اَلِيمُۢ'), findsOneWidget);
       expect(example('خَلَوِاْ اِلَىٰ'), findsOneWidget);
       // Hafs's stop signs: none at the ayah's end (يُؤۡمِنُونَ).

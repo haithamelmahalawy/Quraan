@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -5,12 +6,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:record/record.dart';
 
 import '../ui/theme.dart';
 
 /// «الإبلاغ عن خطأ» from the lamp's panel (the user, 2026-12-01): the whole
 /// screen taken as it is, the reader's own words on the problem asked for,
-/// then both sent by WhatsApp to the app's number.
+/// a voice clip if he records one, then all sent by WhatsApp to the app's
+/// number.
 class ErrorReport {
   ErrorReport._();
 
@@ -33,21 +36,21 @@ class ErrorReport {
     return data?.buffer.asUint8List();
   }
 
-  /// Takes the screen, asks what is wrong, and sends both, [where] (the
+  /// Takes the screen, asks what is wrong, and sends it all, [where] (the
   /// word's surah, ayah and word) told with them.
   static Future<void> report(BuildContext context, {String? where}) async {
     // Taken first: the screen as the reader saw it, before the dialog.
     final shot = await capture();
     if (!context.mounted) return;
-    final text = await showDialog<String>(
+    final answer = await showDialog<({String text, String? audio})>(
       context: context,
       builder: (_) => _ReportDialog(shot: shot),
     );
-    if (text == null || !context.mounted) return;
+    if (answer == null || !context.mounted) return;
     final message = [
       'إبلاغ عن خطأ في مصحف القراءات',
       ?where,
-      if (text.trim().isNotEmpty) text.trim(),
+      if (answer.text.trim().isNotEmpty) answer.text.trim(),
     ].join('\n');
     String? path;
     if (shot != null) {
@@ -65,6 +68,7 @@ class ErrorReport {
             'phone': phone,
             'text': message,
             'image': path,
+            'audio': answer.audio,
           }) ??
           false;
     } on PlatformException {
@@ -82,7 +86,8 @@ class ErrorReport {
   }
 }
 
-/// The reader's words on the problem, under the screen taken.
+/// The reader's words on the problem, and his voice if he records it, under
+/// the screen taken.
 class _ReportDialog extends StatefulWidget {
   const _ReportDialog({required this.shot});
 
@@ -94,12 +99,56 @@ class _ReportDialog extends StatefulWidget {
 
 class _ReportDialogState extends State<_ReportDialog> {
   final _text = TextEditingController();
+  AudioRecorder? _recorder;
+  bool _recording = false;
+  String? _audio;
+  Duration _length = Duration.zero;
+  Timer? _ticker;
 
   @override
   void dispose() {
+    _ticker?.cancel();
+    _recorder?.dispose();
     _text.dispose();
     super.dispose();
   }
+
+  Future<void> _toggleRecording() async {
+    final recorder = _recorder ??= AudioRecorder();
+    if (_recording) {
+      final path = await recorder.stop();
+      _ticker?.cancel();
+      setState(() {
+        _recording = false;
+        _audio = path;
+      });
+      return;
+    }
+    if (!await recorder.hasPermission()) {
+      if (mounted) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          const SnackBar(content: Text('يلزم السماح باستخدام الميكروفون')),
+        );
+      }
+      return;
+    }
+    final dir = await getTemporaryDirectory();
+    final path =
+        '${dir.path}/report_${DateTime.now().millisecondsSinceEpoch}.m4a';
+    await recorder.start(const RecordConfig(), path: path);
+    final started = DateTime.now();
+    _ticker = Timer.periodic(const Duration(milliseconds: 500), (_) {
+      if (mounted) setState(() => _length = DateTime.now().difference(started));
+    });
+    setState(() {
+      _recording = true;
+      _audio = null;
+      _length = Duration.zero;
+    });
+  }
+
+  String get _clock =>
+      '${_length.inMinutes}:${(_length.inSeconds % 60).toString().padLeft(2, '0')}';
 
   @override
   Widget build(BuildContext context) => Directionality(
@@ -134,9 +183,38 @@ class _ReportDialogState extends State<_ReportDialog> {
                 border: OutlineInputBorder(),
               ),
             ),
+            const SizedBox(height: 8),
+            // A voice clip besides the words (the user, 2026-12-01).
+            Row(
+              children: [
+                OutlinedButton.icon(
+                  key: const ValueKey('report-voice'),
+                  onPressed: _toggleRecording,
+                  icon: Icon(_recording ? Icons.stop : Icons.mic),
+                  label: Text(
+                    _recording
+                        ? 'إيقاف التسجيل $_clock'
+                        : _audio == null
+                        ? 'تسجيل مقطع صوتي'
+                        : 'إعادة التسجيل',
+                  ),
+                ),
+                if (_audio != null && !_recording) ...[
+                  const SizedBox(width: 8),
+                  Icon(Icons.check_circle, color: MushafColors.green, size: 18),
+                  const SizedBox(width: 4),
+                  Text('مقطع صوتي $_clock'),
+                  IconButton(
+                    tooltip: 'حذف المقطع',
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: () => setState(() => _audio = null),
+                  ),
+                ],
+              ],
+            ),
             const SizedBox(height: 6),
             Text(
-              'تُرسل الصورة والتوضيح عبر واتساب.',
+              'تُرسل الصورة والتوضيح والمقطع الصوتي عبر واتساب.',
               style: TextStyle(
                 fontSize: 12,
                 color: MushafColors.ink.withValues(alpha: .7),
@@ -152,7 +230,12 @@ class _ReportDialogState extends State<_ReportDialog> {
         ),
         FilledButton.icon(
           key: const ValueKey('report-send'),
-          onPressed: () => Navigator.of(context).pop(_text.text),
+          onPressed: _recording
+              ? null
+              : () => Navigator.of(context).pop((
+                  text: _text.text,
+                  audio: _audio,
+                )),
           icon: const Icon(Icons.send),
           label: const Text('إرسال'),
         ),
