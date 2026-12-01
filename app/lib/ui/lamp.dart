@@ -52,10 +52,12 @@ class Lamp extends StatefulWidget {
   /// The panel of word [word] of [ayah]; null where nothing is told of it.
   final Widget? Function(Ayah ayah, int word) panelFor;
 
-  /// The lamp's body and its light above it.
-  static const width = 34.0;
-  static const bodyHeight = 34.0;
-  static const beamHeight = 22.0;
+  /// The lamp's body and its light above it: twice its first area, the
+  /// same shape (the user, 2026-12-01).
+  static const scale = 1.4142;
+  static const width = 34.0 * scale;
+  static const bodyHeight = 34.0 * scale;
+  static const beamHeight = 22.0 * scale;
   static const height = bodyHeight + beamHeight;
 
   @override
@@ -343,7 +345,10 @@ class _Beam extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final w = size.width, beam = Lamp.beamHeight;
+    // Drawn at its first size, made larger whole.
+    canvas.scale(Lamp.scale);
+    size = size / Lamp.scale;
+    final w = size.width, beam = Lamp.beamHeight / Lamp.scale;
     final light = MushafColors.gold;
     final bulb = Offset(w / 2, beam + 12);
     const r = 9.0;

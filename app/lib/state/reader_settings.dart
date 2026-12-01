@@ -232,6 +232,13 @@ class ReaderSettings extends ChangeNotifier {
       FlashMode.values.asNameMap()[_get('flashMode')] ?? FlashMode.all;
   set flashMode(FlashMode mode) => _set('flashMode', mode.name);
 
+  /// Whose farsh the hamesh tells: the hamesh riwayat's alone, or every
+  /// chosen riwaya's, the shown one and those reading as it too (مَٰلِكِ:
+  /// عاصم والكسائي ويعقوب وخلف، ومَلِكِ: الباقون) (the user, 2026-12-01).
+  FarshShow get farshShow =>
+      FarshShow.values.asNameMap()[_get('farshShow')] ?? FarshShow.hamesh;
+  set farshShow(FarshShow show) => _set('farshShow', show.name);
+
   /// The riwaya last listened to.
   String? get listenRiwaya => _get('listenRiwaya') as String?;
   set listenRiwaya(String? id) => _set('listenRiwaya', id ?? 'hafs');
@@ -433,6 +440,17 @@ enum WordSwap {
   const WordSwap(this.labelAr);
 
   final String labelAr;
+}
+
+/// Whose farsh the hamesh tells (the user, 2026-12-01).
+enum FarshShow {
+  hamesh('عرض الفرش للهامش فقط', 'فرش روايات الهامش دون المعروضة'),
+  all('عرض الفرش للكل', 'عرض الفرش لكل الروايات المختارة');
+
+  const FarshShow(this.labelAr, this.hintAr);
+
+  final String labelAr;
+  final String hintAr;
 }
 
 /// What «الكشاف» tells of a word.

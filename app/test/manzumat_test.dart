@@ -2539,6 +2539,38 @@ void main() {
     }
   });
 
+  test("Abu 'Amr's «مُرۡجَـُٔونَ» cites 734 from «تُرْجِئُ هَمْزُهُ»", () {
+    for (final id in ['duri_abuamr', 'susi']) {
+      final v = Variant(
+        riwayaId: id,
+        surah: 9,
+        ayah: 106,
+        word: 1,
+        count: 1,
+        text: 'مُرۡجَـُٔونَ',
+        kind: VariantKind.hamza,
+        description: 'بالهمز',
+      );
+      final r = manzumat.referenceOf(
+        v,
+        'مُرۡجَوۡنَ',
+        9,
+        surahs,
+        entries: book.at(9, 106, 1),
+      );
+      expect(r.poem, Poem.shatibiyya, reason: id);
+      expect(r.mention, {734}, reason: id);
+      final cited = manzumat.citedPart(
+        Poem.shatibiyya,
+        id,
+        manzumat.verses(Poem.shatibiyya).firstWhere((b) => b.n == 734),
+        surah: 9,
+        ayah: 106,
+      );
+      expect(cited.sadr, 'تُرْجِئُ هَمْزُهُ');
+    }
+  });
+
   test("Ibn Kathir's «ٱلرِّيحَ» cites 490 and 491, as in الروم", () {
     for (final id in ['bazzi', 'qunbul']) {
       for (final (s, a, w) in [(7, 57, 3), (27, 63, 8), (35, 9, 3)]) {

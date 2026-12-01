@@ -661,6 +661,14 @@ class Manzumat {
           sadr: 'وَاكْسِرْ بِمُسْتَقَرْ',
           ajz: 'رٌ الْقَافَ حَقًّا',
         )
+      // Abu 'Amr's «مُرۡجَـُٔونَ» (التوبة ١٠٦): from «تُرْجِئُ هَمْزُهُ», not
+      // Hud's «وَوَحِّدْ لَهُمْ» (the user, 2026-12-01).
+      : poem == Poem.shatibiyya &&
+            surah == 9 &&
+            ayah == 106 &&
+            b.n == 734 &&
+            const {'duri_abuamr', 'susi'}.contains(riwayaId)
+      ? (n: b.n, chapter: b.chapter, sadr: 'تُرْجِئُ هَمْزُهُ', ajz: b.ajz)
       : poem == Poem.shatibiyya &&
           b.n == 468 &&
           surah != null &&
@@ -3157,6 +3165,13 @@ class Manzumat {
         const {'qalun', 'bazzi', 'qunbul'}.contains(v.riwayaId) &&
         !v.isUsul &&
         at == '33:51:0') {
+      return {734};
+    }
+    // Abu 'Amr's «مُرۡجَـُٔونَ» (التوبة ١٠٦): «تُرْجِئُ هَمْزُهُ صَفَا نَفَرٍ مَعْ
+    // مُرْجَئُونَ وَقَدْ حَلَا» (the user, 2026-12-01).
+    if (poem == Poem.shatibiyya &&
+        const {'duri_abuamr', 'susi'}.contains(v.riwayaId) &&
+        at == '9:106:1') {
       return {734};
     }
     // «مَّيِّتٖ، ٱلۡمَيِّتِ» shaddaed, Qalun as Hafs: «وَفي بَلَدٍ مَيْتٍ مَعَ

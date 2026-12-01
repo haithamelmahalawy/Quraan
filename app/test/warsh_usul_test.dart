@@ -3027,20 +3027,14 @@ void main() {
         ..compareHafs = true
         ..displayed = displayed;
       await page(t, 6, settings: settings);
-      expect(
-        key('usul-reference:ياءات الإضافة:2:30:23:hafs'),
-        findsOneWidget,
-        reason: '$displayed',
-      );
+      // In the chapter's table, even of one row: Hafs in his two columns
+      // beside the reader's (the user, 2026-12-01).
       expect(key('margin-reference:2:30:23'), findsNothing);
-      expect(find.text(' (بإسكان ياء الإضافة)'), findsWidgets);
+      expect(find.text('إسكان ياء الإضافة'), findsWidgets, reason: '$displayed');
+      expect(find.text('حفص'), findsWidgets);
       await page(t, 12, settings: settings);
-      expect(
-        key('usul-reference:الإدغام:2:80:8:hafs'),
-        findsOneWidget,
-        reason: '$displayed',
-      );
-      expect(find.text(' (بالإظهار)'), findsWidgets);
+      expect(find.text('الإظهار'), findsWidgets, reason: '$displayed');
+      expect(find.text('حفص'), findsWidgets);
       expect(t.takeException(), isNull);
     }
   });

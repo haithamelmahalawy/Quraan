@@ -171,7 +171,12 @@ class Variant {
       'ا',
     // Abu Ja'far's «يَٰصَٰلِحُ ٱئۡتِنَا»، «ٱؤۡتُمِنَ»: the hamza after the wasl
     // a waw or a ya, its mark on Hafs's word, not the letter written in.
-    'ibdal_single' when RegExp('^ٱ[وي]').hasMatch(text) => text[1],
+    // Not al-Susi's: his written with the letter, as his «جِيتَنَا» (the
+    // user, 2026-12-01).
+    'ibdal_single'
+        when RegExp('^ٱ[وي]').hasMatch(text) &&
+            !const {'duri_abuamr', 'susi'}.contains(riwayaId) =>
+      text[1],
     'tasheel_pair'
         when riwayaId == 'warsh' &&
             usulText.contains(' ') &&

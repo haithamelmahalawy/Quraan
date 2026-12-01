@@ -15,6 +15,7 @@ import 'package:qiraat_mushaf/ui/theme.dart';
 void main() {
   modes();
   ten();
+  alike();
   testWidgets('the lamp over a differing word', (t) async {
     late Mushafs mushafs;
     late VariantRepository variants;
@@ -228,5 +229,66 @@ void ten() {
         );
       }
     }
+  });
+}
+
+/// «الكل» and «عرض الفرش للكل»: the chosen readers who read as the page told
+/// beside those who read otherwise, «مَٰلِكِ» (الفاتحة ٤) for Hafs and al-Kisa'i
+/// beside «مَلِكِ» for Warsh (the user, 2026-12-01).
+void alike() {
+  testWidgets('«الكل» tells the chosen who read as the page', (t) async {
+    late Mushafs mushafs;
+    late VariantRepository variants;
+    await t.runAsync(() async {
+      await (FontLoader(
+        'Hafs',
+      )..addFont(rootBundle.load('assets/fonts/hafs.18.ttf'))).load();
+      mushafs = await Mushafs.load();
+      variants = await VariantRepository.discover();
+      await variants.ensureLoaded(['warsh', 'duri_kisai']);
+    });
+    final quran = mushafs.of(MushafEdition.madani);
+    final s = ReaderSettings.memory(selected: {'warsh', 'duri_kisai'})
+      ..flashMode = FlashMode.all;
+    await t.pumpWidget(
+      MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Material(
+            child: SingleChildScrollView(
+              child: flashlightPanel(
+                ayah: quran.ayah(1, 4),
+                word: 0,
+                quran: quran,
+                variants: variants,
+                settings: s,
+                onWordTap: (_, _) {},
+              )!,
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.textContaining('ورش', findRichText: true), findsWidgets);
+    expect(find.textContaining('الكسائي', findRichText: true), findsWidgets);
+    expect(find.textContaining('كقراءة حفص', findRichText: true), findsWidgets);
+
+    // The hamesh, «عرض الفرش للكل»: al-Kisa'i's and Hafs's «مَٰلِكِ» told too.
+    s.farshShow = FarshShow.all;
+    final page = quran.ayah(1, 4);
+    final e = withAlike(
+      HameshEntry(page, 0, page.words[0], Colors.black, [
+        ...variants
+            .at({'warsh'}, 1, 4, 0)
+            .where((v) => v.word == 0 && v.inHamesh),
+      ]),
+      variants,
+      s,
+      withHafs: true,
+    );
+    expect(
+      e.readings.map((v) => v.riwayaId),
+      containsAll(['warsh', 'duri_kisai', 'hafs']),
+    );
   });
 }

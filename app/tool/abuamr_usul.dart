@@ -479,7 +479,12 @@ Map<String, int> buildAbuAmrUsul(
             x[1] as int,
             x[2] as int,
             1,
-            '${x[4]}',
+            // Written with its letter, the waw or ya quiet as Hafs's hamza
+            // (ٱوۡذَن, the user, 2026-12-01).
+            '${x[4]}'.replaceFirstMapped(
+              RegExp('^ٱ([وي])(?![ۡ])'),
+              (m) => 'ٱ${m[1]}ۡ',
+            ),
             'h',
             '${x[6]}',
             'ibdal_single',
@@ -576,6 +581,9 @@ Map<String, int> buildAbuAmrUsul(
         ? Map<String, Object?>.from(v[8] as Map)
         : <String, Object?>{};
     final key = _key(v[0], v[1], v[2]);
+    // Not after Nafi's own hamza (لِنَبِيٓءٍ أَن، ٱلنَّبِيٓءُ إِذَا): Abu 'Amr's
+    // «نبيّ» ends in a ya, no two hamzas (the user, 2026-12-01).
+    if (RegExp('بِيٓء').hasMatch('${meta['context'] ?? ''}')) continue;
     // Not where a hamza's chapter tells the word already; an idgham before
     // it does not (قَد جَّآءَ أَمۡرُ).
     if (rows.any(
@@ -1348,6 +1356,15 @@ Map<String, int> buildAbuAmrUsul(
   }
 
   _abuAmrRaaa(data['variants'] as List, index);
+  // «وَيَحۡيَىٰ مَنۡ حَيَّ» (الأنفال ٤٢): the verb, not the head of an ayah,
+  // no taqlil for Abu 'Amr (the user, 2026-12-01).
+  (data['variants'] as List).removeWhere((r) {
+    final v = r as List;
+    return v[0] == 8 &&
+        v[1] == 42 &&
+        v[2] == 26 &&
+        RegExp('تقليل|إمالة').hasMatch('${v[6]}');
+  });
   // The extraction's «بالهمز» on a word read as Hafs's, its letters his
   // (ءَآلذَّكَرَيۡنِ, الأنعام ١٤٣; the user, 2026-11-29).
   (data['variants'] as List).removeWhere((r) {
@@ -1356,6 +1373,43 @@ Map<String, int> buildAbuAmrUsul(
         (v.length < 8 || v[7] == '') &&
         '${v[4]}'.replaceAll('آ', 'آ') == index[_key(v[0], v[1], v[2])]?.t;
   });
+  // «ضُعۡفٗاۚ» (الأنفال ٦٦) as al-Bazzi's, his text and «بضم الضاد», not
+  // Hisham's long wording (the user, 2026-12-01).
+  final bazziDuf = sources.verified['bazzi']!.values
+      .expand((l) => l)
+      .firstWhere((v) => v[0] == 8 && v[1] == 66 && v[2] == 7);
+  for (final r in (data['variants'] as List).cast<List>()) {
+    if (r[0] == 8 && r[1] == 66 && r[2] == 7 && r[5] == 'f') {
+      r[4] = bazziDuf[4];
+      r[6] = bazziDuf[6];
+      if (r.length > 8) (r[8] as Map)['farshFrom'] = 'bazzi';
+    }
+  }
+  // «صَلَوَٰتِكَ» (التوبة ١٠٣): Qalun's «بالجمع وكسر التاء», not Shu'bah's
+  // «بكسر التاء» (the user, 2026-12-01).
+  final qalunSalat = sources.qalun.firstWhere(
+    (v) => v[0] == 9 && v[1] == 103 && v[2] == 10,
+  );
+  for (final r in (data['variants'] as List).cast<List>()) {
+    if (r[0] == 9 && r[1] == 103 && r[2] == 10 && r[5] == 'f') {
+      r[6] = qalunSalat[6];
+      if (r.length > 8) (r[8] as Map)['farshFrom'] = 'qalun';
+    }
+  }
+  // «فَٱسۡتَـٔۡذَنُوكَ» (التوبة ٨٣): the book's «بالتاء وإثبات الألف» is al-Susi's
+  // ibdal, an usul, not a farsh: told as Abu Ja'far's, as his other
+  // «يَسۡتَٰذِنُ» (the user, 2026-12-01).
+  if (susi) {
+    final idhn = sources.verified['ibn_wardan']!.values
+        .expand((l) => l)
+        .firstWhere((v) => v[0] == 9 && v[1] == 83 && v[2] == 6);
+    final all = (data['variants'] as List).cast<List>();
+    all.removeWhere((r) => r[0] == 9 && r[1] == 83 && r[2] == 6);
+    all.add([
+      ...idhn.take(8),
+      {'source': 'abuamr_book', 'farshFrom': 'ibn_wardan'},
+    ]);
+  }
   return counts;
 }
 

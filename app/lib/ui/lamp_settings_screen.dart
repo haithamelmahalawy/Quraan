@@ -132,6 +132,31 @@ class LampSettingsScreen extends StatelessWidget {
               subtitle: Text(mode.hintAr),
               onTap: () => settings.flashMode = mode,
             ),
+          // Whose farsh the hamesh tells (the user, 2026-12-01).
+          const Divider(height: 24),
+          _title('عرض الفرش'),
+          _hint(
+            'فرش روايات الهامش وحدها، أو فرش كل الروايات المختارة ومنها '
+            'المعروضة ومن يوافقها.',
+          ),
+          for (final show in FarshShow.values)
+            ListTile(
+              key: ValueKey('farsh-show:${show.name}'),
+              selected: show == settings.farshShow,
+              selectedColor: MushafColors.green,
+              leading: Icon(
+                show == settings.farshShow
+                    ? Icons.radio_button_checked
+                    : Icons.radio_button_unchecked,
+                color: show == settings.farshShow ? MushafColors.gold : null,
+              ),
+              title: Text(
+                show.labelAr,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              subtitle: Text(show.hintAr),
+              onTap: () => settings.farshShow = show,
+            ),
         ],
       );
     },
@@ -159,8 +184,11 @@ class LampSettingsScreen extends StatelessWidget {
         final usul = <String, List<String>>{};
         final count = <String, int>{};
         for (final id in riwayat) {
-          for (final MapEntry(key: label, value: rows)
-              in usulOfRiwaya(variants, quran, id).entries) {
+          for (final MapEntry(key: label, value: rows) in usulOfRiwaya(
+            variants,
+            quran,
+            id,
+          ).entries) {
             (usul[label] ??= []).add(id);
             count[label] = (count[label] ?? 0) + rows.length;
           }
