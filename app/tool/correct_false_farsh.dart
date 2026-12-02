@@ -37,6 +37,7 @@ void main() {
       ...moveYaIdafa(quran, data['variants'] as List),
       if (const {'duri_abuamr', 'susi'}.contains(id)) ...{
         ...quietYaBeforeDamma(quran, data['variants'] as List),
+        ...abuAmrBadia(data['variants'] as List),
         ...abuAmrBihiSihr(
           data['variants'] as List,
           (jsonDecode(
@@ -370,4 +371,22 @@ Map<String, int> abuAmrBihiSihr(List variants, List abuJafar) {
         ],
     ]);
   return {'بِهِ ءَآلسِّحۡرُ': 1};
+}
+
+/// Abu 'Amr's «بَادِئَ ٱلرَّأۡيِ» (هود ٢٧): a farsh «بإبدال الياء همزة», not the
+/// usul's زيادة الهمز (the user, 2026-12-02).
+Map<String, int> abuAmrBadia(List variants) {
+  var n = 0;
+  for (final v in variants.cast<List>()) {
+    if (v[0] == 11 &&
+        v[1] == 27 &&
+        v[2] == 18 &&
+        v[5] == 'h' &&
+        v[6] == 'بالهمز') {
+      v[5] = 'f';
+      v[6] = 'بإبدال الياء همزة';
+      n++;
+    }
+  }
+  return n == 0 ? {} : {'بادئ': n};
 }
