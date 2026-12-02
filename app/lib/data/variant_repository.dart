@@ -241,9 +241,10 @@ Map<int, List<Variant>> _index((String, String, String?, String?) input) {
     final yaChapter =
         rule.isEmpty &&
         const {'بإسكان ياء الإضافة', 'بفتح ياء الإضافة'}.contains(how);
-    // «هُزُوٗا» wherever it comes, for every reader: an usul under «إبدال
-    // الهمز», not a farsh; «بإبدال الواو همزة», or Hamza's and Khalaf
-    // al-'Ashir's «بإسكان الزاي وبالهمز» (the user, 2026-12-01).
+    // «هُزُوٗا» wherever it comes, for every reader: a farsh alone, in no
+    // chapter of the usul; «بالهمز», or Hamza's and Khalaf al-'Ashir's
+    // «بإسكان الزاي وبالهمز» (the user, 2026-12-02, after 2026-12-01's
+    // usul under «إبدال الهمز»).
     // Its farsh or added-hamza row only, not a sakt on it (هُزۡؤًۜا).
     final huzu =
         isHuzuwan(v[4] as String) && const {'', 'hamza_zaida'}.contains(rule);
@@ -272,17 +273,17 @@ Map<int, List<Variant>> _index((String, String, String?, String?) input) {
       kind: yaChapter
           ? VariantKind.usul
           : huzu
-          ? VariantKind.hamza
+          ? VariantKind.farsh
           : VariantKind.fromCode(v[5] as String),
       description: huzu
           ? RegExp('^هُز[ْۡ]').hasMatch(v[4] as String)
                 ? 'بإسكان الزاي وبالهمز'
-                : 'بإبدال الواو همزة'
+                : 'بالهمز'
           : how,
       rule: yaChapter
           ? 'ya_idafa'
           : huzu
-          ? 'hamza_zaida'
+          ? ''
           : rule,
       bookWujuh: v.length > 8 ? (v[8] as Map)['wujuh'] as String? ?? '' : '',
       stopOnly: v.length > 8 && (v[8] as Map)['stopOnly'] == true,

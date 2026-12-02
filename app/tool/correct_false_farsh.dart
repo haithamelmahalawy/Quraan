@@ -37,6 +37,7 @@ void main() {
         ...correctFalseFarsh(quran, data['variants'] as List),
       ...moveYaIdafa(quran, data['variants'] as List),
       if (id == 'hisham') ...hishamRasmWaw(quran, data['variants'] as List),
+      ...huzuwanFarsh(quran, data['variants'] as List, id),
       if (const {'duri_abuamr', 'susi'}.contains(id)) ...{
         ...quietYaBeforeDamma(quran, data['variants'] as List),
         ...abuAmrBadia(data['variants'] as List),
@@ -644,4 +645,41 @@ Map<String, int> hishamRasmWaw(Map quran, List variants) {
     n++;
   }
   return n == 0 ? {} : {'الهمز على واو بعد ألف': n};
+}
+
+/// «هُزُوٗا»'s hamza a farsh of every reader, in no chapter of the usul (not
+/// the ibdal, not the added hamza, not Hamza's stop on it): «بالهمز», and
+/// for Hamza and Khalaf «بإسكان الزاي وبالهمز» (the user, 2026-12-02).
+Map<String, int> huzuwanFarsh(Map quran, List variants, String id) {
+  final at = <String>{
+    for (final a in (quran['ayahs'] as List).cast<List>())
+      for (final (i, w) in '${a[4]}'.split(' ').indexed)
+        if (w.replaceAll(_marks, '').contains('هزوا')) '${a[0]}:${a[1]}:$i',
+  };
+  const hamza = {'khalaf_hamzah', 'khallad', 'idris', 'ishaq'};
+  final how = hamza.contains(id) ? 'بإسكان الزاي وبالهمز' : 'بالهمز';
+  var n = 0;
+  final rows = variants.cast<List>();
+  final drop = <List>[];
+  for (final v in rows) {
+    if (!at.contains('${v[0]}:${v[1]}:${v[2]}')) continue;
+    final rule = v.length > 7 ? '${v[7]}' : '';
+    if (rule == 'hisham_waqf') {
+      drop.add(v);
+      continue;
+    }
+    // Its reading: the hamza in its text.
+    if (!'${v[4]}'.contains('ؤ') ||
+        (rule.isNotEmpty && rule != 'hamza_zaida')) {
+      continue;
+    }
+    if (v[5] == 'f' && v[6] == how && rule.isEmpty) continue;
+    v[5] = 'f';
+    v[6] = how;
+    if (v.length > 7) v[7] = '';
+    n++;
+  }
+  variants.removeWhere(drop.contains);
+  n += drop.length;
+  return n == 0 ? {} : {'هزوا': n};
 }

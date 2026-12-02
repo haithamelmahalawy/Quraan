@@ -1164,7 +1164,7 @@ void main() {
                   ) as Map)['variants']
                   as List)
               .cast<List>())
-        if (v[5] == 'h' && '${v[4]}'.startsWith('هُزُؤ'))
+        if (v[5] == 'f' && '${v[4]}'.startsWith('هُزُؤ'))
           '${v[0]}:${v[1]}:${v[2]}': v,
     };
     final shubah = rows('shubah');
