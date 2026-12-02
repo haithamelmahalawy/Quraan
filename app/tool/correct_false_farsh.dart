@@ -39,6 +39,8 @@ void main() {
       if (id == 'hisham') ...hishamRasmWaw(quran, data['variants'] as List),
       ...huzuwanFarsh(quran, data['variants'] as List, id),
       ...jazaaKaffara(data['variants'] as List, id),
+      ...nuwallihiQasr(data['variants'] as List, id),
+      ...abuJafarNuwallih(data['variants'] as List, id),
       if (const {'duri_abuamr', 'susi'}.contains(id)) ...{
         ...quietYaBeforeDamma(quran, data['variants'] as List),
         ...abuAmrBadia(data['variants'] as List),
@@ -725,4 +727,55 @@ Map<String, int> jazaaKaffara(List variants, String id) {
     n++;
   }
   return n == 0 ? {} : {'المائدة ٩٥': n};
+}
+
+/// «نُوَلِّهِۦ ... وَنُصۡلِهِۦ» (النساء ١١٥): Qalun's and Ya'qub's kasra of
+/// the ha without its silah, a farsh beside Hafs's silah and Abu Ja'far's
+/// sukun (the user, 2026-12-02).
+Map<String, int> nuwallihiQasr(List variants, String id) {
+  if (!const {'qalun', 'rawh', 'ruways'}.contains(id)) return {};
+  const how = 'بكسر الهاء من غير صلة';
+  var n = 0;
+  for (final v in variants.cast<List>()) {
+    if (v[0] != 4 || v[1] != 115 || (v[2] != 13 && v[2] != 16)) continue;
+    final rule = v.length > 7 ? '${v[7]}' : '';
+    if (rule.isNotEmpty && rule != 'ha_silah') continue;
+    final text = v[2] == 13 ? 'نُوَلِّهِ' : 'وَنُصۡلِهِ';
+    if (v[5] == 'f' && v[6] == how && rule.isEmpty && v[4] == text) continue;
+    v[4] = text;
+    v[5] = 'f';
+    v[6] = how;
+    if (v.length > 7) v[7] = '';
+    n++;
+  }
+  return n == 0 ? {} : {'نوله ونصله': n};
+}
+
+/// Abu Ja'far's «ٱلۡمُومِنِينَ نُوَلِّهۡ» (النساء ١١٥) told apart: the
+/// ibdal of the first under its chapter, the ha's sukun of the second a
+/// farsh as «وَنُصۡلِهۡ» after it (the user, 2026-12-02).
+Map<String, int> abuJafarNuwallih(List variants, String id) {
+  if (!const {'ibn_wardan', 'ibn_jammaz'}.contains(id)) return {};
+  final rows = variants.cast<List>();
+  final i = rows.indexWhere(
+    (v) => v[0] == 4 && v[1] == 115 && v[2] == 12 && v[3] == 2,
+  );
+  if (i < 0) return {};
+  variants
+    ..removeAt(i)
+    ..insertAll(i, [
+      [
+        4,
+        115,
+        12,
+        1,
+        'ٱلۡمُومِنِينَ',
+        'h',
+        'بإبدال الهمزة واوًا',
+        'ibdal_single',
+        {'source': 'ashab_silah_pdf'},
+      ],
+      [4, 115, 13, 1, 'نُوَلِّهۡ', 'f', 'بإسكان الهاء', ''],
+    ]);
+  return {'نوله': 1};
 }
