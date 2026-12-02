@@ -1684,6 +1684,16 @@ class Manzumat {
         RegExp('يُضَ[ٰا]عِف').hasMatch(v.text)) {
       return {516};
     }
+    // Abu 'Amr's «نَّرۡتَعۡ وَنَلۡعَبۡ» (يوسف ١٢): 774 and 775, not the ya of
+    // «نَرْتَعِيْ» (441) (the user, 2026-12-02).
+    if (poem == Poem.shatibiyya &&
+        const {'duri_abuamr', 'susi'}.contains(v.riwayaId) &&
+        !v.isUsul &&
+        v.surah == 12 &&
+        v.ayah == 12 &&
+        (v.word == 3 || v.word == 4)) {
+      return {774, 775};
+    }
     // A farsh whose bayt names it otherwise than Hafs's word (the user,
     // 2026-12-01).
     if (poem == Poem.shatibiyya && !v.isUsul) {

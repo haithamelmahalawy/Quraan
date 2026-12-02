@@ -39,6 +39,13 @@ void main() {
         ...quietYaBeforeDamma(quran, data['variants'] as List),
         ...abuAmrBadia(data['variants'] as List),
         ...idghamIntoDropped(data['variants'] as List),
+        ...abuAmrYusuf(
+          data['variants'] as List,
+          (jsonDecode(File('assets/data/qiraat/qalun.json').readAsStringSync())
+                  as Map)['variants']
+              as List,
+          id,
+        ),
         ...abuAmrBihiSihr(
           data['variants'] as List,
           (jsonDecode(
@@ -427,4 +434,88 @@ Map<String, int> idghamIntoDropped(List variants) {
     n++;
   }
   return n == 0 ? {} : {'idgham into a dropped hamza': n};
+}
+
+/// Abu 'Amr in هود and يوسف (the user, 2026-12-02): «أَصَلَوَٰتُكَ» as Qalun's
+/// plural; «غَيَٰبَهۡ» stopped on by the rasm with its ha; «حَٰشَٰ» with the
+/// alif after the shin's fatha; al-Duri's three ways of «يَٰبُشۡرَٰيَ» and
+/// al-Susi's ikhtilas of «نَحۡنُ نَقُصُّ» told beside them.
+Map<String, int> abuAmrYusuf(List variants, List qalun, String id) {
+  final rows = variants.cast<List>();
+  var n = 0;
+  List? at(int s, int a, int w, bool Function(List) test) => rows
+      .where((v) => v[0] == s && v[1] == a && v[2] == w && test(v))
+      .firstOrNull;
+  void insert(List row) {
+    final key =
+        (row[0] as int) * 1000000 + (row[1] as int) * 1000 + (row[2] as int);
+    final i = rows.indexWhere(
+      (v) =>
+          (v[0] as int) * 1000000 + (v[1] as int) * 1000 + (v[2] as int) > key,
+    );
+    variants.insert(i < 0 ? variants.length : i, row);
+    n++;
+  }
+
+  if (at(11, 87, 2, (v) => v[5] == 'f') == null) {
+    final q = qalun.cast<List>().firstWhere(
+      (v) => v[0] == 11 && v[1] == 87 && v[2] == 2 && v[5] == 'f',
+    );
+    insert([
+      ...q.take(7),
+      '',
+      {'source': 'abuamr_book', 'farshFrom': 'qalun'},
+    ]);
+  }
+  if (at(12, 10, 8, (v) => v.length > 7 && v[7] == 'rasm_stop') == null) {
+    insert([
+      12,
+      10,
+      8,
+      1,
+      '',
+      'u',
+      'بالوقف بالهاء على تاء التأنيث المرسومة تاء مفتوحة',
+      'rasm_stop',
+      {'source': 'abuamr_book', 'stopOnly': true, 'stopText': 'غَيَٰبَهۡ'},
+    ]);
+  }
+  for (final a in const [31, 51]) {
+    final w = a == 31 ? 22 : 9;
+    final v = at(12, a, w, (v) => v[5] == 'f' && '${v[4]}'.startsWith('حَٰ'));
+    if (v != null && v[4] != 'حَٰشَٰ') {
+      v[4] = 'حَٰشَٰ';
+      v[6] = 'بإثبات الألف بعد الشين';
+      n++;
+    }
+  }
+  if (id == 'duri_abuamr') {
+    final v = at(12, 19, 7, (v) => v[5] == 'u' && v[6] == 'بالتقليل');
+    if (v != null) {
+      if (v.length < 9) v.addAll([if (v.length < 8) '', <String, Object>{}]);
+      final meta = v[8] as Map;
+      const note = 'له فيها ثلاثة أوجه: الفتح والإمالة والتقليل';
+      if (meta['bandNote'] != note) {
+        meta['bandNote'] = note;
+        n++;
+      }
+    }
+  }
+  if (id == 'susi') {
+    final v = at(
+      12,
+      3,
+      0,
+      (v) => v[3] == 2 && v.length > 7 && v[7] == 'idgham_kabir',
+    );
+    if (v != null) {
+      final meta = v[8] as Map;
+      const note = 'وله فيها الإختلاس';
+      if (meta['bandNote'] != note) {
+        meta['bandNote'] = note;
+        n++;
+      }
+    }
+  }
+  return n == 0 ? {} : {'هود ويوسف': n};
 }

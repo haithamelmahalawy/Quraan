@@ -5504,7 +5504,7 @@ List<HameshEntry> _entriesOf(
                 !_abuAmrAlike(variants, settings, v),
           )
           .toList();
-      final starting = _hafsAgainstIkhtilas(
+      var starting = _hafsAgainstIkhtilas(
         _abuAmrIbdal(
           _abuAmrIskan([
             ...own,
@@ -5512,6 +5512,10 @@ List<HameshEntry> _entriesOf(
           ]),
         ),
       );
+      // «عرض الفرش للكل»: the shown riwaya's own farsh told though every
+      // chosen riwaya reads as it (لِفِتۡيَتِهِ with al-Susi shown, al-Duri
+      // beside him; the user, 2026-12-02).
+      if (starting.isEmpty) starting = _shownFarsh(variants, settings, ayah, w);
       if (starting.isEmpty) continue;
       final end = starting
           .map((v) => v.word + v.count)
@@ -5553,6 +5557,29 @@ List<HameshEntry> _entriesOf(
     }
   }
   return out;
+}
+
+/// The shown riwaya's farsh at [w], where «عرض الفرش للكل» is chosen and
+/// another riwaya is chosen beside it; none otherwise.
+List<Variant> _shownFarsh(
+  VariantRepository variants,
+  ReaderSettings s,
+  Ayah ayah,
+  int w,
+) {
+  final shown = s.displayed;
+  if (s.farshShow != FarshShow.all || shown == null) return const [];
+  if ({...s.selected, shown}.length == 1 && !s.compareHafs) return const [];
+  return [
+    for (final v in variants.at([shown], ayah.surah, ayah.number, w))
+      if (v.word == w &&
+          !v.isUsul &&
+          !v.stopOnly &&
+          v.inHamesh &&
+          !v.readsAsHafs &&
+          v.description.isNotEmpty)
+        v,
+  ];
 }
 
 /// Warsh's لَأَتَوْهَا (الأحزاب 14), its rasm as Hafs's: shaded in its own text
@@ -8983,19 +9010,15 @@ HameshEntry withAlike(
   final shown = readingText(variants, settings.displayed, e.ayah, e.word, end);
   // The shown riwaya's own wording of the word, told with «كالرواية
   // المعروضة»; none where it reads as Hafs (the user, 2026-12-01).
+  String wordingOf(String id) => {
+    for (var k = e.word; k < end; k++)
+      for (final v in variants.at([id], e.ayah.surah, e.ayah.number, k))
+        if (!v.isUsul && !v.stopOnly && v.description.isNotEmpty)
+          v.description,
+  }.join('، ');
   final shownWording = settings.displayed == null
       ? ''
-      : {
-          for (var k = e.word; k < end; k++)
-            for (final v in variants.at(
-              [settings.displayed!],
-              e.ayah.surah,
-              e.ayah.number,
-              k,
-            ))
-              if (!v.isUsul && !v.stopOnly && v.description.isNotEmpty)
-                v.description,
-        }.join('، ');
+      : wordingOf(settings.displayed!);
   final alike = [
     for (final q in qiraat)
       for (final r in q.riwayat)
@@ -9024,7 +9047,9 @@ HameshEntry withAlike(
                   // Read as Hafs, the shown riwaya otherwise: told so.
                   ? (own == readingText(variants, null, e.ayah, e.word, end)
                         ? 'كقراءة حفص'
-                        : '')
+                        // Its own farsh where it has one (لِفِتۡيَتِهِ for
+                        // al-Duri, al-Susi shown; the user, 2026-12-02).
+                        : (r.id == hafsId ? '' : wordingOf(r.id)))
                   : settings.displayed == null
                   ? 'كقراءة حفص'
                   : shownWording.isEmpty
