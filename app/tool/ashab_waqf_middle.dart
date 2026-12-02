@@ -445,7 +445,8 @@ String _byHamza(List<List<String>> parts) {
     ];
   }
   final told = [
-    for (final (i, p) in parts.indexed) '${_ordinals[i]}: ${p.join('، أو ')}',
+    // The twelve of a waw after an alif told by their two groups.
+    for (final (i, p) in parts.indexed) '${_ordinals[i]}: ${waqfWaysText(p)}',
   ].join('؛ و');
   // «مع المد أو القصر» is two faces told together.
   int count(List<String> p) =>

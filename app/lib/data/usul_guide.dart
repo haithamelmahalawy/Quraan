@@ -457,7 +457,7 @@ String usulKindOf(
         when v.usulKind.isNotEmpty ||
             v.riwayaId == 'hisham' && waqfHamzaKindOfFinal(hafs) != null =>
       '${v.usulKind.isNotEmpty ? v.usulKind : waqfHamzaKindOfFinal(hafs)}: '
-          '${v.usulWays.isEmpty ? v.description : v.usulWays.join('، أو ')}',
+          '${v.usulWays.isEmpty ? v.description : waqfWaysText(v.usulWays)}',
     'الإشمام' =>
       '${v.rule == 'ishmam_sad' ? 'إشمام حرف بحرف' : 'إشمام حركة بحركة'}: '
           '${v.description}',

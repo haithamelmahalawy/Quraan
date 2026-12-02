@@ -126,3 +126,45 @@ String? waqfHamzaKindOfFinal(String word) {
 /// Khallad's two faces of the sakt on the article and on «شيء»: the sakt,
 /// and without it the first, «المقدّم» (the user, 2026-11-24).
 const khalladSaktWays = ['السكت', 'عدم السكت، وهو المقدّم'];
+
+/// The rawm's easing with the madd of a final hamza after an alif, for
+/// Hamza and Hisham each by his own length of the joined madd (Hamza's six,
+/// Hisham's less): one wording for both (the user, 2026-12-02).
+const rawmMaddOwn = 'تسهيلها بالروم مع المد (على مذهبه في مد المتصل)';
+
+/// A final hamza on a waw after an alif (أَبۡنَٰٓؤُاْ، ٱلۡعُلَمَٰٓؤُاْ،
+/// جَزَٰٓؤُاْ): its five faces of the qiyas, then its seven of the rasm, for
+/// Hamza and Hisham alike (the user, 2026-12-02).
+const qiyasFive = [
+  'إبدالها ألفًا مع القصر',
+  'إبدالها ألفًا مع التوسط',
+  'إبدالها ألفًا مع المد',
+  rawmMaddOwn,
+  'تسهيلها بالروم مع القصر',
+];
+const rasmSevenWaw = [
+  'إبدالها واوًا على الرسم مع السكون والقصر',
+  'إبدالها واوًا على الرسم مع السكون والتوسط',
+  'إبدالها واوًا على الرسم مع السكون والمد',
+  'إبدالها واوًا على الرسم مع الإشمام والقصر',
+  'إبدالها واوًا على الرسم مع الإشمام والتوسط',
+  'إبدالها واوًا على الرسم مع الإشمام والمد',
+  'إبدالها واوًا على الرسم مع الروم والقصر',
+];
+
+/// [ways] as told: «باثني عشر وجهًا: أولًا الخمس القياس (…)، ثانيًا السبع
+/// على الرسم (…)» (the user, 2026-12-02),
+/// any other joined by «أو».
+String waqfWaysText(List<String> ways) {
+  final rasm = [
+    for (final w in ways)
+      if (w.contains('على الرسم')) w,
+  ];
+  final qiyas = [
+    for (final w in ways)
+      if (!w.contains('على الرسم')) w,
+  ];
+  if (qiyas.length != 5 || rasm.length != 7) return ways.join('، أو ');
+  return 'باثني عشر وجهًا: أولًا الخمس القياس (${qiyas.join('، أو ')})، ثانيًا السبع على الرسم '
+      '(${rasm.map((w) => w.replaceFirst(' على الرسم', '')).join('، أو ')})';
+}

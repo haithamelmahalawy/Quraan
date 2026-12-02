@@ -8844,6 +8844,10 @@ bool fiveQiyas(Iterable<String> ways) =>
 
 /// Several faces numbered, «خمسة القياس» first when they are those five.
 String numberedWays(Iterable<String> ways) {
+  // The twelve of a hamza on a waw after an alif: «باثني عشر وجهًا: أولًا
+  // الخمس القياس (…)، ثانيًا السبع على الرسم (…)» (the user, 2026-12-02).
+  final twelve = waqfWaysText(ways.toList());
+  if (twelve.startsWith('باثني عشر')) return twelve;
   final told = [for (final (n, w) in ways.indexed) '${n + 1}- $w'].join('؛ ');
   return fiveQiyas(ways) ? '$fiveQiyasLabel: $told' : told;
 }

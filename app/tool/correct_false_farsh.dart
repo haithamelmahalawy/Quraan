@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:qiraat_mushaf/data/waqf_hamza.dart';
 import 'package:qiraat_mushaf/data/ya_idafa_hamza.dart';
 
 /// Rows told as farsh that are not a reading of their own (the user,
@@ -35,6 +36,7 @@ void main() {
       if (const {'warsh', 'qalun', 'ibn_wardan', 'ibn_jammaz'}.contains(id))
         ...correctFalseFarsh(quran, data['variants'] as List),
       ...moveYaIdafa(quran, data['variants'] as List),
+      if (id == 'hisham') ...hishamRasmWaw(quran, data['variants'] as List),
       if (const {'duri_abuamr', 'susi'}.contains(id)) ...{
         ...quietYaBeforeDamma(quran, data['variants'] as List),
         ...abuAmrBadia(data['variants'] as List),
@@ -614,4 +616,32 @@ Map<String, int> abuAmrKaayyin(List variants, List rawh) {
     n++;
   }
   return n == 0 ? {} : {'وكأين': n};
+}
+
+/// Hisham's final hamza on a waw after an alif (أَبۡنَٰٓؤُاْ، جَزَٰٓؤُاْ): the
+/// five of the qiyas and the seven of the rasm, as Hamza's, the rawm's madd
+/// by his own joined madd (the user, 2026-12-02).
+Map<String, int> hishamRasmWaw(Map quran, List variants) {
+  final words = {
+    for (final a in (quran['ayahs'] as List).cast<List>())
+      for (final (i, w) in '${a[4]}'.split(' ').indexed)
+        '${a[0]}:${a[1]}:$i': w.replaceAll(RegExp('[ۖ-ۜ]'), ''),
+  };
+  var n = 0;
+  for (final v in variants.cast<List>()) {
+    if (v.length < 9 || v[7] != 'hisham_waqf') continue;
+    final word = words['${v[0]}:${v[1]}:${v[2]}'] ?? '';
+    // And «بَلَٰٓؤٞاْ» (الدخان ٣٣), its tanween.
+    if (!RegExp('[اٰ]ٓ?ؤ[ُٞ]اْ\$').hasMatch(word)) continue;
+    final meta = v[8] as Map;
+    final had = ((meta['ways'] as List?) ?? const []).cast<String>();
+    if (!had.contains('إبدالها ألفًا مع القصر')) continue;
+    const ways = [...qiyasFive, ...rasmSevenWaw];
+    final how = 'وقفًا: ${waqfWaysText(ways)}';
+    if (v[6] == how && jsonEncode(had) == jsonEncode(ways)) continue;
+    v[6] = how;
+    meta['ways'] = ways;
+    n++;
+  }
+  return n == 0 ? {} : {'الهمز على واو بعد ألف': n};
 }

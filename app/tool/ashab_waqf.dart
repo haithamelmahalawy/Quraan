@@ -102,11 +102,22 @@ int _waqfFinal(
     if (rasm.isEmpty && identical(ordered, hisWays) && !naql) {
       copy([...v.take(8), meta]);
     } else {
-      final ways = [...ordered, ...rasm];
+      // Hisham's rows have the rasm's seven already (the user, 2026-12-02).
+      var ways = [
+        ...ordered,
+        for (final r in rasm)
+          if (!ordered.contains(r)) r,
+      ];
+      // The twelve: the rawm's madd by each one's joined madd.
+      if (ways.where(rasmSevenWaw.contains).length == 7) {
+        ways = [
+          for (final w in ways) w == 'تسهيلها بالروم مع المد' ? rawmMaddOwn : w,
+        ];
+      }
       put([
         ...v.take(5),
         'u',
-        'وقفًا: ${ways.join('، أو ')}',
+        'وقفًا: ${waqfWaysText(ways)}',
         'hisham_waqf',
         meta
           ..['ways'] = ways
