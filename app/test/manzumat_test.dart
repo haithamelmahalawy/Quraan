@@ -3045,17 +3045,11 @@ void main() {
                 );
             final v = rows.single;
             expect((v.word, v.count), (w, 1));
-            // «هُزُؤًا» a farsh «بالهمز» (the user, 2026-12-02); «كُفُؤًا»
-            // the usul still.
-            if (word.startsWith('هُزُو')) {
-              expect(v.rule, '', reason: '$id ${a.surah}:${a.number}');
-              expect(v.description, 'بالهمز');
-              expect(v.inHamesh, isTrue);
-            } else {
-              expect(v.rule, 'hamza_zaida');
-              expect(v.description, 'بإبدال الواو همزة');
-              expect(v.inHamesh, isFalse);
-            }
+            // «هُزُؤًا» and «كُفُؤًا» a farsh «بالهمز» (the user,
+            // 2026-12-02).
+            expect(v.rule, '', reason: '$id ${a.surah}:${a.number}');
+            expect(v.description, 'بالهمز');
+            expect(v.inHamesh, isTrue);
             // Abu Ja'far's «كُفُؤًا» told in the Durrah: «وَكُفْؤًا سُكُونُ الْفَاءِ».
             if (a.surah == 112 && id.startsWith('ibn_')) {
               expect(manzumat.referenceOf(v, word, a.surah, surahs).mention, {

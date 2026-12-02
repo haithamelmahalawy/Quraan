@@ -42,6 +42,7 @@ void main() {
       ...nuwallihiQasr(data['variants'] as List, id),
       ...abuJafarNuwallih(data['variants'] as List, id),
       ...inniOpenOnly(data['variants'] as List),
+      ...kufuwanFarsh(data['variants'] as List, id),
       if (const {'duri_abuamr', 'susi'}.contains(id)) ...{
         ...quietYaBeforeDamma(quran, data['variants'] as List),
         ...abuAmrBadia(data['variants'] as List),
@@ -799,4 +800,37 @@ Map<String, int> inniOpenOnly(List variants) {
   );
   final n = before - variants.length;
   return n == 0 ? {} : {'إني أمرت، إني أخاف': n};
+}
+
+/// «كُفُوًا» (الإخلاص ٤) with its hamza a farsh alone, «بالهمز», out of the
+/// ibdal and the added hamza, for those who read it with the damma (the
+/// user, 2026-12-02).
+Map<String, int> kufuwanFarsh(List variants, String id) {
+  const readers = {
+    'qalun',
+    'warsh',
+    'bazzi',
+    'qunbul',
+    'ibn_wardan',
+    'ibn_jammaz',
+    'duri_kisai',
+    'abul_harith',
+    'shubah',
+    'duri_abuamr',
+    'susi',
+  };
+  if (!readers.contains(id)) return {};
+  var n = 0;
+  for (final v in variants.cast<List>()) {
+    if (v[0] != 112 || v[1] != 4 || v[2] != 3) continue;
+    if (!'${v[4]}'.contains('ؤ')) continue;
+    final rule = v.length > 7 ? '${v[7]}' : '';
+    if (rule.isNotEmpty && rule != 'hamza_zaida') continue;
+    if (v[5] == 'f' && v[6] == 'بالهمز' && rule.isEmpty) continue;
+    v[5] = 'f';
+    v[6] = 'بالهمز';
+    if (v.length > 7) v[7] = '';
+    n++;
+  }
+  return n == 0 ? {} : {'كفوا': n};
 }
