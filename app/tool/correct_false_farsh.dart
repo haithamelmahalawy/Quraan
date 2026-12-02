@@ -38,6 +38,7 @@ void main() {
       if (const {'duri_abuamr', 'susi'}.contains(id)) ...{
         ...quietYaBeforeDamma(quran, data['variants'] as List),
         ...abuAmrBadia(data['variants'] as List),
+        ...idghamIntoDropped(data['variants'] as List),
         ...abuAmrBihiSihr(
           data['variants'] as List,
           (jsonDecode(
@@ -389,4 +390,41 @@ Map<String, int> abuAmrBadia(List variants) {
     }
   }
   return n == 0 ? {} : {'بادئ': n};
+}
+
+/// An idgham into a word whose first of two hamzas the reader drops
+/// (قَد جَّا أَمۡرُ، هود ٧٦، for Abu 'Amr): the second word as he reads it,
+/// not the idgham's source's «جَّآءَ» with its hamza (the user, 2026-12-02).
+Map<String, int> idghamIntoDropped(List variants) {
+  final rows = variants.cast<List>();
+  var n = 0;
+  for (final v in rows) {
+    if (!'${v.length > 7 ? v[7] : ''}'.startsWith('idgham') ||
+        v[3] != 2 ||
+        '${v[4]}'.isEmpty) {
+      continue;
+    }
+    final dropped = rows
+        .where(
+          (o) =>
+              o[0] == v[0] &&
+              o[1] == v[1] &&
+              o[2] == (v[2] as int) + 1 &&
+              o.length > 7 &&
+              '${o[7]}'.startsWith('tasheel_pair_first') &&
+              '${o[4]}'.isNotEmpty,
+        )
+        .firstOrNull;
+    if (dropped == null) continue;
+    final [first, second] = '${v[4]}'.split(' ');
+    final own = '${dropped[4]}';
+    // Its first letter doubled by the idgham, the rest the reader's.
+    final doubled = RegExp(r'^(.)([ًٌٍَُِّْ]*)').firstMatch(second)!;
+    final text =
+        '$first ${own[0]}${doubled[2]}${own.substring(1).replaceFirst(RegExp(r'^[ًٌٍَُِْ]+'), '')}';
+    if (text == v[4]) continue;
+    v[4] = text;
+    n++;
+  }
+  return n == 0 ? {} : {'idgham into a dropped hamza': n};
 }

@@ -20,6 +20,24 @@ class MainActivity : FlutterActivity() {
         // 2026-12-01).
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "qiraat/report")
             .setMethodCallHandler { call, result ->
+                // The mushaf's PDF: shared or saved where the reader chooses
+                // (the user, 2026-12-02).
+                if (call.method == "share") {
+                    val path = call.argument<String>("path")
+                    if (path == null) {
+                        result.success(false)
+                        return@setMethodCallHandler
+                    }
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = call.argument<String>("mime") ?: "application/pdf"
+                        putExtra(Intent.EXTRA_STREAM, uriOf(path))
+                        putExtra(Intent.EXTRA_SUBJECT, call.argument<String>("title") ?: "")
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    startActivity(Intent.createChooser(send, call.argument<String>("title")))
+                    result.success(true)
+                    return@setMethodCallHandler
+                }
                 if (call.method != "whatsapp") {
                     result.notImplemented()
                     return@setMethodCallHandler

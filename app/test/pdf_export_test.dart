@@ -1,0 +1,148 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:qiraat_mushaf/data/mutashabihat_repository.dart';
+import 'package:qiraat_mushaf/data/quran_repository.dart';
+import 'package:qiraat_mushaf/data/variant_repository.dart';
+import 'package:qiraat_mushaf/services/pdf_export.dart';
+import 'package:qiraat_mushaf/state/reader_settings.dart';
+import 'package:qiraat_mushaf/ui/mushaf_page.dart';
+import 'package:qiraat_mushaf/ui/reader_screen.dart';
+import 'package:qiraat_mushaf/ui/theme.dart';
+
+/// «تصدير PDF» beside «الرواة»: the page in sight, its surah or the whole
+/// mushaf, as shown (the user, 2026-12-02).
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('the pages of each scope', () async {
+    final quran = (await Mushafs.load()).of(MushafEdition.madani);
+    expect(PdfExport.pagesOf(quran, 50, PdfScope.page), [50]);
+    // Al 'Imran: from page 50 to 76.
+    final imran = PdfExport.pagesOf(quran, 55, PdfScope.surah);
+    expect(imran.first, 50);
+    expect(imran.last, 76);
+    expect(PdfExport.pagesOf(quran, 3, PdfScope.mushaf), hasLength(604));
+  });
+
+  testWidgets('its button beside «الرواة», its three choices', (t) async {
+    late Mushafs mushafs;
+    late VariantRepository variants;
+    late MutashabihatRepository mut;
+    await t.runAsync(() async {
+      await (FontLoader(
+        'Hafs',
+      )..addFont(rootBundle.load('assets/fonts/hafs.18.ttf'))).load();
+      mushafs = await Mushafs.load();
+      variants = await VariantRepository.discover();
+      mut = await MutashabihatRepository.load();
+      await variants.ensureLoaded(['warsh']);
+    });
+    t.view.physicalSize = const Size(412, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final s = ReaderSettings.memory(selected: {'warsh'})..page = 3;
+    await t.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(MushafPalette.light),
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: ReaderScreen(
+            mushafs: mushafs,
+            variants: variants,
+            mutashabihat: mut,
+            settings: s,
+          ),
+        ),
+      ),
+    );
+    for (var i = 0; i < 20; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    await t.tap(find.byKey(const ValueKey('pdf-export')).hitTestable().first);
+    for (var i = 0; i < 5; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    for (final scope in ['page', 'surah', 'mushaf']) {
+      expect(find.byKey(ValueKey('pdf-$scope')), findsOneWidget);
+    }
+  });
+
+  testWidgets('a page with its hamesh and usul, taken into a PDF', (t) async {
+    late Mushafs mushafs;
+    late VariantRepository variants;
+    late MutashabihatRepository mut;
+    await t.runAsync(() async {
+      await (FontLoader(
+        'Hafs',
+      )..addFont(rootBundle.load('assets/fonts/hafs.18.ttf'))).load();
+      mushafs = await Mushafs.load();
+      variants = await VariantRepository.discover();
+      mut = await MutashabihatRepository.load();
+      await variants.ensureLoaded(['warsh']);
+    });
+    t.view.physicalSize = const Size(412, 720);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final key = GlobalKey();
+    final s = ReaderSettings.memory(selected: {'warsh'})..qcfFont = false;
+    await t.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(MushafPalette.light),
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Material(
+            child: MushafPage(
+              page: 5,
+              quran: mushafs.of(MushafEdition.madani),
+              variants: variants,
+              mutashabihat: mut,
+              settings: s,
+              onWordTap: (_, _) {},
+              captureKey: key,
+            ),
+          ),
+        ),
+      ),
+    );
+    for (var i = 0; i < 10; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    final boundary =
+        key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    // The page and the usul below it, taller than the screen.
+    expect(boundary.size.height, greaterThan(720));
+    final dir = Directory.systemTemp.createTempSync('pdf_export');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = File('${dir.path}/page.pdf');
+    // A picture as the phone takes it (toImage hangs in the test's engine).
+    const w = 60, h = 90;
+    final rgba = Uint8List(w * h * 4);
+    for (var i = 0; i < rgba.length; i += 4) {
+      rgba[i] = 240;
+      rgba[i + 1] = 230;
+      rgba[i + 2] = 200;
+      rgba[i + 3] = 255;
+    }
+    final jpeg = jpegOf(rgba, w, h);
+    await t.runAsync(() async {
+      final pdf = JpegPdf(file);
+      await pdf.open();
+      await pdf.addPage(jpeg, w, h);
+      await pdf.addPage(jpeg, w, h);
+      await pdf.close();
+    });
+    final bytes = file.readAsBytesSync();
+    expect(String.fromCharCodes(bytes.take(8)), '%PDF-1.4');
+    final text = String.fromCharCodes(bytes.where((b) => b < 128));
+    expect(text, contains('/Count 2'));
+    expect(text, contains('/Filter /DCTDecode'));
+    expect(text.trimRight(), endsWith('%%EOF'));
+    final out = Platform.environment['PDF_OUT'];
+    if (out != null) File(out).writeAsBytesSync(bytes);
+  });
+}

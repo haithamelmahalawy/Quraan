@@ -1,0 +1,358 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:isolate';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:image/image.dart' as img;
+import 'package:path_provider/path_provider.dart';
+
+import '../data/mutashabihat_repository.dart';
+import '../data/quran_repository.dart';
+import '../data/variant_repository.dart';
+import '../models/qiraat_catalog.dart';
+import '../state/reader_settings.dart';
+import '../ui/mushaf_page.dart';
+import '../ui/theme.dart';
+import 'qcf_fonts.dart';
+
+/// What is exported: the page in sight, its surah, or the whole mushaf.
+enum PdfScope { page, surah, mushaf }
+
+/// A PDF of the mushaf as it is shown: the riwaya shown in place of Hafs and
+/// the hamesh of the riwayat chosen, its usul below each page (the user,
+/// 2026-12-02). Each page is drawn off the screen as the reader draws it,
+/// taken as a picture and written at once, so the whole mushaf fits.
+class PdfExport {
+  PdfExport._();
+
+  static const _channel = MethodChannel('qiraat/report');
+
+  /// The pages of [scope] around [page].
+  static List<int> pagesOf(QuranRepository quran, int page, PdfScope scope) {
+    switch (scope) {
+      case PdfScope.page:
+        return [page];
+      case PdfScope.surah:
+        final surah = quran.page(page).first.surah;
+        return [
+          for (var p = quran.firstPage; p <= quran.lastPage; p++)
+            if (quran.page(p).any((a) => a.surah == surah)) p,
+        ];
+      case PdfScope.mushaf:
+        return [for (var p = quran.firstPage; p <= quran.lastPage; p++) p];
+    }
+  }
+
+  /// Draws [pages] into a PDF, a progress over the screen, and gives it to
+  /// be shared or saved. False when cancelled or failed.
+  static Future<bool> export(
+    BuildContext context, {
+    required List<int> pages,
+    required String title,
+    required QuranRepository quran,
+    required VariantRepository variants,
+    required MutashabihatRepository mutashabihat,
+    required ReaderSettings settings,
+  }) async {
+    final overlay = Overlay.of(context, rootOverlay: true);
+    final media = MediaQuery.of(context);
+    // A page as tall as the phone's, upright: its hamesh beside it as read.
+    final size = Size(media.size.shortestSide, media.size.shortestSide * 1.75);
+    final done = ValueNotifier(0);
+    var cancelled = false;
+    final now = ValueNotifier<int?>(null);
+    final key = GlobalKey();
+
+    final progress = OverlayEntry(
+      builder: (_) => _Progress(
+        total: pages.length,
+        done: done,
+        onCancel: () => cancelled = true,
+      ),
+    );
+    final drawing = OverlayEntry(
+      builder: (_) => Positioned(
+        left: 0,
+        top: 0,
+        width: size.width,
+        height: size.height,
+        child: IgnorePointer(
+          child: MediaQuery(
+            data: media.copyWith(
+              size: size,
+              padding: EdgeInsets.zero,
+              viewPadding: EdgeInsets.zero,
+              viewInsets: EdgeInsets.zero,
+            ),
+            child: Material(
+              color: MushafColors.paper,
+              child: ValueListenableBuilder<int?>(
+                valueListenable: now,
+                builder: (context, page, _) => page == null
+                    ? const SizedBox()
+                    : MushafPage(
+                        key: ValueKey('pdf-page-$page'),
+                        page: page,
+                        quran: quran,
+                        variants: variants,
+                        mutashabihat: mutashabihat,
+                        settings: settings,
+                        onWordTap: (_, _) {},
+                        showHamesh: true,
+                        captureKey: key,
+                        qcf:
+                            settings.qcfFont &&
+                            quran.edition == MushafEdition.madani &&
+                            QcfFonts.instance.isReady(page),
+                      ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    overlay.insert(progress);
+    overlay.insert(drawing, below: progress);
+
+    final dir = await getTemporaryDirectory();
+    final name = title.replaceAll(RegExp(r'[\\/:*?"<>|]'), ' ').trim();
+    final file = File('${dir.path}/$name.pdf');
+    final pdf = JpegPdf(file);
+    try {
+      await pdf.open();
+      for (final page in pages) {
+        if (cancelled) break;
+        if (settings.qcfFont && quran.edition == MushafEdition.madani) {
+          try {
+            await QcfFonts.instance.ensure([page]);
+          } catch (_) {
+            // Without its print font: drawn in the Hafs font.
+          }
+        }
+        now.value = page;
+        // Built, laid out and painted, its fonts in place.
+        for (var i = 0; i < 3; i++) {
+          await WidgetsBinding.instance.endOfFrame;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 60));
+        await WidgetsBinding.instance.endOfFrame;
+        final boundary = key.currentContext?.findRenderObject();
+        if (boundary is! RenderRepaintBoundary) continue;
+        final picture = await boundary.toImage(pixelRatio: 2);
+        final raw = await picture.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        );
+        final (w, h) = (picture.width, picture.height);
+        picture.dispose();
+        if (raw == null) continue;
+        final bytes = raw.buffer.asUint8List();
+        final jpeg = await Isolate.run(() => jpegOf(bytes, w, h));
+        await pdf.addPage(jpeg, w, h);
+        done.value++;
+      }
+      await pdf.close();
+    } catch (e) {
+      cancelled = true;
+      if (context.mounted) {
+        ScaffoldMessenger.maybeOf(context)
+            ?.showSnackBar(SnackBar(content: Text('تعذّر إنشاء ملف PDF: $e')));
+      }
+    } finally {
+      drawing.remove();
+      progress.remove();
+      done.dispose();
+      now.dispose();
+    }
+    if (cancelled || done.value == 0) {
+      if (await file.exists()) await file.delete();
+      return false;
+    }
+    try {
+      await _channel.invokeMethod<bool>('share', {
+        'path': file.path,
+        'mime': 'application/pdf',
+        'title': title,
+      });
+    } on MissingPluginException {
+      // Not on Android: the file stays in the app's cache.
+    }
+    return true;
+  }
+
+  /// The file's title: the riwaya shown, the riwayat of the hamesh, and
+  /// what was taken.
+  static String titleOf(
+    ReaderSettings settings,
+    QuranRepository quran,
+    int page,
+    PdfScope scope,
+  ) {
+    final shown = settings.displayed == null
+        ? 'حفص'
+        : riwayaById(settings.displayed!).nameAr;
+    final what = switch (scope) {
+      PdfScope.page => 'صفحة $page',
+      PdfScope.surah =>
+        'سورة ${quran.surah(quran.page(page).first.surah).nameAr}',
+      PdfScope.mushaf => 'المصحف كاملا',
+    };
+    return 'مصحف $shown - $what';
+  }
+}
+
+/// A page's picture, its RGBA bytes, as a JPEG.
+@visibleForTesting
+Uint8List jpegOf(Uint8List rgba, int w, int h) => img.encodeJpg(
+  img.Image.fromBytes(
+    width: w,
+    height: h,
+    bytes: rgba.buffer,
+    numChannels: 4,
+    order: img.ChannelOrder.rgba,
+  ),
+  quality: 80,
+);
+
+/// A PDF of JPEG pages, each written as it comes, one page to a picture.
+@visibleForTesting
+class JpegPdf {
+  JpegPdf(this.file);
+
+  final File file;
+  late final RandomAccessFile _out;
+  var _offset = 0;
+  final _offsets = <int, int>{};
+  final _pages = <int>[];
+  // 1 the catalog, 2 the pages.
+  var _next = 3;
+
+  Future<void> open() async {
+    _out = await file.open(mode: FileMode.write);
+    await _write(latin1.encode('%PDF-1.4\n'));
+    await _write([0x25, 0xE2, 0xE3, 0xCF, 0xD3, 0x0A]);
+  }
+
+  Future<void> _write(List<int> bytes) async {
+    await _out.writeFrom(bytes);
+    _offset += bytes.length;
+  }
+
+  Future<void> _object(int n, List<List<int>> parts) async {
+    _offsets[n] = _offset;
+    await _write(latin1.encode('$n 0 obj\n'));
+    for (final p in parts) {
+      await _write(p);
+    }
+    await _write(latin1.encode('\nendobj\n'));
+  }
+
+  Future<void> addPage(Uint8List jpeg, int w, int h) async {
+    final image = _next++, content = _next++, page = _next++;
+    // A4's width, the height as the picture's.
+    const pw = 595.0;
+    final ph = pw * h / w;
+    final width = pw.toStringAsFixed(2), height = ph.toStringAsFixed(2);
+    await _object(image, [
+      latin1.encode(
+        '<< /Type /XObject /Subtype /Image /Width $w /Height $h '
+        '/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode '
+        '/Length ${jpeg.length} >>\nstream\n',
+      ),
+      jpeg,
+      latin1.encode('\nendstream'),
+    ]);
+    final draw = 'q $width 0 0 $height 0 0 cm /Im0 Do Q';
+    await _object(content, [
+      latin1.encode('<< /Length ${draw.length} >>\nstream\n$draw\nendstream'),
+    ]);
+    await _object(page, [
+      latin1.encode(
+        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 $width $height] '
+        '/Resources << /XObject << /Im0 $image 0 R >> >> '
+        '/Contents $content 0 R >>',
+      ),
+    ]);
+    _pages.add(page);
+  }
+
+  Future<void> close() async {
+    await _object(1, [latin1.encode('<< /Type /Catalog /Pages 2 0 R >>')]);
+    await _object(2, [
+      latin1.encode(
+        '<< /Type /Pages /Kids [${_pages.map((p) => '$p 0 R').join(' ')}] '
+        '/Count ${_pages.length} >>',
+      ),
+    ]);
+    final xref = _offset;
+    final table = StringBuffer('xref\n0 $_next\n0000000000 65535 f \n');
+    for (var n = 1; n < _next; n++) {
+      table.write(
+        '${(_offsets[n] ?? 0).toString().padLeft(10, '0')} 00000 n \n',
+      );
+    }
+    table.write(
+      'trailer\n<< /Size $_next /Root 1 0 R >>\nstartxref\n$xref\n%%EOF\n',
+    );
+    await _write(latin1.encode(table.toString()));
+    await _out.close();
+  }
+}
+
+/// «جارٍ إنشاء ملف PDF»: the pages done, and a way to stop.
+class _Progress extends StatelessWidget {
+  const _Progress({
+    required this.total,
+    required this.done,
+    required this.onCancel,
+  });
+
+  final int total;
+  final ValueNotifier<int> done;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) => Positioned.fill(
+    child: Material(
+      color: Colors.black54,
+      child: Center(
+        child: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Container(
+            key: const ValueKey('pdf-progress'),
+            width: 280,
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: MushafColors.paper,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: ValueListenableBuilder<int>(
+              valueListenable: done,
+              builder: (context, n, _) => Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'جارٍ إنشاء ملف PDF',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: MushafColors.green,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  LinearProgressIndicator(value: total == 0 ? null : n / total),
+                  const SizedBox(height: 8),
+                  Text('الصفحة $n من $total'),
+                  const SizedBox(height: 6),
+                  TextButton(onPressed: onCancel, child: const Text('إلغاء')),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}

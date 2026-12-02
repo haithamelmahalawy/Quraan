@@ -51,8 +51,10 @@ void main() {
     expect(await told({'ishaq', 'warsh'}, shown: 'ishaq'), isEmpty);
   });
 
-  test('all reading idgham with Hafs: not told', () async {
-    expect(await told({'susi'}), isEmpty);
+  // Abu 'Amr's idgham as Hafs's: told for both, «(بالإدغام)» (the user,
+  // 2026-12-02; before, 2026-11-22, not told).
+  test('Abu Amr reading idgham with Hafs: told for both', () async {
+    expect((await told({'susi'})).keys, containsAll(['susi', 'hafs']));
   });
 
   test('a reader with both faces: told', () async {

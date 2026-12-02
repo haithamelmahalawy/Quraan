@@ -35,6 +35,7 @@ import 'theme.dart';
 import 'lamp.dart';
 import 'word_swap.dart';
 import 'variant_sheet.dart';
+import '../services/pdf_export.dart';
 
 /// «الرواة» in the top bar: lets the riwayat's panel down beneath it, or
 /// sends it back up.
@@ -1053,6 +1054,11 @@ class _ReaderScreenState extends State<ReaderScreen>
         // user, 2026-11-27): the mutashabihat's button alone here.
         child: _MutashabihatButton(settings: widget.settings, small: small),
       ),
+      // The mushaf as shown, to PDF (the user, 2026-12-02).
+      Padding(
+        padding: EdgeInsets.symmetric(horizontal: gap ?? (small ? 3 : 2)),
+        child: _PdfButton(small: small, onTap: _exportPdf),
+      ),
       if (side)
         _side(
           width: small ? 24 : 32,
@@ -1061,6 +1067,53 @@ class _ReaderScreenState extends State<ReaderScreen>
         ),
     ],
   );
+
+  /// «تصدير PDF»: the page in sight, its surah, or the whole mushaf, as
+  /// shown: the riwaya shown and the hamesh of those chosen.
+  Future<void> _exportPdf() async {
+    final scope = await showModalBottomSheet<PdfScope>(
+      context: context,
+      backgroundColor: MushafColors.paper,
+      builder: (context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Padding(
+                padding: EdgeInsets.all(12),
+                child: Text(
+                  'تصدير المصحف إلى PDF بالرواية المعروضة وهامش الرواة المختارين',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+              for (final (scope, label, icon) in const [
+                (PdfScope.page, 'الصفحة الحالية', Icons.description_outlined),
+                (PdfScope.surah, 'السورة', Icons.menu_book_outlined),
+                (PdfScope.mushaf, 'المصحف كاملًا', Icons.auto_stories_outlined),
+              ])
+                ListTile(
+                  key: ValueKey('pdf-${scope.name}'),
+                  leading: Icon(icon, color: MushafColors.green),
+                  title: Text(label),
+                  onTap: () => Navigator.of(context).pop(scope),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (scope == null || !mounted) return;
+    await PdfExport.export(
+      context,
+      pages: PdfExport.pagesOf(_quran, _page, scope),
+      title: PdfExport.titleOf(widget.settings, _quran, _page, scope),
+      quran: _quran,
+      variants: widget.variants,
+      mutashabihat: widget.mutashabihat,
+      settings: widget.settings,
+    );
+  }
 
   /// The small icon of the side of the mushaf the page lies on: off for
   /// now (the user, 2026-11-12), its two pictures after every turn a cost
@@ -1487,6 +1540,45 @@ class _EyeIndicator extends StatelessWidget {
 
 /// Beside «الرواة»: the button of the mutashabihat (the lamp left it for
 /// the page, the user, 2026-11-27).
+/// «تصدير PDF» beside «الرواة»: a round button as the mutashabihat's.
+class _PdfButton extends StatelessWidget {
+  const _PdfButton({required this.onTap, this.small = false});
+
+  final VoidCallback onTap;
+  final bool small;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = small ? 22.0 : 30.0;
+    final colour = MushafColors.green;
+    return Tooltip(
+      triggerMode: TooltipTriggerMode.manual,
+      message: 'تصدير PDF',
+      child: GestureDetector(
+        key: const ValueKey('pdf-export'),
+        onTap: onTap,
+        child: Opacity(
+          opacity: .75,
+          child: Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: colour.withAlpha(35),
+              border: Border.all(color: colour.withAlpha(150)),
+            ),
+            child: Icon(
+              Icons.picture_as_pdf_outlined,
+              size: small ? 13 : 17,
+              color: colour,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _MutashabihatButton extends StatelessWidget {
   const _MutashabihatButton({required this.settings, this.small = false});
 

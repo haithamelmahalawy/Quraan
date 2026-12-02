@@ -192,6 +192,7 @@ class MushafPage extends StatefulWidget {
     required this.settings,
     required this.onWordTap,
     this.showHamesh = true,
+    this.captureKey,
     this.onZoomChanged,
     this.onEdgeTurn,
     this.onDoubleTap,
@@ -235,6 +236,10 @@ class MushafPage extends StatefulWidget {
 
   /// False in full-screen reading: the page alone, words still coloured.
   final bool showHamesh;
+
+  /// Around the whole page, its hamesh and its usul below, the scroll aside:
+  /// a picture of it all for the PDF (the user, 2026-12-02).
+  final GlobalKey? captureKey;
 
   /// Told when the page is zoomed in (so turning pages pauses) or back.
   final ValueChanged<bool>? onZoomChanged;
@@ -300,6 +305,10 @@ class _MushafPageState extends State<MushafPage>
   bool _zoomed = false;
   bool _pinching = false;
   bool _pageQcf = false;
+
+  Widget _captured(Widget child) => widget.captureKey == null
+      ? child
+      : RepaintBoundary(key: widget.captureKey, child: child);
 
   /// A word in the editable font among the print's words is drawn this much
   /// larger, its letters as large as theirs: the print's are about a tenth
@@ -1305,20 +1314,22 @@ class _MushafPageState extends State<MushafPage>
             ),
           );
     if (!withHamesh) {
-      if (usulBox == null) return page;
+      if (usulBox == null) return _captured(page);
       return SingleChildScrollView(
         controller: _scroll,
         physics: _zoomed ? const NeverScrollableScrollPhysics() : null,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(
-              key: const ValueKey('mushaf-print'),
-              height: pageHeight,
-              child: page,
-            ),
-            usulBox,
-          ],
+        child: _captured(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                key: const ValueKey('mushaf-print'),
+                height: pageHeight,
+                child: page,
+              ),
+              usulBox,
+            ],
+          ),
         ),
       );
     }
@@ -1357,41 +1368,43 @@ class _MushafPageState extends State<MushafPage>
     return SingleChildScrollView(
       controller: _scroll,
       physics: _zoomed ? const NeverScrollableScrollPhysics() : null,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            height: pageHeight,
-            child: _MarginPage(
-              page: SizedBox(
-                key: const ValueKey('mushaf-print'),
-                width: pageWidth,
-                height: pageHeight,
-                child: page,
+      child: _captured(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: pageHeight,
+              child: _MarginPage(
+                page: SizedBox(
+                  key: const ValueKey('mushaf-print'),
+                  width: pageWidth,
+                  height: pageHeight,
+                  child: page,
+                ),
+                rightWidth: rightWidth,
+                leftWidth: leftWidth,
+                entries: shown,
+                tops: tops,
+                onTap: _openReference,
+                onFit: (fit) => _setSplit(signature, fit),
               ),
-              rightWidth: rightWidth,
-              leftWidth: leftWidth,
-              entries: shown,
-              tops: tops,
-              onTap: _openReference,
-              onFit: (fit) => _setSplit(signature, fit),
             ),
-          ),
-          if (overflow)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 1, 4, 4),
-              child: KeyedSubtree(
-                key: const ValueKey('bottom-notes'),
-                child: _HameshBox(
-                  title: 'تتمة الهامش',
-                  entries: entries.sublist(split),
-                  onTap: _openReference,
-                  columns: narrow ? 3 : 4,
+            if (overflow)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 1, 4, 4),
+                child: KeyedSubtree(
+                  key: const ValueKey('bottom-notes'),
+                  child: _HameshBox(
+                    title: 'تتمة الهامش',
+                    entries: entries.sublist(split),
+                    onTap: _openReference,
+                    columns: narrow ? 3 : 4,
+                  ),
                 ),
               ),
-            ),
-          ?usulBox,
-        ],
+            ?usulBox,
+          ],
+        ),
       ),
     );
   }
@@ -3830,6 +3843,28 @@ class _MushafPageState extends State<MushafPage>
     readings.addAll(
       _otherBodies(widget.variants, widget.settings, ayah, w, readings),
     );
+    // The riwaya shown in place of Hafs, its own farsh told in the hamesh
+    // beside Hafs's («الكل»): its evidence first, not Hafs's alone (the user,
+    // 2026-12-02).
+    final displayed = widget.settings.displayed;
+    if (displayed != null && widget.variants.isLoaded(displayed)) {
+      readings.insertAll(0, [
+        for (var i = w; i < end; i++)
+          for (final v in widget.variants.at(
+            [displayed],
+            ayah.surah,
+            ayah.number,
+            i,
+          ))
+            if (v.word == i &&
+                !v.isUsul &&
+                !v.stopOnly &&
+                !readings.any(
+                  (r) => r.riwayaId == v.riwayaId && r.word == v.word,
+                ))
+              v,
+      ]);
+    }
     if (readings.isEmpty) return;
     final shown = _display(ayah, w)?.font == 'Hafs'
         ? _display(ayah, w)!.text
@@ -4043,7 +4078,7 @@ List<Variant> _baseAt(
   if (base == null || !variants.isLoaded(base)) return const [];
   return variants
       .at([base], ayah.surah, ayah.number, w)
-      .where((v) => !v.readsAsHafs && !isRoutineMadd(v))
+      .where((v) => !v.readsAsHafs && !_irkabAsHafs(v) && !isRoutineMadd(v))
       .toList();
 }
 
@@ -4106,7 +4141,7 @@ _Readings _readingsOf(
     word: w,
     displayed: s.displayed,
     selected: {...s.selected, if (s.compareHafs) hafsId},
-  ).where((v) => !v.readsAsHafs).toList();
+  ).where((v) => !v.readsAsHafs && !_irkabAsHafs(v)).toList();
   if (s.displayed == null) {
     all.removeWhere((v) => _readByAll(variants, s, ayah, w, v));
   }
@@ -4681,6 +4716,14 @@ Iterable<Variant> majrahaTold(
   ];
 }
 
+/// «ٱرۡكَب مَّعَنَا» (هود ٤٢) merged as Hafs merges it: no colour on the page
+/// (the user, 2026-12-02).
+bool _irkabAsHafs(Variant v) =>
+    v.rule == 'idgham_saghir' &&
+    v.surah == 11 &&
+    v.ayah == 42 &&
+    v.description == 'بإدغام الباء في الميم';
+
 /// «ٱرۡكَب مَّعَنَا» (هود ٤٢) under the idgham: where the chosen readers
 /// differ in it, every one of them told, «(بالإظهار)» or «(بالإدغام)», Hafs
 /// too; where they agree, not told at all. This word alone, not a rule for
@@ -4711,7 +4754,11 @@ Iterable<Variant> irkabTold(
     if (hafs) 'idgham',
   };
   final rest = list.where((v) => !irkab(v));
-  if (faces.length < 2 && !faces.contains('both')) return rest;
+  // Read as Hafs's by one chosen (Abu 'Amr's idgham): told for both, Hafs
+  // and he, «(بالإدغام)» (the user, 2026-12-02).
+  final asHafs =
+      faces.length == 1 && faces.contains('idgham') && own.isNotEmpty;
+  if (!asHafs && faces.length < 2 && !faces.contains('both')) return rest;
   Variant told(Variant v, String note) => Variant(
     riwayaId: v.riwayaId,
     surah: v.surah,
