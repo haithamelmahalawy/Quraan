@@ -655,9 +655,9 @@ Map<String, int> hishamRasmWaw(Map quran, List variants) {
   return n == 0 ? {} : {'الهمز على واو بعد ألف': n};
 }
 
-/// «هُزُوٗا»'s hamza a farsh of every reader, in no chapter of the usul (not
-/// the ibdal, not the added hamza, not Hamza's stop on it): «بالهمز», and
-/// for Hamza and Khalaf «بإسكان الزاي وبالهمز» (the user, 2026-12-02).
+/// «هُزُوٗا»'s hamza a farsh of every reader, out of the ibdal and the added
+/// hamza: «بالهمز», and for Hamza and Khalaf «بإسكان الزاي وبالهمز»; Hamza's
+/// stop on it kept in its chapter (the user, 2026-12-02).
 Map<String, int> huzuwanFarsh(Map quran, List variants, String id) {
   final at = <String>{
     for (final a in (quran['ayahs'] as List).cast<List>())
@@ -668,14 +668,9 @@ Map<String, int> huzuwanFarsh(Map quran, List variants, String id) {
   final how = hamza.contains(id) ? 'بإسكان الزاي وبالهمز' : 'بالهمز';
   var n = 0;
   final rows = variants.cast<List>();
-  final drop = <List>[];
   for (final v in rows) {
     if (!at.contains('${v[0]}:${v[1]}:${v[2]}')) continue;
     final rule = v.length > 7 ? '${v[7]}' : '';
-    if (rule == 'hisham_waqf') {
-      drop.add(v);
-      continue;
-    }
     // Its reading: the hamza in its text.
     if (!'${v[4]}'.contains('ؤ') ||
         (rule.isNotEmpty && rule != 'hamza_zaida')) {
@@ -687,8 +682,6 @@ Map<String, int> huzuwanFarsh(Map quran, List variants, String id) {
     if (v.length > 7) v[7] = '';
     n++;
   }
-  variants.removeWhere(drop.contains);
-  n += drop.length;
   return n == 0 ? {} : {'هزوا': n};
 }
 

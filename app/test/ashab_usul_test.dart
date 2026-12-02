@@ -467,12 +467,12 @@ void main() {
       waqf('khalaf_hamzah', 2, 97, 4, 'الهمز المتحرك بعد متحرك')['context'],
       contains('جَبۡرَئِيلَ'),
     );
-    // «هُزۡؤٗا» a farsh alone, no stop on its hamza told (the user,
-    // 2026-12-02).
-    expect(
-      at('khallad', 2, 67, 12).where((v) => v[7] == 'hisham_waqf'),
-      isEmpty,
-    );
+    // «هُزۡؤٗا»: its farsh out of the ibdal, Hamza's stop on it kept (the
+    // user, 2026-12-02).
+    expect(waqf('khallad', 2, 67, 12, 'الهمز المتحرك بعد ساكن صحيح')['ways'], [
+      'نقل حركتها إلى الساكن قبلها',
+      'إبدالها واوًا على الرسم',
+    ]);
     expect(waqf('khallad', 2, 31, 7, 'الهمز المتوسط بعد ألف'), isNotEmpty);
     expect(waqf('khallad', 2, 31, 10, 'الهمز المتوسط بحرف زائد'), isNotEmpty);
     expect(waqf('khallad', 2, 31, 9, 'الهمز المتحرك بعد متحرك'), isNotEmpty);
