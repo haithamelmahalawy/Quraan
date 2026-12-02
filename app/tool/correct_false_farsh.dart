@@ -35,8 +35,16 @@ void main() {
       if (const {'warsh', 'qalun', 'ibn_wardan', 'ibn_jammaz'}.contains(id))
         ...correctFalseFarsh(quran, data['variants'] as List),
       ...moveYaIdafa(quran, data['variants'] as List),
-      if (const {'duri_abuamr', 'susi'}.contains(id))
+      if (const {'duri_abuamr', 'susi'}.contains(id)) ...{
         ...quietYaBeforeDamma(quran, data['variants'] as List),
+        ...abuAmrBihiSihr(
+          data['variants'] as List,
+          (jsonDecode(
+                File('assets/data/qiraat/ibn_wardan.json').readAsStringSync(),
+              ) as Map)['variants']
+              as List,
+        ),
+      },
     };
     file.writeAsStringSync(jsonEncode(data));
     stdout.writeln('$id: $counts');
@@ -323,4 +331,43 @@ Map<String, int> quietYaBeforeDamma(Map quran, List variants) {
     n++;
   }
   return n == 0 ? {} : {'quiet ya before a damma': n};
+}
+
+/// Abu 'Amr's «بِهِ ءَآلسِّحۡرُ» (يونس ٨١) as Abu Ja'far's: the ha's silah in
+/// هاء الكناية, and the question's two faces in الهمزتان من كلمة (مد الفرق),
+/// not «بزيادة الهمزة» (the user, 2026-12-02).
+Map<String, int> abuAmrBihiSihr(List variants, List abuJafar) {
+  final rows = variants.cast<List>();
+  final theirs = abuJafar.cast<List>().where(
+    (v) =>
+        v[0] == 10 &&
+        v[1] == 81 &&
+        (v[2] == 6 && v[7] == 'ha_kinaya' || v[2] == 7 && v[7] == 'hamza_wasl'),
+  );
+  if (theirs.length != 2) return {};
+  final ours = rows
+      .where((v) => v[0] == 10 && v[1] == 81 && v[2] == 7)
+      .toList();
+  if (ours.any((v) => v.length > 7 && v[7] == 'hamza_wasl')) return {};
+  final at = variants.indexOf(ours.firstWhere((v) => v[5] == 'h'));
+  variants
+    ..removeWhere(
+      (v) =>
+          (v as List)[0] == 10 &&
+          v[1] == 81 &&
+          v[2] == 7 &&
+          '${v[6]}'.startsWith('بزيادة الهمزة'),
+    )
+    ..insertAll(at, [
+      for (final v in theirs)
+        [
+          ...v.take(8),
+          {
+            'source': 'abuamr_book',
+            'farshFrom': 'ibn_wardan',
+            ...?(v.length > 8 ? v[8] as Map : null),
+          },
+        ],
+    ]);
+  return {'بِهِ ءَآلسِّحۡرُ': 1};
 }
