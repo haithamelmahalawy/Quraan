@@ -38,6 +38,19 @@ void main() {
         ),
         id == 'susi',
       );
+      // «يُوحَىٰٓ إِلَيۡهِمۡ» with no imala.
+      expect(
+        r.where(
+          (v) =>
+              v[6] == 'بإمالة الألف' &&
+              const {
+                '12:109:6',
+                '16:43:6',
+                '21:7:5',
+              }.contains('${v[0]}:${v[1]}:${v[2]}'),
+        ),
+        isEmpty,
+      );
       final stops = r.where(
         (v) =>
             v.length > 8 &&

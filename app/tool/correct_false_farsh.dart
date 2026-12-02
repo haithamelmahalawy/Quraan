@@ -553,6 +553,20 @@ Map<String, int> abuAmrYusuf(List variants, List qalun, String id) {
       {'source': 'abuamr_book', 'context': 'إِنَّهُۥ هُوَ'},
     ]);
   }
+  // «يُوحَىٰٓ إِلَيۡهِمۡ» with no imala for Abu 'Amr: the row of al-Ashab's
+  // imala left out (the user, 2026-12-02).
+  final before = variants.length;
+  variants.removeWhere(
+    (v) =>
+        v is List &&
+        v[6] == 'بإمالة الألف' &&
+        const {
+          '12:109:6',
+          '16:43:6',
+          '21:7:5',
+        }.contains('${v[0]}:${v[1]}:${v[2]}'),
+  );
+  n += before - variants.length;
   return n == 0 ? {} : {'هود ويوسف': n};
 }
 
