@@ -2700,7 +2700,8 @@ void main() {
           ..displayed = 'warsh'
           ..compareHafs = true;
         await page(t, 123, settings: settings);
-        for (final w in [12, 13, 27, 28]) {
+        // Each of two words told as one (the user, 2026-12-02).
+        for (final w in [12, 27]) {
           final margin = find.byKey(ValueKey('margin-reference:5:95:$w'));
           expect(margin, findsOneWidget, reason: '${mode.name}: $w');
           // Adjusted marks are painted separately. Check the complete Quran
@@ -2938,7 +2939,8 @@ void main() {
       final readings = t.widget<ReadingReferences>(evidence).readings;
       expect(
         readings.singleWhere((v) => v.riwayaId == 'shubah').text,
-        quran.ayah(5, 95).words[12],
+        // «فَجَزَآءٞ مِّثۡلُ» one farsh of two words (the user, 2026-12-02).
+        quran.ayah(5, 95).words.sublist(12, 14).join(' '),
       );
       expect(t.takeException(), isNull);
     },

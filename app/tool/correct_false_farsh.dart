@@ -38,6 +38,7 @@ void main() {
       ...moveYaIdafa(quran, data['variants'] as List),
       if (id == 'hisham') ...hishamRasmWaw(quran, data['variants'] as List),
       ...huzuwanFarsh(quran, data['variants'] as List, id),
+      ...jazaaKaffara(data['variants'] as List, id),
       if (const {'duri_abuamr', 'susi'}.contains(id)) ...{
         ...quietYaBeforeDamma(quran, data['variants'] as List),
         ...abuAmrBadia(data['variants'] as List),
@@ -682,4 +683,46 @@ Map<String, int> huzuwanFarsh(Map quran, List variants, String id) {
   variants.removeWhere(drop.contains);
   n += drop.length;
   return n == 0 ? {} : {'هزوا': n};
+}
+
+/// «فَجَزَآءُ مِثۡلِ» and «كَفَّٰرَةُ طَعَامِ» (المائدة ٩٥) told as one farsh
+/// of their two words, as Ibn 'Amir's, for every reader of each (the user,
+/// 2026-12-02).
+Map<String, int> jazaaKaffara(List variants, String id) {
+  const jazaa = (
+    12,
+    'فَجَزَآءُ مِثۡلِ',
+    'بلا تنوين في الأولى وكسر اللام في الثانية',
+  );
+  const kaffara = (
+    27,
+    'كَفَّٰرَةُ طَعَامِ',
+    'بلا تنوين في الأولى وكسر الميم في الثانية',
+  );
+  final rows = variants.cast<List>();
+  var n = 0;
+  for (final (w, text, how) in [jazaa, kaffara]) {
+    final mine = [
+      for (final v in rows)
+        if (v[0] == 5 &&
+            v[1] == 95 &&
+            (v[2] == w || v[2] == w + 1) &&
+            v[5] == 'f')
+          v,
+    ];
+    if (mine.isEmpty) continue;
+    // Read with the tanween (Hafs's), not this reading: left alone.
+    if (!mine.any((v) => '${v[4]}'.contains(w == 12 ? 'ءُ' : 'رَةُ'))) {
+      continue;
+    }
+    final first = mine.first;
+    final meta = first.length > 8 ? first[8] : null;
+    final row = [5, 95, w, 2, text, 'f', how, '', ?meta];
+    if (mine.length == 1 && jsonEncode(first) == jsonEncode(row)) continue;
+    final at = rows.indexOf(first);
+    variants.removeWhere(mine.contains);
+    variants.insert(at, row);
+    n++;
+  }
+  return n == 0 ? {} : {'المائدة ٩٥': n};
 }
