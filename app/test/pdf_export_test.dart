@@ -11,6 +11,7 @@ import 'package:qiraat_mushaf/data/variant_repository.dart';
 import 'package:qiraat_mushaf/services/pdf_export.dart';
 import 'package:qiraat_mushaf/state/reader_settings.dart';
 import 'package:qiraat_mushaf/ui/mushaf_page.dart';
+import 'package:qiraat_mushaf/ui/pdf_view_screen.dart';
 import 'package:qiraat_mushaf/ui/reader_screen.dart';
 import 'package:qiraat_mushaf/ui/theme.dart';
 
@@ -144,5 +145,68 @@ void main() {
     expect(text.trimRight(), endsWith('%%EOF'));
     final out = Platform.environment['PDF_OUT'];
     if (out != null) File(out).writeAsBytesSync(bytes);
+  });
+
+  testWidgets('the PDF shown in the app, its share and save icons', (t) async {
+    final dir = Directory.systemTemp.createTempSync('pdf_view');
+    // Still open on Windows until the screen's file is closed: left then.
+    addTearDown(() {
+      try {
+        dir.deleteSync(recursive: true);
+      } on FileSystemException {
+        // Kept in the system's temp.
+      }
+    });
+    final file = File('${dir.path}/مصحف.pdf');
+    const w = 30, h = 50;
+    final rgba = Uint8List(w * h * 4)..fillRange(0, w * h * 4, 200);
+    final jpeg = jpegOf(rgba, w, h);
+    late JpegPdf pdf;
+    await t.runAsync(() async {
+      pdf = JpegPdf(file);
+      await pdf.open();
+      await pdf.addPage(jpeg, w, h);
+      await pdf.addPage(jpeg, w, h);
+      await pdf.close();
+    });
+    // Each page's JPEG found again in the file.
+    final bytes = file.readAsBytesSync();
+    expect(pdf.pictures, hasLength(2));
+    for (final (start, length) in pdf.pictures) {
+      expect(bytes.sublist(start, start + length), jpeg);
+    }
+    final calls = <String>[];
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('qiraat/report'),
+      (c) async {
+        calls.add(c.method);
+        return c.method == 'saveDownload'
+            ? 'Download/مصحف القراءات/مصحف.pdf'
+            : true;
+      },
+    );
+    await t.pumpWidget(
+      MaterialApp(
+        home: PdfViewScreen(file: file, title: 'مصحف', pictures: pdf.pictures),
+      ),
+    );
+    for (var i = 0; i < 40 && find.byType(Image).evaluate().isEmpty; i++) {
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await t.pump();
+    }
+    // The first page in sight, the rest built as scrolled to.
+    expect(find.byType(Image), findsWidgets);
+    await t.tap(find.byKey(const ValueKey('pdf-view-share')));
+    await t.tap(find.byKey(const ValueKey('pdf-view-save')));
+    await t.pump();
+    await t.pump();
+    expect(calls, ['share', 'saveDownload']);
+    expect(find.textContaining('Download/مصحف القراءات'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    await t.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
   });
 }

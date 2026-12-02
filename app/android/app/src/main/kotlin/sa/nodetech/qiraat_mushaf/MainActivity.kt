@@ -1,8 +1,12 @@
 package sa.nodetech.qiraat_mushaf
 
 import android.content.ActivityNotFoundException
+import android.content.ContentValues
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -22,6 +26,23 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 // The mushaf's PDF: shared or saved where the reader chooses
                 // (the user, 2026-12-02).
+                // A copy kept in «التنزيلات/مصحف القراءات», where the reader
+                // finds it again; its place told back (the user, 2026-12-02).
+                if (call.method == "saveDownload") {
+                    val path = call.argument<String>("path")
+                    val name = call.argument<String>("name") ?: "mushaf.pdf"
+                    val mime = call.argument<String>("mime") ?: "application/pdf"
+                    if (path == null) {
+                        result.success(null)
+                        return@setMethodCallHandler
+                    }
+                    try {
+                        result.success(saveDownload(File(path), name, mime))
+                    } catch (e: Exception) {
+                        result.error("save", e.message, null)
+                    }
+                    return@setMethodCallHandler
+                }
                 if (call.method == "share") {
                     val path = call.argument<String>("path")
                     if (path == null) {
@@ -48,6 +69,29 @@ class MainActivity : FlutterActivity() {
                 val audio = call.argument<String>("audio")
                 result.success(sendWhatsApp(phone, text, image, audio))
             }
+    }
+
+    /// [source] copied into the public Downloads (Android 10 and later), or
+    /// the app's own Downloads before it; the place written, as shown.
+    private fun saveDownload(source: File, name: String, mime: String): String {
+        val folder = "مصحف القراءات"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, name)
+                put(MediaStore.Downloads.MIME_TYPE, mime)
+                put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/$folder")
+            }
+            val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: throw IllegalStateException("no Downloads")
+            contentResolver.openOutputStream(uri)!!.use { out ->
+                source.inputStream().use { it.copyTo(out) }
+            }
+            return "${Environment.DIRECTORY_DOWNLOADS}/$folder/$name"
+        }
+        val dir = File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), folder)
+        dir.mkdirs()
+        source.copyTo(File(dir, name), overwrite = true)
+        return File(dir, name).path
     }
 
     private fun uriOf(path: String): Uri =

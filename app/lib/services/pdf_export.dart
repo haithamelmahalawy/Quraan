@@ -18,6 +18,7 @@ import '../state/reader_settings.dart';
 import '../ui/mushaf_page.dart';
 import '../ui/theme.dart';
 import 'qcf_fonts.dart';
+import '../ui/pdf_view_screen.dart';
 
 /// What is exported: the page in sight, its surah, or the whole mushaf.
 enum PdfScope { page, surah, mushaf }
@@ -118,6 +119,14 @@ class PdfExport {
     overlay.insert(progress);
     overlay.insert(drawing, below: progress);
 
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    void tell(String text, {SnackBarAction? action}) => messenger?.showSnackBar(
+      SnackBar(
+        content: Text(text, textDirection: TextDirection.rtl),
+        duration: const Duration(seconds: 8),
+        action: action,
+      ),
+    );
     final dir = await getTemporaryDirectory();
     final name = title.replaceAll(RegExp(r'[\\/:*?"<>|]'), ' ').trim();
     final file = File('${dir.path}/$name.pdf');
@@ -157,30 +166,67 @@ class PdfExport {
       await pdf.close();
     } catch (e) {
       cancelled = true;
-      if (context.mounted) {
-        ScaffoldMessenger.maybeOf(context)
-            ?.showSnackBar(SnackBar(content: Text('تعذّر إنشاء ملف PDF: $e')));
-      }
+      tell('تعذّر إنشاء ملف PDF: $e');
     } finally {
       drawing.remove();
       progress.remove();
       done.dispose();
       now.dispose();
     }
-    if (cancelled || done.value == 0) {
+    final drawn = done.value;
+    if (cancelled || drawn == 0) {
       if (await file.exists()) await file.delete();
+      // Never silent: a page that could not be drawn is told (the user,
+      // 2026-12-02: «ضغطت علي تصدير ولم يحدث شيئا»).
+      if (!cancelled) tell('تعذّر رسم الصفحات، فلم يُنشأ ملف PDF');
       return false;
     }
+    // Shown in the app at once, with its share and save icons (the user,
+    // 2026-12-02).
+    if (context.mounted) {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => PdfViewScreen(
+            file: file,
+            title: title,
+            pictures: [...pdf.pictures],
+          ),
+        ),
+      );
+    }
+    return true;
+  }
+
+  /// [file] to WhatsApp, mail, Drive or the Files, as the reader chooses.
+  static Future<String?> share(File file, String title) async {
     try {
       await _channel.invokeMethod<bool>('share', {
         'path': file.path,
         'mime': 'application/pdf',
         'title': title,
       });
+      return null;
     } on MissingPluginException {
-      // Not on Android: the file stays in the app's cache.
+      return null;
+    } catch (e) {
+      return 'تعذّرت مشاركة الملف: $e';
     }
-    return true;
+  }
+
+  /// [file] kept in «التنزيلات/مصحف القراءات»: the place, or the failure.
+  static Future<(String?, String?)> save(File file) async {
+    try {
+      final at = await _channel.invokeMethod<String>('saveDownload', {
+        'path': file.path,
+        'name': file.uri.pathSegments.last,
+        'mime': 'application/pdf',
+      });
+      return (at, null);
+    } on MissingPluginException {
+      return (file.path, null);
+    } catch (e) {
+      return (null, 'تعذّر حفظ الملف: $e');
+    }
   }
 
   /// The file's title: the riwaya shown, the riwayat of the hamesh, and
@@ -227,6 +273,10 @@ class JpegPdf {
   var _offset = 0;
   final _offsets = <int, int>{};
   final _pages = <int>[];
+
+  /// Each page's JPEG: where it starts in the file, and its length; the
+  /// pages shown in the app from the file itself.
+  final pictures = <(int, int)>[];
   // 1 the catalog, 2 the pages.
   var _next = 3;
 
@@ -241,11 +291,12 @@ class JpegPdf {
     _offset += bytes.length;
   }
 
-  Future<void> _object(int n, List<List<int>> parts) async {
+  Future<void> _object(int n, List<List<int>> parts, {int? picture}) async {
     _offsets[n] = _offset;
     await _write(latin1.encode('$n 0 obj\n'));
-    for (final p in parts) {
-      await _write(p);
+    for (var i = 0; i < parts.length; i++) {
+      if (i == picture) pictures.add((_offset, parts[i].length));
+      await _write(parts[i]);
     }
     await _write(latin1.encode('\nendobj\n'));
   }
@@ -264,7 +315,7 @@ class JpegPdf {
       ),
       jpeg,
       latin1.encode('\nendstream'),
-    ]);
+    ], picture: 1);
     final draw = 'q $width 0 0 $height 0 0 cm /Im0 Do Q';
     await _object(content, [
       latin1.encode('<< /Length ${draw.length} >>\nstream\n$draw\nendstream'),
