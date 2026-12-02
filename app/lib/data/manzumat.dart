@@ -3832,9 +3832,15 @@ class Manzumat {
           '28:27:1',
           '39:11:1',
         }.contains('${v.surah}:${v.ayah}:${v.word}')) {
-      // Warsh too, Nafi''s other (the user, 2026-12-02).
+      // Warsh too, Nafi''s other; Abu 'Amr's quiet ya by them (the user,
+      // 2026-12-02).
       if (poem == Poem.shatibiyya &&
-          const {'qalun', 'warsh'}.contains(v.riwayaId)) {
+          const {
+            'qalun',
+            'warsh',
+            'duri_abuamr',
+            'susi',
+          }.contains(v.riwayaId)) {
         return {405, 406};
       }
       if (poem == Poem.durrah && qiraaOf(v.riwayaId).id == 'abu_jafar') {

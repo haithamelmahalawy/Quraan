@@ -156,3 +156,19 @@ const yaBeforeBrokenHamza = {
   '61:14:13',
   '71:6:2',
 };
+
+/// The ten of the speaker's ya before a hamza with a damma (وَإِنِّيٓ أُعِيذُهَا),
+/// opened by Nafi' alone: «وَعَشْرٌ يَلِيهَا الْهَمْزُ بِالضَّمِّ مُشْكَلَا فَعَنْ نَافِعٍ
+/// فَافْتَحْ» (405، 406); Abu 'Amr's quiet ya told there too (the user,
+/// 2026-12-02).
+const yaBeforeRaisedHamza = {
+  '3:36:17',
+  '5:29:0',
+  '5:115:9',
+  '6:14:13',
+  '7:156:12',
+  '11:54:8',
+  '12:59:11',
+  '28:27:1',
+  '39:11:1',
+};

@@ -713,6 +713,9 @@ String completeReadingVowels(String text, String baseline) {
 /// Warsh's own text with the taqlil's diamond for its dots: not the one
 /// under a wasl alif begun with kasra (اِ۪سْتَو۪ىٰ، وَاِ۪تَّقُواْ).
 String warshTaqlil(String text) => text.replaceAllMapped(
-  RegExp(r'(^|\s)([وفبكل]?[ًٌٍَُِّْ]*ا[ًٌٍَُِ]*)' '$imalaSign|$imalaSign'),
+  RegExp(
+    r'(^|\s)([وفبكل]?[ًٌٍَُِّْ]*ا[ًٌٍَُِ]*)'
+    '$imalaSign|$imalaSign',
+  ),
   (m) => m[2] != null ? '${m[1]}${m[2]}$imalaSign' : taqlilSign,
 );

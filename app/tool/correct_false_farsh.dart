@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:qiraat_mushaf/data/ya_idafa_hamza.dart';
+
 /// Rows told as farsh that are not a reading of their own (the user,
 /// 2026-12-01), in Warsh's and Qalun's files:
 /// - a vowel the source left out read as a sukun (فنَجۡعَل «بإسكان الفاء»);
@@ -33,6 +35,8 @@ void main() {
       if (const {'warsh', 'qalun', 'ibn_wardan', 'ibn_jammaz'}.contains(id))
         ...correctFalseFarsh(quran, data['variants'] as List),
       ...moveYaIdafa(quran, data['variants'] as List),
+      if (const {'duri_abuamr', 'susi'}.contains(id))
+        ...quietYaBeforeDamma(quran, data['variants'] as List),
     };
     file.writeAsStringSync(jsonEncode(data));
     stdout.writeln('$id: $counts');
@@ -274,4 +278,49 @@ Map<String, int> moveYaIdafa(Map quran, List variants) {
     count('ya al-idafa');
   }
   return counts;
+}
+
+/// The ten of the speaker's ya before a hamza with a damma (وَإِنِّيٓ أُعِيذُهَا),
+/// opened by Nafi' alone: Abu 'Amr's quiet ya told in ياءات الإضافة, its
+/// bayts «وَعَشْرٌ يَلِيهَا الْهَمْزُ بِالضَّمِّ مُشْكَلَا فَعَنْ نَافِعٍ فَافْتَحْ»
+/// beside it (the user, 2026-12-02).
+
+Map<String, int> quietYaBeforeDamma(Map quran, List variants) {
+  final words = {
+    for (final a in quran['ayahs'] as List)
+      '${a[0]}:${a[1]}': (a[4] as String).split(' '),
+  };
+  final rows = variants.cast<List>();
+  var n = 0;
+  for (final key in yaBeforeRaisedHamza) {
+    final [s, a, w] = key.split(':').map(int.parse).toList();
+    if (rows.any(
+      (v) =>
+          v[0] == s &&
+          v[1] == a &&
+          v[2] == w &&
+          v.length > 7 &&
+          v[7] == 'ya_idafa',
+    )) {
+      continue;
+    }
+    final at = rows.indexWhere(
+      (v) =>
+          (v[0] as int) * 1000000 + (v[1] as int) * 1000 + (v[2] as int) >
+          s * 1000000 + a * 1000 + w,
+    );
+    variants.insert(at < 0 ? variants.length : at, [
+      s,
+      a,
+      w,
+      1,
+      words['$s:$a']![w],
+      'u',
+      'بإسكان الياء',
+      'ya_idafa',
+      {'source': 'abuamr_book'},
+    ]);
+    n++;
+  }
+  return n == 0 ? {} : {'quiet ya before a damma': n};
 }
