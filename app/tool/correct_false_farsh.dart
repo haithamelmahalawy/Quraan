@@ -46,6 +46,12 @@ void main() {
               as List,
           id,
         ),
+        ...abuAmrKaayyin(
+          data['variants'] as List,
+          (jsonDecode(File('assets/data/qiraat/rawh.json').readAsStringSync())
+                  as Map)['variants']
+              as List,
+        ),
         ...abuAmrBihiSihr(
           data['variants'] as List,
           (jsonDecode(
@@ -517,5 +523,81 @@ Map<String, int> abuAmrYusuf(List variants, List qalun, String id) {
       }
     }
   }
+  // «إِنَّهُۥ» after «يَشَآءُ» and «ٱلۡفَحۡشَآءَ»: the ha with its damma and
+  // silah, as Hafs's, not stilled; al-Susi's big idgham into «هُوَ» of يوسف
+  // ١٠٠ beside it (the user, 2026-12-02).
+  for (final (s, a, w) in const [
+    (12, 24, 15),
+    (12, 100, 42),
+    (42, 27, 13),
+    (42, 51, 19),
+  ]) {
+    final v = at(s, a, w, (v) => v.length > 7 && v[7] == 'tasheel_pair');
+    final t = '${v?[4]}';
+    if (v != null && t.endsWith('هۡ')) {
+      v[4] = '${t.substring(0, t.length - 1)}ُۥ';
+      n++;
+    }
+  }
+  if (id == 'susi' &&
+      at(12, 100, 42, (v) => v.length > 7 && v[7] == 'idgham_kabir') == null) {
+    insert([
+      12,
+      100,
+      42,
+      2,
+      '',
+      'u',
+      'بالإدغام الكبير وصلاً',
+      'idgham_kabir',
+      {'source': 'abuamr_book', 'context': 'إِنَّهُۥ هُوَ'},
+    ]);
+  }
   return n == 0 ? {} : {'هود ويوسف': n};
+}
+
+/// «وَكَأَيِّن» stopped on its ya by the rasm, as Ya'qub's, for Abu 'Amr
+/// (the user, 2026-12-02): the stop by need or by test.
+Map<String, int> abuAmrKaayyin(List variants, List rawh) {
+  final rows = variants.cast<List>();
+  var n = 0;
+  for (final y in rawh.cast<List>()) {
+    if (y.length < 9 || y[7] != 'rasm_stop') continue;
+    final stopText = '${(y[8] as Map)['stopText']}';
+    if (!stopText.replaceAll(RegExp('[ً-ٰ]'), '').contains('كأي')) continue;
+    final had = rows.where(
+      (v) =>
+          v[0] == y[0] &&
+          v[1] == y[1] &&
+          v[2] == y[2] &&
+          v.length > 7 &&
+          v[7] == 'rasm_stop',
+    );
+    final row = [
+      ...y.take(8),
+      {
+        'source': 'abuamr_book',
+        'farshFrom': 'rawh',
+        'stopOnly': true,
+        'stopText': stopText,
+      },
+    ];
+    if (had.isNotEmpty) {
+      final v = had.first;
+      if (jsonEncode(v) == jsonEncode(row)) continue;
+      v
+        ..clear()
+        ..addAll(row);
+      n++;
+      continue;
+    }
+    final key = (y[0] as int) * 1000000 + (y[1] as int) * 1000 + (y[2] as int);
+    final i = rows.indexWhere(
+      (v) =>
+          (v[0] as int) * 1000000 + (v[1] as int) * 1000 + (v[2] as int) > key,
+    );
+    variants.insert(i < 0 ? variants.length : i, row);
+    n++;
+  }
+  return n == 0 ? {} : {'وكأين': n};
 }

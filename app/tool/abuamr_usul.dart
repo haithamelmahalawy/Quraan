@@ -497,7 +497,9 @@ Map<String, int> buildAbuAmrUsul(
   // ---- الهمزتان من كلمة: كقالون، بلا صلة ميم الجمع؛ لا «أرأيت» (يحققها
   // أبو عمرو كحفص)، ولا ما في الفرش (الاستفهام المكرر، أءشهدوا، أذهبتم).
   // والمفتوحة مع المضمومة بوجهين والإدخال المقدّم.
-  String noSilah(String t) => t.replaceAll('ُۥ', 'ۡ').replaceAll('ِۦ', 'ِ');
+  // Qalun's silah of the mim of the plural dropped; the ha's own kept
+  // («إِنَّهُۥ» of يوسف ١٠٠، the user, 2026-12-02).
+  String noSilah(String t) => t.replaceAll('مُۥ', 'مۡ');
   for (final v in sources.qalun) {
     if (v.length < 8 || v[7] != 'tasheel_word') continue;
     final ctx = v.length > 8 && v[8] is Map

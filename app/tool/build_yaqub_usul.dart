@@ -699,7 +699,7 @@ Map<String, int> buildYaqubUsul(Map quran, Map data, String id) {
         w,
         'rasm_stop',
         b.contains('كأين')
-            ? 'بالوقف على الياء دون النون'
+            ? 'بالوقف على الياء اضطرارًا أو اختبارًا'
             : 'بإثبات الألف وقفًا',
         29,
         stop: true,
