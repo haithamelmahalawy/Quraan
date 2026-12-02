@@ -487,7 +487,24 @@ class _MushafPageState extends State<MushafPage>
             '${item.stopOnly}:'
             '${item.text.replaceAll(RegExp('[ۖ-ۜ]'), '')}:'
             '${item.replacement}';
-        final existing = group.items.putIfAbsent(key, () => item);
+        var existing = group.items.putIfAbsent(key, () => item);
+        // Another place of the word read by other readers: told apart, not
+        // joined to it («إِنِّيَ» of الأنعام ١٤ for Nafi' and Abu Ja'far,
+        // of ١٥ for Ibn Kathir and Abu 'Amr too; the user, 2026-12-02).
+        // Nor one of its places joined to one of two (Warsh's «اِنِّيَ» of
+        // both, Qalun's of the first alone).
+        bool sameSpots(_UsulItem a, _UsulItem b) =>
+            a.spots.length == b.spots.length && a.spots.containsAll(b.spots);
+        if (existing != item &&
+            (!sameSpots(existing, item) ||
+                (existing.ayah, existing.word) != (item.ayah, item.word)) &&
+            !(existing.riwayat.length == item.riwayat.length &&
+                existing.riwayat.containsAll(item.riwayat))) {
+          existing = group.items.putIfAbsent(
+            '$key:${(item.spots.toList()..sort()).join(',')}',
+            () => item,
+          );
+        }
         if (existing != item) {
           // Another place read alike by the same readers (معًا، جميعًا).
           if ((existing.ayah, existing.word) != (item.ayah, item.word) &&
@@ -499,6 +516,9 @@ class _MushafPageState extends State<MushafPage>
           existing.readings.addAll(item.readings);
         }
       }
+    }
+    for (final g in merged.values) {
+      _splitByReaders(g, widget.quran);
     }
     // The verified readers: a chapter once, at its first word.
     final notesOf = <String, List<_UsulGroup>>{};
@@ -4424,6 +4444,11 @@ List<_UsulGroup> _usulNotes(
       }
     }
   }
+  // A word's places read by other readers told apart (the user,
+  // 2026-12-02).
+  for (final g in groups.values) {
+    _splitByReaders(g, quran);
+  }
   // Every usul: the chosen who read the word as Hafs, «بقية القراء», told
   // beside those who read it otherwise, by Hafs's way of the chapter
   // (وَٱلصَّٰبِـِٔينَ: «بقية القراء: إثبات الهمزة كحفص») (the user, 2026-12-01).
@@ -4807,10 +4832,13 @@ Widget _underlined(bool on, Color color, Widget child) => !on
 
 /// Whether [i]'s word is told in [g] more than once for one reader, by
 /// different rulings at different places (مُوسَىٰ - آية ٥١، مُوسَىٰ - آية ٥٣).
+String _anyAlif(String letters) => letters.replaceAll(RegExp('[أإآٱ]'), 'ا');
+
 bool _repeatedFor(_UsulGroup g, _UsulItem i) {
   final alike = [
-    for (final (o, _) in _together(g.items.values))
-      if (_lettersOf(o.text) == _lettersOf(i.text)) o,
+    for (final (o, _) in _together(_placesApart(g.items.values)))
+      // Warsh's «اِنِّيَ» after the naql one word with «إِنِّيَ».
+      if (_anyAlif(_lettersOf(o.text)) == _anyAlif(_lettersOf(i.text))) o,
   ];
   final seen = <String>{};
   for (final o in alike) {
@@ -5144,6 +5172,87 @@ List<(String, String?)> _haDamirNotes(List<Variant> readings) {
   return [
     for (final MapEntry(key: d, value: ids) in by.entries)
       (d, by.length > 1 ? readersAr(ids, const []) : null),
+  ];
+}
+
+/// [g]'s words whose places are read by other readers told apart, each by
+/// its own, not as one «(معًا)» of all of them («إِنِّيَ» of الأنعام ١٤ for
+/// Nafi' and Abu Ja'far, of ١٥ for Ibn Kathir and Abu 'Amr too; the user,
+/// 2026-12-02).
+void _splitByReaders(_UsulGroup g, QuranRepository quran) {
+  for (final MapEntry(:key, value: item) in [...g.items.entries]) {
+    if (item.spots.length < 2) continue;
+    final byPlace = <int, List<Variant>>{};
+    for (final v in item.readings) {
+      (byPlace[VariantRepository.key(v.surah, v.ayah, v.word)] ??= []).add(v);
+    }
+    final readers = {
+      for (final MapEntry(:key, :value) in byPlace.entries)
+        key: ({for (final v in value) v.riwayaId}.toList()..sort()).join('|'),
+    };
+    if (readers.values.toSet().length < 2) continue;
+    g.items.remove(key);
+    final alike = <String, _UsulItem>{};
+    for (final MapEntry(key: place, value: rows) in byPlace.entries) {
+      final first = rows.first;
+      final told = alike.putIfAbsent(
+        readers[place]!,
+        () => _UsulItem(
+          quran.ayah(first.surah, first.ayah),
+          first.word,
+          item.text,
+          item.stopOnly,
+          item.replacement,
+        ),
+      );
+      told.spots.add(place);
+      told.riwayat.addAll(rows.map((v) => v.riwayaId));
+      told.readings.addAll(rows);
+      told.ways.addAll(item.ways);
+    }
+    for (final MapEntry(key: who, value: told) in alike.entries) {
+      g.items['$key:$who'] = told;
+    }
+  }
+}
+
+/// [items], one told over several places parted into each place where
+/// another is told over only some of them: Warsh's «اِنِّيَ» of الأنعام ١٤
+/// and ١٥ joined to Qalun's of ١٤ alone, and to Ibn Kathir's of ١٥ (the
+/// user, 2026-12-02).
+List<_UsulItem> _placesApart(Iterable<_UsulItem> items) {
+  final all = items.toList();
+  bool partly(_UsulItem a, _UsulItem b) =>
+      a.spots.any(b.spots.contains) &&
+      !(a.spots.length == b.spots.length && a.spots.containsAll(b.spots));
+  return [
+    for (final i in all)
+      if (i.spots.length < 2 || !all.any((j) => j != i && partly(i, j)))
+        i
+      else
+        for (final spot in i.spots)
+          if (i.readings.where(
+                (v) => VariantRepository.key(v.surah, v.ayah, v.word) == spot,
+              )
+              case final rows when rows.isNotEmpty)
+            _UsulItem(
+                // Its ayah, as another item of that place has it.
+                [i.ayah, for (final j in all) j.ayah].firstWhere(
+                  (y) =>
+                      y.surah == rows.first.surah &&
+                      y.number == rows.first.ayah,
+                  orElse: () => i.ayah,
+                ),
+                rows.first.word,
+                i.text,
+                i.stopOnly,
+                i.replacement,
+              )
+              ..spots.clear()
+              ..spots.add(spot)
+              ..riwayat.addAll(rows.map((v) => v.riwayaId))
+              ..readings.addAll(rows)
+              ..ways.addAll(i.ways),
   ];
 }
 
@@ -7217,12 +7326,12 @@ class _UsulBox extends StatelessWidget {
     for (final g in of) {
       // One word of one face, however each reader's text writes it.
       final places = <String, (_UsulItem, Set<String>)>{};
-      for (final i in g.items.values) {
+      for (final i in _placesApart(g.items.values)) {
         final place = places.putIfAbsent(
           // One word for all who share it, the madd of one reader's text too
           // (\u0635\u0644\u0629 \u0645\u064a\u0645 \u0627\u0644\u062c\u0645\u0639 before a hamza: \u0648\u0631\u0634\u060c \u0642\u0627\u0644\u0648\u0646\u060c \u0627\u0628\u0646 \u0643\u062b\u064a\u0631\u060c \u0623\u0628\u0648 \u062c\u0639\u0641\u0631 in
           // one row, the user, 2026-12-01).
-          '${i.ayah.surah}:${i.ayah.number}:${i.word}:${i.stopOnly}:'
+          '${(i.spots.toList()..sort()).join(',')}:${i.stopOnly}:'
           // Hafs told beside (facesTold) never one with the reader's face.
           '${i.readings.every((v) => v.usulKind == toldBeside)}:'
           // Told by its wording: each wording a row of its own (\u0647\u064e\u0670\u0653\u0623\u064e\u0646\u062a\u064f\u0645\u06e1).
@@ -9017,8 +9126,7 @@ HameshEntry withAlike(
   String wordingOf(String id) => {
     for (var k = e.word; k < end; k++)
       for (final v in variants.at([id], e.ayah.surah, e.ayah.number, k))
-        if (!v.isUsul && !v.stopOnly && v.description.isNotEmpty)
-          v.description,
+        if (!v.isUsul && !v.stopOnly && v.description.isNotEmpty) v.description,
   }.join('، ');
   final shownWording = settings.displayed == null
       ? ''

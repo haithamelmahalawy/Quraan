@@ -41,6 +41,7 @@ void main() {
       ...jazaaKaffara(data['variants'] as List, id),
       ...nuwallihiQasr(data['variants'] as List, id),
       ...abuJafarNuwallih(data['variants'] as List, id),
+      ...inniOpenOnly(data['variants'] as List),
       if (const {'duri_abuamr', 'susi'}.contains(id)) ...{
         ...quietYaBeforeDamma(quran, data['variants'] as List),
         ...abuAmrBadia(data['variants'] as List),
@@ -323,6 +324,9 @@ Map<String, int> quietYaBeforeDamma(Map quran, List variants) {
   var n = 0;
   for (final key in yaBeforeRaisedHamza) {
     final [s, a, w] = key.split(':').map(int.parse).toList();
+    // «إِنِّيٓ أُمِرۡتُ» (الأنعام ١٤): its stilling not told (the user,
+    // 2026-12-02).
+    if (key == '6:14:13') continue;
     if (rows.any(
       (v) =>
           v[0] == s &&
@@ -778,4 +782,21 @@ Map<String, int> abuJafarNuwallih(List variants, String id) {
       [4, 115, 13, 1, 'نُوَلِّهۡ', 'f', 'بإسكان الهاء', ''],
     ]);
   return {'نوله': 1};
+}
+
+/// «إِنِّيٓ أُمِرۡتُ» and «إِنِّيٓ أَخَافُ» (الأنعام ١٤، ١٥): only those who
+/// open the ya told, those who still it as Hafs not (the user, 2026-12-02).
+Map<String, int> inniOpenOnly(List variants) {
+  final before = variants.length;
+  variants.removeWhere(
+    (v) =>
+        v is List &&
+        v[0] == 6 &&
+        ((v[1] == 14 && v[2] == 13) || (v[1] == 15 && v[2] == 1)) &&
+        v.length > 7 &&
+        v[7] == 'ya_idafa' &&
+        '${v[6]}'.contains('إسكان'),
+  );
+  final n = before - variants.length;
+  return n == 0 ? {} : {'إني أمرت، إني أخاف': n};
 }
