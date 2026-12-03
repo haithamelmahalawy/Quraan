@@ -159,7 +159,7 @@ class PdfExport {
         picture.dispose();
         if (raw == null) continue;
         final bytes = raw.buffer.asUint8List();
-        final jpeg = await Isolate.run(() => jpegOf(bytes, w, h));
+        final jpeg = await _jpegApart(bytes, w, h);
         await pdf.addPage(jpeg, w, h);
         done.value++;
       }
@@ -249,6 +249,13 @@ class PdfExport {
     return 'مصحف $shown - $what';
   }
 }
+
+/// [jpegOf] on another isolate. Its closure is built here, away from
+/// [PdfExport.export], so it carries only the bytes: a closure made inside
+/// export captured the whole context, the VariantRepository and its Future
+/// with it, and the isolate refused it as unsendable.
+Future<Uint8List> _jpegApart(Uint8List rgba, int w, int h) =>
+    Isolate.run(() => jpegOf(rgba, w, h));
 
 /// A page's picture, its RGBA bytes, as a JPEG.
 @visibleForTesting
