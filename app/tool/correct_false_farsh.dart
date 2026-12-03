@@ -85,6 +85,12 @@ void main() {
       ...fazaiYawmiidh(data['variants'] as List, id),
       ...yasduru(data['variants'] as List, id),
       ...abuAmrWayka(data['variants'] as List, id),
+      ...susiMaddAfterWasl(data['variants'] as List, id),
+      ...abuAmrAyatAnkabut(data['variants'] as List, id),
+      ...abuAmrLibnihi(data['variants'] as List, id),
+      ...tazzahharuna(data['variants'] as List, id),
+      ...abuAmrNabiyyuInna(data['variants'] as List, id),
+      ...turjiu(data['variants'] as List, id),
       if (const {'duri_abuamr', 'susi'}.contains(id)) ...{
         ...quietYaBeforeDamma(quran, data['variants'] as List),
         ...abuAmrBadia(data['variants'] as List),
@@ -2139,4 +2145,117 @@ Map<String, int> abuAmrWayka(List variants, String id) {
     n++;
   }
   return n == 0 ? {} : {'ويكأن': n};
+}
+
+/// Al-Susi's hamza after the hamzat al-wasl made a madd letter («قَالُواْ
+/// ٱوتِنَا»): the waw or ya without the sukun, as Abu Ja'far's (the user,
+/// 2026-12-03).
+Map<String, int> susiMaddAfterWasl(List variants, String id) {
+  if (id != 'susi') return {};
+  var n = 0;
+  for (final v in variants.cast<List>()) {
+    final text = '${v[4]}';
+    if (!RegExp('^ٱ[وي]ۡ').hasMatch(text)) continue;
+    v[4] = text.replaceFirst('ۡ', '');
+    n++;
+  }
+  return n == 0 ? {} : {'ٱوتنا': n};
+}
+
+/// «ءَايَٰتٞ» (العنكبوت ٥٠) read by Abu 'Amr as Hafs, the plural: no farsh
+/// (the user, 2026-12-03).
+Map<String, int> abuAmrAyatAnkabut(List variants, String id) {
+  if (id != 'duri_abuamr' && id != 'susi') return {};
+  final before = variants.length;
+  variants.removeWhere(
+    (v) => (v as List)[0] == 29 && v[1] == 50 && v[2] == 4,
+  );
+  final n = before - variants.length;
+  return n == 0 ? {} : {'ءايت': n};
+}
+
+/// «لِٱبۡنِهِۦ» (لقمان ١٣) read by Abu 'Amr as Hafs: no farsh (the user,
+/// 2026-12-03).
+Map<String, int> abuAmrLibnihi(List variants, String id) {
+  if (id != 'duri_abuamr' && id != 'susi') return {};
+  final before = variants.length;
+  variants.removeWhere(
+    (v) => (v as List)[0] == 31 && v[1] == 13 && v[2] == 3,
+  );
+  final n = before - variants.length;
+  return n == 0 ? {} : {'لابنه': n};
+}
+
+/// «تُظَٰهِرُونَ» (الأحزاب ٤) of Nafi', Ibn Kathir, Abu 'Amr and Ya'qub as Abu
+/// Ja'far's: «تَظَّهَّرُونَ», his description (the user, 2026-12-03).
+Map<String, int> tazzahharuna(List variants, String id) {
+  if (!const {
+    'qalun',
+    'warsh',
+    'bazzi',
+    'qunbul',
+    'duri_abuamr',
+    'susi',
+    'ruways',
+    'rawh',
+  }.contains(id)) {
+    return {};
+  }
+  const text = 'تَظَّهَّرُونَ',
+      how = 'بفتح التاء والظاء والهاء وبتشديد الظاء والهاء وحذف الألف';
+  var n = 0;
+  for (final v in variants.cast<List>()) {
+    if (v[0] != 33 || v[1] != 4 || v[2] != 12 || v[5] != 'f') continue;
+    if (v[4] == text && v[6] == how) continue;
+    v[4] = text;
+    v[6] = how;
+    if (v.length > 8 && v[8] is Map) {
+      (v[8] as Map)['farshFrom'] = 'ibn_wardan';
+    }
+    n++;
+  }
+  return n == 0 ? {} : {'تظهرون': n};
+}
+
+/// «ٱلنَّبِيُّ إِنَّآ» (الأحزاب ٤٥، ٥٠) of Abu 'Amr as Hafs: his «النبي» has
+/// no hamza, so no two hamzas of two words (the user, 2026-12-03).
+Map<String, int> abuAmrNabiyyuInna(List variants, String id) {
+  if (id != 'duri_abuamr' && id != 'susi') return {};
+  final before = variants.length;
+  variants.removeWhere(
+    (v) =>
+        (v as List)[0] == 33 &&
+        (v[1] == 45 || v[1] == 50) &&
+        v[2] == 2 &&
+        v.length > 7 &&
+        v[7] == 'tasheel_pair',
+  );
+  final n = before - variants.length;
+  return n == 0 ? {} : {'النبي إنا': n};
+}
+
+/// «تُرۡجِي» (الأحزاب ٥١) with the hamza: a farsh, Ibn Kathir's word and
+/// description for Abu 'Amr, Ibn 'Amir and Ya'qub too (the user, 2026-12-03).
+Map<String, int> turjiu(List variants, String id) {
+  if (!const {
+    'duri_abuamr',
+    'susi',
+    'hisham',
+    'ibn_dhakwan',
+    'ruways',
+    'rawh',
+  }.contains(id)) {
+    return {};
+  }
+  const text = 'تُرۡجِئُ', how = 'بإبدال الياء همزة مضمومة';
+  var n = 0;
+  for (final v in variants.cast<List>()) {
+    if (v[0] != 33 || v[1] != 51 || v[2] != 0 || v[5] == 'u') continue;
+    if (v[4] == text && v[5] == 'f' && v[6] == how) continue;
+    v[4] = text;
+    v[5] = 'f';
+    v[6] = how;
+    n++;
+  }
+  return n == 0 ? {} : {'ترجئ': n};
 }
