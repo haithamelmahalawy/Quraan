@@ -62,6 +62,10 @@ void main() {
       ...abuAmrThumr(data['variants'] as List, id),
       ...susiWaslKhulf(data['variants'] as List, id),
       ...ittabaa(data['variants'] as List, id),
+      ...abuAmrLiahaba(data['variants'] as List, id),
+      ...abuAmrKaf(data['variants'] as List, id),
+      ...manTahtaha(data['variants'] as List),
+      ...susiJiTa(data['variants'] as List, id),
       if (const {'duri_abuamr', 'susi'}.contains(id)) ...{
         ...quietYaBeforeDamma(quran, data['variants'] as List),
         ...abuAmrBadia(data['variants'] as List),
@@ -1441,4 +1445,98 @@ Map<String, int> ittabaa(List variants, String id) {
     n++;
   }
   return n == 0 ? {} : {'فاتبع': n};
+}
+
+/// Abu 'Amr's «لِأَهَبَ» (مريم ١٩) as Warsh's: Hafs's alif kept, the ya a
+/// circle in the hamza's place, one row «بإبدال الهمزة ياءً مفتوحة», not the
+/// plain ya of «لِيَهَبَ» (the user, 2026-12-03).
+Map<String, int> abuAmrLiahaba(List variants, String id) {
+  if (id != 'duri_abuamr' && id != 'susi') return {};
+  final rows = variants.cast<List>();
+  bool at(List v) => v[0] == 19 && v[1] == 19 && v[2] == 5;
+  if (rows.where(at).length == 1 &&
+      rows.firstWhere(at)[4] == 'لِأَهَبَ') {
+    return {};
+  }
+  final i = rows.indexWhere(at);
+  variants.removeWhere((v) => at(v as List));
+  variants.insert(i, [
+    19,
+    19,
+    5,
+    1,
+    'لِأَهَبَ',
+    'h',
+    'بإبدال الهمزة ياءً مفتوحة',
+    'ibdal_ya',
+    {'context': 'لِأَهَبَ', 'source': 'abuamr_book'},
+  ]);
+  return {'لأهب': 1};
+}
+
+/// Abu 'Amr's «كٓهيعٓصٓ» (مريم ١): the ha leaned, its dot under the ha alone,
+/// and the ya by two faces, coloured with no dot (a combining grapheme joiner
+/// marks it apart from Hafs's): «بإمالة الهاء، وله في الياء وجهان: الفتح
+/// والإمالة» (the user, 2026-12-03).
+Map<String, int> abuAmrKaf(List variants, String id) {
+  if (id != 'duri_abuamr' && id != 'susi') return {};
+  const text = 'كٓه۪ي\u034Fعٓصٓ';
+  const how = 'بإمالة الهاء، وله في الياء وجهان: الفتح والإمالة';
+  var n = 0;
+  for (final v in variants.cast<List>()) {
+    if (v[0] != 19 || v[1] != 1 || v[2] != 0 || v[5] != 'u') continue;
+    if (!'${v[6]}'.startsWith('بإمالة')) continue;
+    if (v[4] == text && v[6] == how) continue;
+    v[4] = text;
+    v[6] = how;
+    n++;
+  }
+  return n == 0 ? {} : {'كهيعص': n};
+}
+
+/// «مَن تَحۡتَهَآ» (مريم ٢٤) as Abu 'Amr's, for every reader of it: «مَن»
+/// «بفتح الميم», then «تَحۡتَهَآ» «بفتح التاء الثانية» (the user, 2026-12-03).
+Map<String, int> manTahtaha(List variants) {
+  final rows = variants.cast<List>();
+  bool at(List v, int w) =>
+      v[0] == 19 && v[1] == 24 && v[2] == w && v[5] == 'f';
+  final hasMan = rows.any((v) => at(v, 1) && '${v[4]}'.startsWith('مَن'));
+  if (!hasMan) return {};
+  var n = 0;
+  final i = rows.indexWhere((v) => at(v, 1));
+  final meta = rows[i].length > 8 ? rows[i][8] : null;
+  final want = [
+    [19, 24, 1, 1, 'مَن', 'f', 'بفتح الميم', '', ?meta],
+    [19, 24, 2, 1, 'تَحۡتَهَآ', 'f', 'بفتح التاء الثانية', '', ?meta],
+  ];
+  final have = rows.where((v) => at(v, 1) || at(v, 2)).toList();
+  if (jsonEncode(have) == jsonEncode(want)) return {};
+  variants.removeWhere((v) => at(v as List, 1) || at(v, 2));
+  variants.insertAll(i.clamp(0, variants.length), want);
+  n++;
+  return {'تحتها': n};
+}
+
+/// al-Susi's «جِيت شَّيۡـًٔا» (مريم ٢٧): the ta bare, merged by the big
+/// idgham, «وجهان، والراجح الإدغام» beside it in the band (the user,
+/// 2026-12-03).
+Map<String, int> susiJiTa(List variants, String id) {
+  if (id != 'susi') return {};
+  var n = 0;
+  for (final v in variants.cast<List>()) {
+    if (v[0] != 19 || v[1] != 27 || v[2] != 7) continue;
+    if (v.length > 7 && v[7] == 'ibdal_single' && v[4] != 'جِيت') {
+      v[4] = 'جِيت';
+      n++;
+    }
+    if (v.length > 8 && v[7] == 'idgham_kabir') {
+      final meta = v[8] as Map;
+      const note = 'وجهان، والراجح الإدغام';
+      if (meta['bandNote'] != note) {
+        meta['bandNote'] = note;
+        n++;
+      }
+    }
+  }
+  return n == 0 ? {} : {'جئت شيئا': n};
 }

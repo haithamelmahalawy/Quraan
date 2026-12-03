@@ -2513,7 +2513,13 @@ class _MushafPageState extends State<MushafPage>
       if (signed.length != letters.length) return const [];
       return [
         for (final (i, l) in signed.indexed)
-          if (l.contains(imalaSign) || l.contains(taqlilSign)) i,
+          if (l.contains(imalaSign) || l.contains(taqlilSign))
+            i
+          // A letter leaned by one face of two, coloured with no dot: the
+          // combining grapheme joiner after it (كٓهي͏عٓصٓ's ya, Abu 'Amr; the
+          // user, 2026-12-03).
+          else if (i > 0 && l.contains('͏'))
+            i - 1,
       ];
     }
 
@@ -2776,7 +2782,7 @@ class _MushafPageState extends State<MushafPage>
             : araayta
             ? (second >= 0 ? second : at((l) => l.contains('ٰ')))
             // لِأَهَبَ: its hamza is within the word, the lam left alone.
-            : v.riwayaId == 'warsh' &&
+            : const {'warsh', 'duri_abuamr', 'susi'}.contains(v.riwayaId) &&
                   v.description == 'بإبدال الهمزة ياءً مفتوحة'
             ? _hamzaLetter(ayah.words[w])
             : v.rule == 'ibdal_waw' ||
@@ -4921,6 +4927,17 @@ Iterable<Variant> facesTold(
             v.riwayaId,
     });
     if (missing.isEmpty) continue;
+    // «كٓهيعٓصٓ ذِّكۡرُ» (مريم ١-٢): Hafs's izhar told after the idgham's readers,
+    // «(أبو عمرو)، ولحفص الإظهار», not a reader of the row (the user,
+    // 2026-12-03).
+    if (rule == 'idgham_saghir' &&
+        ayah.surah == 19 &&
+        ayah.number <= 2 &&
+        w == 0 &&
+        missing.contains(hafsId)) {
+      missing.remove(hafsId);
+      if (missing.isEmpty) continue;
+    }
     // Those without a row read as Hafs: told only where one with a row
     // reads otherwise (Ya'qub's «إِنِّيٓ» quiet as Hafs's is no difference).
     final String note;
@@ -7984,7 +8001,14 @@ class _UsulBox extends StatelessWidget {
         // والهمزة وقفًا، بإمالة الهمزة فقط وقفًا), by each reader if they differ.
         if (!i.readings.any((v) => v.rule == 'ayah_count') &&
             (_openingLetters(i.ayah, i.word) || _leanedLettersTold(i)))
-          for (final (d, readers) in _descriptionsOf(i.readings))
+          for (final (d, readers) in _descriptionsOf([
+            // The idgham told under its own chapter, not again here (كٓهيعٓصٓ
+            // ذِّكۡرُ, the user, 2026-12-03).
+            for (final v in i.readings)
+              if (g.label != 'الإدغام' ||
+                  (v.rule != 'idgham_saghir' && v.usulKind != toldBeside))
+                v,
+          ]))
             // «بالإمالة» alone says no more than the chapter (حمٓ, the user,
             // 2026-11-16).
             if (!(d == 'بالإمالة' && readers == null))
@@ -8003,9 +8027,18 @@ class _UsulBox extends StatelessWidget {
                 v,
           ]))
             Text(
-              readers == null ? ' ($d)' : ' ($d: $readers)',
+              readers == null ? ' ($d)' : ' ($d) ($readers)',
               style: TextStyle(fontSize: 9 * scale, color: g.color),
             ),
+        if (g.label == 'الإدغام' &&
+            i.ayah.surah == 19 &&
+            i.ayah.number <= 2 &&
+            i.word == 0 &&
+            i.readings.any((v) => v.rule == 'idgham_saghir'))
+          Text(
+            ' (${readersAr({for (final v in i.readings) if (v.rule == 'idgham_saghir') v.riwayaId}.toList(), const [])})، ولحفص الإظهار',
+            style: TextStyle(fontSize: 9 * scale, color: g.color),
+          ),
         // A naql told in words of its own (مِنِ ٱجۡلِ، مِلُ), not the bare rule.
         for (final d in {
           for (final v in i.readings)
@@ -8042,7 +8075,15 @@ class _UsulBox extends StatelessWidget {
               v.bandNote,
         })
           Text(
-            ' (${_susiWithDuri(d, i) ?? _khulfOf(d, i)})',
+            // Hafs's izhar beside the idgham told of the others: «(أبو عمرو)،
+            // ولحفص الإظهار» (كٓهيعٓصٓ ذِّكۡرُ, the user, 2026-12-03).
+            g.label == 'الإدغام' &&
+                    d == 'بالإظهار' &&
+                    i.readings
+                        .where((v) => v.bandNote == d)
+                        .every((v) => v.riwayaId == hafsId)
+                ? '، ولحفص الإظهار'
+                : ' (${_susiWithDuri(d, i) ?? _khulfOf(d, i)})',
             style: TextStyle(fontSize: 9 * scale, color: g.color),
           ),
         // The ha of the pronoun with the damma: in joining only where the
