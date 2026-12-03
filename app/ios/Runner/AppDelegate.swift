@@ -21,6 +21,24 @@ import UIKit
     let channel = FlutterMethodChannel(
       name: "qiraat/report", binaryMessenger: registrar.messenger())
     channel.setMethodCallHandler { call, result in
+      // The mushaf's PDF: by the system's share sheet, where WhatsApp,
+      // Telegram, Facebook, mail and «حفظ في الملفات» stand; the apps can't
+      // be listed on iOS, so the app's own sheet is skipped (the user,
+      // 2026-12-03).
+      if call.method == "share" || call.method == "saveDownload" {
+        guard let args = call.arguments as? [String: Any],
+          let path = args["path"] as? String,
+          let root = UIApplication.shared.connectedScenes
+            .compactMap({ ($0 as? UIWindowScene)?.keyWindow?.rootViewController })
+            .first
+        else {
+          result(call.method == "share" ? false : nil)
+          return
+        }
+        AppDelegate.share([URL(fileURLWithPath: path)], from: root, then: nil)
+        result(call.method == "share" ? true : "الملفات")
+        return
+      }
       guard call.method == "whatsapp",
         let args = call.arguments as? [String: Any]
       else {

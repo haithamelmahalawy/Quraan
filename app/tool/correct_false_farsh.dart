@@ -91,6 +91,12 @@ void main() {
       ...tazzahharuna(data['variants'] as List, id),
       ...abuAmrNabiyyuInna(data['variants'] as List, id),
       ...turjiu(data['variants'] as List, id),
+      ...susiMinsatahu(data['variants'] as List, id),
+      ...abuAmrQadSadaqa(data['variants'] as List, id),
+      ...abuAmrMunfasilQasr(data['variants'] as List, id),
+      ...tanaush(data['variants'] as List, id),
+      ...abuAmrYujza(data['variants'] as List, id),
+      ...yakhissimuna(data['variants'] as List, id),
       if (const {'duri_abuamr', 'susi'}.contains(id)) ...{
         ...quietYaBeforeDamma(quran, data['variants'] as List),
         ...abuAmrBadia(data['variants'] as List),
@@ -1579,6 +1585,10 @@ Map<String, int> susiLiibadatihi(List variants, String id) {
     (19, 65, 7, 'لِعِبَٰدَتِهِۦ هَلۡ', false),
     (20, 11, 2, 'نُودِيَ يَٰمُوسَىٰٓ', false),
     (22, 38, 2, 'يَدۡفَعُ عَنِ', true),
+    // «نَقُول لِّلۡمَلَٰٓئِكَةِ» (سبأ ٤٠) (the user, 2026-12-03).
+    (34, 40, 4, 'يَقُولُ لِلۡمَلَٰٓئِكَةِ', true),
+    // «غَفَر لِّي» (يس ٢٧) (the user, 2026-12-03).
+    (36, 27, 1, 'غَفَرَ لِي', true),
   ]) {
     bool at(List v) => v[0] == s && v[1] == a && v[2] == w;
     final before = variants.length;
@@ -2258,4 +2268,107 @@ Map<String, int> turjiu(List variants, String id) {
     n++;
   }
   return n == 0 ? {} : {'ترجئ': n};
+}
+
+/// «مِنسَأَتَهُۥ» (سبأ ١٤) with its hamza an alif for al-Susi as al-Duri: Abu
+/// 'Amr's whole, «وَأَبْدِلْهُ إِذْ حَلَا» (the user, 2026-12-03).
+Map<String, int> susiMinsatahu(List variants, String id) {
+  if (id != 'susi') return {};
+  bool at(List v) => v[0] == 34 && v[1] == 14 && v[2] == 12;
+  if (variants.cast<List>().any(at)) return {};
+  var i = variants.indexWhere(
+    (v) =>
+        (v as List)[0] > 34 ||
+        v[0] == 34 && (v[1] > 14 || v[1] == 14 && v[2] > 12),
+  );
+  if (i < 0) i = variants.length;
+  variants.insert(i, [
+    34,
+    14,
+    12,
+    1,
+    'مِنسَاتَهُۥۖ',
+    'h',
+    'بإبدال الهمزة ألفًا',
+    'ibdal_single',
+    {'source': 'abuamr_book', 'farshFrom': 'ibn_wardan'},
+  ]);
+  return {'منساته': 1};
+}
+
+/// Abu 'Amr's «وَلَقَد صَّدَقَ» (سبأ ٢٠): the dal merged into the sad, his own
+/// dal light, not al-Kisa'i's «صَّدَّقَ» (the user, 2026-12-03).
+Map<String, int> abuAmrQadSadaqa(List variants, String id) {
+  if (id != 'duri_abuamr' && id != 'susi') return {};
+  var n = 0;
+  for (final v in variants.cast<List>()) {
+    if (v[0] != 34 || v[1] != 20 || v[2] != 0 || v[7] != 'idgham_saghir') {
+      continue;
+    }
+    if (v[4] == 'وَلَقَد صَّدَقَ') continue;
+    v[4] = 'وَلَقَد صَّدَقَ';
+    n++;
+  }
+  return n == 0 ? {} : {'صدق': n};
+}
+
+/// Abu 'Amr's separated madd short: no madd sign on a word's last madd letter
+/// (السوسي «تَامُرُونَنَا»، سبأ ٣٣; «تَمۡشِي»، طه ٤٠), the joined letters of
+/// «كٓهيعٓصٓ» kept (the user, 2026-12-03).
+Map<String, int> abuAmrMunfasilQasr(List variants, String id) {
+  if (id != 'duri_abuamr' && id != 'susi') return {};
+  final end = RegExp('([اىيوۥۦ][ً-ْٰ۪۬ٙ]*)ٓ([ۖ-ۜ]?)\$');
+  var n = 0;
+  for (final v in variants.cast<List>()) {
+    final text = '${v[4]}';
+    if (!end.hasMatch(text) || '${v[6]}'.contains('مد')) continue;
+    v[4] = text.replaceFirstMapped(end, (m) => '${m[1]}${m[2]}');
+    n++;
+  }
+  return n == 0 ? {} : {'المنفصل': n};
+}
+
+/// «ٱلتَّنَاوُشُ» (سبأ ٥٢) with its hamza: a farsh as Shu'ba's for Abu 'Amr,
+/// Hamza, al-Kisa'i and Khalaf too, never under زيادة الهمزة (the user,
+/// 2026-12-03).
+Map<String, int> tanaush(List variants, String id) {
+  var n = 0;
+  for (final v in variants.cast<List>()) {
+    if (v[0] != 34 || v[1] != 52 || v[2] != 5 || v[5] != 'h') continue;
+    if (!'${v[6]}'.startsWith('بالهمز')) continue;
+    v[5] = 'f';
+    n++;
+  }
+  return n == 0 ? {} : {'التناوش': n};
+}
+
+/// Abu 'Amr's «يُجۡزَىٰ» (فاطر ٣٦): «بالياء وضمها وفتح الزاي وإبدال الياء الأخيرة ألفًا
+/// مقصورة» (the user, 2026-12-03).
+Map<String, int> abuAmrYujza(List variants, String id) {
+  if (id != 'duri_abuamr' && id != 'susi') return {};
+  const how = 'بالياء وضمها وفتح الزاي وإبدال الياء الأخيرة ألفًا مقصورة';
+  var n = 0;
+  for (final v in variants.cast<List>()) {
+    if (v[0] != 35 || v[1] != 36 || v[2] != 15 || v[5] != 'f') continue;
+    if (v[6] == how) continue;
+    v[6] = how;
+    n++;
+  }
+  return n == 0 ? {} : {'يجزى': n};
+}
+
+/// «يَخِصِّمُونَ» (يس ٤٩) of Qalun and Abu 'Amr: Abu 'Amr's word, «باختلاس فتح
+/// الخاء» (the user, 2026-12-03).
+Map<String, int> yakhissimuna(List variants, String id) {
+  if (!const {'qalun', 'duri_abuamr', 'susi'}.contains(id)) return {};
+  const text = 'يَخ۬صِّمُونَ', how = 'باختلاس فتح الخاء';
+  var n = 0;
+  for (final v in variants.cast<List>()) {
+    if (v[0] != 36 || v[1] != 49 || v[2] != 7 || v[5] != 'f') continue;
+    if (v[4] == text && v[6] == how) continue;
+    v[4] = text;
+    v[6] = how;
+    n++;
+  }
+  return n == 0 ? {} : {'يخصمون': n};
 }

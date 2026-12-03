@@ -232,6 +232,21 @@ void main() {
     await t.pump();
     await t.pump();
     expect(calls, ['shareTargets', 'share', 'shareTargets', 'share', 'saveDownload']);
+    // None listed (iOS): the system's sheet at once, no sheet of the app's.
+    calls.clear();
+    shared.clear();
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('qiraat/report'),
+      (c) async {
+        calls.add(c.method);
+        if (c.method == 'shareTargets') throw MissingPluginException();
+        return true;
+      },
+    );
+    await t.tap(find.byKey(const ValueKey('pdf-view-share')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('pdf-share-sheet')), findsNothing);
+    expect(calls, ['shareTargets', 'share']);
     expect(find.textContaining('Download/مصحف القراءات'), findsOneWidget);
     await t.pumpWidget(const SizedBox());
     await t.runAsync(

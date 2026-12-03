@@ -217,7 +217,8 @@ void tanawush() {
                       as Map)['variants']
                   as List)
               .singleWhere(
-                (r) => r[0] == 34 && r[1] == 52 && r[2] == 5 && r[5] == 'h',
+                // A farsh as Shu'ba's (the user, 2026-12-03).
+                (r) => r[0] == 34 && r[1] == 52 && r[2] == 5 && r[5] == 'f',
               );
       expect(r[6], 'بالهمز مع المد المتصل', reason: id);
       final ref = m.referenceOf(
@@ -228,7 +229,7 @@ void tanawush() {
           word: 5,
           count: 1,
           text: r[4] as String,
-          kind: VariantKind.hamza,
+          kind: VariantKind.farsh,
           description: r[6] as String,
         ),
         'ٱلتَّنَاوُشُ',

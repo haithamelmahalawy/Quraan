@@ -64,6 +64,13 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
   Future<void> _share() async {
     final targets = await PdfExport.shareTargets();
     if (!mounted) return;
+    // None listed (iOS, which lists no apps): the system's own sheet at once,
+    // WhatsApp, Telegram and the rest in it (the user, 2026-12-03).
+    if (targets.isEmpty) {
+      final failed = await PdfExport.share(widget.file, widget.title);
+      if (failed != null && mounted) _tell(failed);
+      return;
+    }
     final chosen = await showModalBottomSheet<_Choice>(
       context: context,
       backgroundColor: MushafColors.paper,
@@ -157,7 +164,13 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
   Future<void> _save() async {
     final (at, failed) = await PdfExport.save(widget.file);
     if (!mounted) return;
-    _tell(failed ?? 'حُفظ الملف في: $at');
+    // iOS keeps it by the system's sheet, «حفظ في الملفات» in it.
+    _tell(
+      failed ??
+          (Platform.isIOS
+              ? 'اختر «حفظ في الملفات» من القائمة'
+              : 'حُفظ الملف في: $at'),
+    );
   }
 
   @override
