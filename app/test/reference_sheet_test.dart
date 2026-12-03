@@ -36,7 +36,13 @@ void main() {
     rule: rule,
   );
 
-  Future<void> show(WidgetTester tester, Variant v, String word) async {
+  Future<void> show(
+    WidgetTester tester,
+    Variant v,
+    String word, {
+    String? hafs,
+    int surah = 2,
+  }) async {
     tester.view.physicalSize = const Size(900, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -53,7 +59,8 @@ void main() {
               child: ReferenceSheet(
                 readings: [v],
                 word: word,
-                surah: 2,
+                hafs: hafs,
+                surah: surah,
                 surahNames: surahs,
               ),
             ),
@@ -66,6 +73,30 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  // Tapped in the hamesh with Qalun shown: its «تُوقِدُونَ» on the page,
+  // the evidence found by Hafs's «يُوقِدُونَ», boxed under «الدليل» as from
+  // the mushaf, not the whole bayt red (the user, 2026-12-03).
+  testWidgets("the shown riwaya's word boxed by Hafs's", (tester) async {
+    await show(
+      tester,
+      Variant(
+        riwayaId: 'qalun',
+        surah: 13,
+        ayah: 17,
+        word: 12,
+        count: 1,
+        text: 'تُوقِدُونَ',
+        kind: VariantKind.farsh,
+        description: 'بالتاء',
+      ),
+      'تُوقِدُونَ',
+      hafs: 'يُوقِدُونَ',
+      surah: 13,
+    );
+    expect(find.text('الدليل'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('book proof first; remaining chapter opens and collapses', (
     tester,

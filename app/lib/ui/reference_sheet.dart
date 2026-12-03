@@ -21,6 +21,7 @@ class ReferenceSheet extends StatelessWidget {
     required this.surah,
     required this.surahNames,
     this.after = const [],
+    this.hafs,
   });
 
   final List<Variant> readings;
@@ -30,6 +31,11 @@ class ReferenceSheet extends StatelessWidget {
 
   /// The word as shown on the page.
   final String word;
+
+  /// Hafs's words there, the evidence found by them: the riwaya shown in
+  /// Hafs's place (تُوقِدُونَ) names none of the bayt's keys (يوقدون), its
+  /// whole bayt red with no box (the user, 2026-12-03). [word] when null.
+  final String? hafs;
   final int surah;
   final List<String> surahNames;
 
@@ -40,6 +46,7 @@ class ReferenceSheet extends StatelessWidget {
     required int surah,
     required List<String> surahNames,
     List<String> after = const [],
+    String? hafs,
   }) => showModalBottomSheet(
     context: context,
     isScrollControlled: true,
@@ -57,6 +64,7 @@ class ReferenceSheet extends StatelessWidget {
           surah: surah,
           surahNames: surahNames,
           after: after,
+          hafs: hafs,
         ),
       ),
     ),
@@ -79,7 +87,7 @@ class ReferenceSheet extends StatelessWidget {
       const SizedBox(height: 4),
       ReadingReferences(
         readings: readings,
-        word: word,
+        word: hafs ?? word,
         surah: surah,
         surahNames: surahNames,
         after: after,

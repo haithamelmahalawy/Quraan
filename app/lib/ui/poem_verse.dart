@@ -64,13 +64,21 @@ class _PoemVerseState extends State<PoemVerse> {
     ];
     final span = cue == null
         ? null
-        : reviewedSpan(evidence, words.length, cue, description) ??
+        : reviewedSpan(
+                evidence,
+                words.length,
+                withNext(cue, after),
+                description,
+              ) ??
               citedSpan([for (final (_, w) in words) w], cue, after);
     const red = Color(0xFFC62828);
     const bold = TextStyle(fontWeight: FontWeight.bold, color: red);
     // Evidence from within the bayt: in a box, «الدليل» and a hand pointing
-    // at it above (the user, 2026-12-01).
-    final boxed = span != null && (span.$1 > 0 || span.$2 < words.length);
+    // at it above (the user, 2026-12-01); the whole bayt too, not red alone
+    // (رسلهم، إبراهيم ٩, the user, 2026-12-03).
+    final boxed =
+        span != null &&
+        !plainEvidence(evidence, withNext(cue ?? '', after), description);
     Widget half(int h) {
       final own = [
         for (final (i, (at, w)) in words.indexed)
@@ -355,13 +363,43 @@ bool _names(String w, String core) {
   return null;
 }
 
+/// Whether the entry [evidence] gives [cue] is told plain: a key marked
+/// «!», its bayt all red with no box, «الدليل» nor hand (تَنَزَّلُ
+/// ٱلۡمَلَٰٓئِكَةُ, الحجر ٨, its three bayts; the user, 2026-12-03).
+bool plainEvidence(
+  List<EvidenceSpan>? evidence,
+  String cue,
+  String description,
+) {
+  if (evidence == null) return false;
+  for (final e in evidence) {
+    if (e.keys.any((k) => k != '*' && _keyNames(k, cue, description))) {
+      return e.keys.any((k) => k.startsWith('!'));
+    }
+  }
+  return false;
+}
+
+/// [cue] with the Quran's word after it, marked «>», for a «>» key.
+String withNext(String cue, List<String> after) =>
+    after.isEmpty ? cue : '$cue >${after.first}';
+
 /// Whether an evidence entry's [key] names a word of [cue], or its «~»
-/// fragment is in the reading's [description].
+/// fragment is in the reading's [description]; a «!» before it marks the
+/// entry plain ([plainEvidence]).
 bool _keyNames(String key, String cue, String description) {
+  if (key.startsWith('!')) key = key.substring(1);
   if (key.startsWith('~')) return description.contains(key.substring(1));
+  final words = cue.split(' ');
+  // «>» the Quran's word after the cited one, the same: «نُوحِيٓ إِلَيۡهِ»
+  // (الأنبياء ٢٥) apart from «إِلَيۡهِمۡ» (the user, 2026-12-03).
+  if (key.startsWith('>')) {
+    final k = _plain(key.substring(1));
+    return words.any((w) => w.startsWith('>') && _plain(w.substring(1)) == k);
+  }
   final k = _plain(key);
   if (k.isEmpty) return false;
-  return cue.split(' ').any((w) {
+  return words.where((w) => !w.startsWith('>')).any((w) {
     final p = _plain(w);
     // A short key, the word itself after its «و» or «ف» (أَن، وَأَن).
     if (k.length < 3) {
@@ -395,10 +433,12 @@ bool _keyNames(String key, String cue, String description) {
   final own =
       evidence != null &&
       evidence.any(
-        (e) => e.keys.any((k) => k != '*' && _keyNames(k, cue, description)),
+        (e) => e.keys.any(
+          (k) => k != '*' && _keyNames(k, withNext(cue, after), description),
+        ),
       );
   final span =
-      reviewedSpan(evidence, words.length, cue, description) ??
+      reviewedSpan(evidence, words.length, withNext(cue, after), description) ??
       citedSpan(words, cue, after);
   return (
     words: span == null ? words : words.sublist(span.$1, span.$2),

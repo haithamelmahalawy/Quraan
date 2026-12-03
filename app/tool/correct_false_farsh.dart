@@ -46,6 +46,22 @@ void main() {
       ...inniOpenOnly(data['variants'] as List),
       ...kufuwanFarsh(data['variants'] as List, id),
       ...istifhamWays(quran, data['variants'] as List),
+      ...alKafirSingular(data['variants'] as List, id),
+      ...yashaAlam(data['variants'] as List, id),
+      ...tanazzalu(data['variants'] as List, id),
+      ...yunzilu(data['variants'] as List),
+      ...abuAmrNujuma(data['variants'] as List, id),
+      ...susiFahuwa(data['variants'] as List, id),
+      ...abuAmrBuyut(data['variants'] as List, id),
+      ...zaAnikum(data['variants'] as List),
+      ...abuAmrYattakhidhu(data['variants'] as List, id),
+      ...abuAmrNaa(data['variants'] as List, id),
+      ...abuAmrIwajan(data['variants'] as List, id),
+      ...tahsibuhum(data['variants'] as List),
+      ...yaZaidaWasl(data['variants'] as List, id),
+      ...abuAmrThumr(data['variants'] as List, id),
+      ...susiWaslKhulf(data['variants'] as List, id),
+      ...ittabaa(data['variants'] as List, id),
       if (const {'duri_abuamr', 'susi'}.contains(id)) ...{
         ...quietYaBeforeDamma(quran, data['variants'] as List),
         ...abuAmrBadia(data['variants'] as List),
@@ -922,4 +938,507 @@ Map<String, int> istifhamWays(Map quran, List variants) {
     }
   }
   return n == 0 ? {} : {'الاستفهام المكرر': n};
+}
+
+/// «ٱلۡكَٰفِرُ» (الرعد ٤٢) of those who read it in the singular: «بفتح الكاف
+/// ونقل المد بعد الكاف ثم كسر الفاء (بالإفراد)»; al-Susi's ra bare, merged
+/// into «لِّمَنۡ» by the big idgham. Al-Susi's big idgham in «تَأَذَّن
+/// رَّبُّكُمۡ» (إبراهيم ٧) too (the user, 2026-12-03).
+Map<String, int> alKafirSingular(List variants, String id) {
+  const readers = {
+    'qalun',
+    'warsh',
+    'bazzi',
+    'qunbul',
+    'ibn_wardan',
+    'ibn_jammaz',
+    'duri_abuamr',
+    'susi',
+  };
+  if (!readers.contains(id)) return {};
+  const how = 'بفتح الكاف ونقل المد بعد الكاف ثم كسر الفاء (بالإفراد)';
+  final rows = variants.cast<List>();
+  var n = 0;
+  for (final v in rows) {
+    if (v[0] != 13 || v[1] != 42 || v[2] != 14 || v[5] != 'f') continue;
+    if (v[6] != how) {
+      v[6] = how;
+      n++;
+    }
+    if (id == 'susi' && v[4] != 'ٱلۡكَٰفِر') {
+      v[4] = 'ٱلۡكَٰفِر';
+      n++;
+    }
+  }
+  if (id == 'susi') {
+    for (final (s, a, w, context) in const [
+      (13, 42, 14, 'ٱلۡكُفَّٰرُ لِمَنۡ'),
+      (14, 7, 1, 'تَأَذَّنَ رَبُّكُمۡ'),
+    ]) {
+      if (rows.any(
+        (v) =>
+            v[0] == s &&
+            v[1] == a &&
+            v[2] == w &&
+            v.length > 7 &&
+            v[7] == 'idgham_kabir',
+      )) {
+        continue;
+      }
+      final row = [
+        s,
+        a,
+        w,
+        2,
+        '',
+        'u',
+        'بالإدغام الكبير وصلاً',
+        'idgham_kabir',
+        {'source': 'abuamr_book', 'context': context},
+      ];
+      final at = rows.indexWhere(
+        (v) =>
+            (v[0] as int) * 1000000 + (v[1] as int) * 1000 + (v[2] as int) >
+            s * 1000000 + a * 1000 + w,
+      );
+      variants.insert(at < 0 ? variants.length : at, row);
+      n++;
+    }
+  }
+  return n == 0 ? {} : {'الكافر': n};
+}
+
+/// «يَشَآءُ ۝ أَلَمۡ» (إبراهيم ٢٧-٢٨): the two hamzas of two words, the first
+/// with the damma, the second turned to a pure waw in the wasl, as its
+/// sisters (ٱلسُّفَهَآءُ أَلَآ); not «بتخفيف الهمزة وإسكان اللام» (the user,
+/// 2026-12-03).
+Map<String, int> yashaAlam(List variants, String id) {
+  const readers = {
+    'qalun',
+    'bazzi',
+    'qunbul',
+    'duri_abuamr',
+    'susi',
+    'ibn_wardan',
+    'ibn_jammaz',
+  };
+  if (!readers.contains(id)) return {};
+  const how = 'بإبدال الهمزة الثانية واوًا خالصة وصلاً';
+  var n = 0;
+  for (final v in variants.cast<List>()) {
+    if (v[0] != 14 || v[1] != 28 || v[2] != 0) continue;
+    if (v.length > 7 && v[7] == 'ibdal_waw' && v[6] == how) continue;
+    final source = v.length > 8 ? (v[8] as Map)['source'] : null;
+    v
+      ..length = 9
+      ..[4] = 'أَلَمۡ'
+      ..[5] = 'h'
+      ..[6] = how
+      ..[7] = 'ibdal_waw'
+      ..[8] = {
+        'context': 'يَشَآءُ أَلَمۡ',
+        'ways': ['إبدال الهمزة الثانية واوًا خالصة وصلاً'],
+        'source': ?source,
+      };
+    n++;
+  }
+  return n == 0 ? {} : {'يشاء ألم': n};
+}
+
+/// «تَنَزَّلُ ٱلۡمَلَٰٓئِكَةُ» (الحجر ٨) of those who read it so, one farsh
+/// for each word as Qalun's: «بإبدال النون الأولى تاءً مفتوحة، وفتح الزاي»,
+/// then «بضم التاء» (the user, 2026-12-03). Not al-Bazzi's «تَّنَزَّلُ» nor
+/// Shu'ba's «تُنَزَّلُ».
+Map<String, int> tanazzalu(List variants, String id) {
+  const readers = {
+    'qalun',
+    'warsh',
+    'qunbul',
+    'duri_abuamr',
+    'susi',
+    'hisham',
+    'ibn_dhakwan',
+    'ibn_wardan',
+    'ibn_jammaz',
+    'rawh',
+    'ruways',
+  };
+  if (!readers.contains(id)) return {};
+  const how = 'بإبدال النون الأولى تاءً مفتوحة، وفتح الزاي';
+  final rows = variants.cast<List>();
+  var n = 0;
+  final at = rows.indexWhere(
+    (v) => v[0] == 15 && v[1] == 8 && v[2] == 1 && v[5] == 'f',
+  );
+  if (at < 0) return {};
+  final v = rows[at];
+  if (v[3] == 2) {
+    v[3] = 1;
+    v[4] = '${v[4]}'.split(' ')[0];
+    // Its vocalised source as the row: the first word alone.
+    if (v.length > 8 && (v[8] as Map)['vocalizationSource'] is String) {
+      (v[8] as Map)['vocalizationSource'] =
+          '${(v[8] as Map)['vocalizationSource']}'.split(' ')[0];
+    }
+    variants.insert(at + 1, [
+      15,
+      8,
+      2,
+      1,
+      'ٱلۡمَلَٰٓئِكَةُ',
+      'f',
+      'بضم التاء',
+      '',
+      if (v.length > 8) {'source': (v[8] as Map)['source']}..removeWhere(
+        (_, s) => s == null,
+      ),
+    ]);
+    n++;
+  }
+  if (v[6] != how) {
+    v[6] = how;
+    n++;
+  }
+  return n == 0 ? {} : {'تنزل': n};
+}
+
+/// «يُنزِلُ» (النحل ٢) told «بإسكان النون وتخفيف الزاي» alone, as Ibn
+/// Kathir's, for every reader of it (the user, 2026-12-03).
+Map<String, int> yunzilu(List variants) {
+  var n = 0;
+  for (final v in variants.cast<List>()) {
+    if (v[0] == 16 &&
+        v[1] == 2 &&
+        v[2] == 0 &&
+        v[5] == 'f' &&
+        v[4] == 'يُنزِلُ' &&
+        v[6] != 'بإسكان النون وتخفيف الزاي') {
+      v[6] = 'بإسكان النون وتخفيف الزاي';
+      n++;
+    }
+  }
+  return n == 0 ? {} : {'ينزل': n};
+}
+
+/// «وَٱلنُّجُومَ» (النحل ١٢) with the fatha for Abu 'Amr, both narrators in
+/// one farsh «بفتح الميم»: al-Susi reads it so too, his big idgham hiding the
+/// vowel, not as Hafs (the user, 2026-12-03).
+Map<String, int> abuAmrNujuma(List variants, String id) {
+  if (id != 'duri_abuamr' && id != 'susi') return {};
+  const text = 'وَٱلنُّجُومَ';
+  final rows = variants.cast<List>();
+  var n = 0;
+  final own = rows.where(
+    (v) => v[0] == 16 && v[1] == 12 && v[2] == 6 && v[5] == 'f',
+  );
+  if (own.isEmpty) {
+    final at = rows.indexWhere(
+      (v) => v[0] == 16 && v[1] == 12 && v[2] == 6,
+    );
+    variants.insert(at < 0 ? variants.length : at + 1, [
+      16,
+      12,
+      6,
+      1,
+      text,
+      'f',
+      'بفتح الميم',
+      '',
+      {'source': 'abuamr_book'},
+    ]);
+    n++;
+  }
+  for (final v in own) {
+    if (v[4] != text) {
+      v[4] = text;
+      n++;
+    }
+  }
+  return n == 0 ? {} : {'والنجوم': n};
+}
+
+/// «فَهۡو وَّلِيُّهُمُ» (النحل ٦٣): al-Susi's big idgham of the waw into the
+/// waw, «وله فيها الإختلاس» beside it in the band; his ha stilled as al-Duri's,
+/// «بإسكان الهاء» (the user, 2026-12-03).
+Map<String, int> susiFahuwa(List variants, String id) {
+  if (id != 'susi') return {};
+  final rows = variants.cast<List>();
+  var n = 0;
+  for (final v in rows) {
+    if (v[0] == 16 &&
+        v[1] == 63 &&
+        v[2] == 11 &&
+        v[5] == 'f' &&
+        v[6] != 'بإسكان الهاء') {
+      v[6] = 'بإسكان الهاء';
+      n++;
+    }
+  }
+  const note = 'وله فيها الإختلاس';
+  final had = rows.where(
+    (v) =>
+        v[0] == 16 &&
+        v[1] == 63 &&
+        v[2] == 11 &&
+        v.length > 7 &&
+        v[7] == 'idgham_kabir',
+  );
+  if (had.isEmpty) {
+    final at = rows.indexWhere(
+      (v) => v[0] == 16 && v[1] == 63 && v[2] >= 11,
+    );
+    variants.insert(at < 0 ? variants.length : at, [
+      16,
+      63,
+      11,
+      2,
+      '',
+      'u',
+      'بالإدغام الكبير وصلاً',
+      'idgham_kabir',
+      {
+        'source': 'abuamr_book',
+        'context': 'فَهُوَ وَلِيُّهُمُ',
+        'bandNote': note,
+      },
+    ]);
+    n++;
+  } else {
+    for (final v in had) {
+      final meta = v[8] as Map;
+      if (meta['bandNote'] != note) {
+        meta['bandNote'] = note;
+        n++;
+      }
+    }
+  }
+  return n == 0 ? {} : {'فهو وليهم': n};
+}
+
+/// «بُيُوت» with the damma for Abu 'Amr, as Hafs: al-Ashab's «بكسر الباء»
+/// taken into his files left out (النحل ٨٠، النور ٦١، النمل ٥٢، الحشر ٢;
+/// the user, 2026-12-03).
+Map<String, int> abuAmrBuyut(List variants, String id) {
+  if (id != 'duri_abuamr' && id != 'susi') return {};
+  final before = variants.length;
+  variants.removeWhere(
+    (v) =>
+        v is List &&
+        v[5] == 'f' &&
+        v[6] == 'بكسر الباء' &&
+        RegExp('^[وفل]?ِ?بِيُوت').hasMatch('${v[4]}'),
+  );
+  final n = before - variants.length;
+  return n == 0 ? {} : {'بيوت': n};
+}
+
+/// «ظَعَنِكُمۡ» (النحل ٨٠) told «بفتح العين» alone for every reader of it,
+/// the mim's sukun or silah its own chapter's (the user, 2026-12-03).
+Map<String, int> zaAnikum(List variants) {
+  var n = 0;
+  for (final v in variants.cast<List>()) {
+    if (v[0] == 16 &&
+        v[1] == 80 &&
+        v[2] == 14 &&
+        v[5] == 'f' &&
+        v[6] != 'بفتح العين') {
+      v[6] = 'بفتح العين';
+      n++;
+    }
+  }
+  return n == 0 ? {} : {'ظعنكم': n};
+}
+
+/// Abu 'Amr's «أَلَّا يَتَّخِذُواْ» (الإسراء ٢) told «بالياء» alone: Hafs reads
+/// it with the ta (the user, 2026-12-03).
+Map<String, int> abuAmrYattakhidhu(List variants, String id) {
+  if (id != 'duri_abuamr' && id != 'susi') return {};
+  var n = 0;
+  for (final v in variants.cast<List>()) {
+    if (v[0] == 17 &&
+        v[1] == 2 &&
+        v[2] == 8 &&
+        v[5] == 'f' &&
+        v[6] != 'بالياء') {
+      v[6] = 'بالياء';
+      n++;
+    }
+  }
+  return n == 0 ? {} : {'يتخذوا': n};
+}
+
+/// «وَنَـَٔا» (الإسراء ٨٣، فصلت ٥١) with no imala for Abu 'Amr: al-Ashab's
+/// «بإمالة النون والهمزة» taken into his files left out (the user,
+/// 2026-12-03).
+Map<String, int> abuAmrNaa(List variants, String id) {
+  if (id != 'duri_abuamr' && id != 'susi') return {};
+  final before = variants.length;
+  variants.removeWhere(
+    (v) =>
+        v is List &&
+        (v[0] == 17 && v[1] == 83 || v[0] == 41 && v[1] == 51) &&
+        v[2] == 5 &&
+        '${v[6]}'.startsWith('بإمالة'),
+  );
+  final n = before - variants.length;
+  return n == 0 ? {} : {'ونأى': n};
+}
+
+/// «عِوَجٗا» (الكهف ١) for Abu 'Amr in the sakt's chapter alone, «بالوصل دون
+/// سكت وإخفاء التنوين»; the farsh row beside it left out (the user,
+/// 2026-12-03).
+Map<String, int> abuAmrIwajan(List variants, String id) {
+  if (id != 'duri_abuamr' && id != 'susi') return {};
+  final before = variants.length;
+  variants.removeWhere(
+    (v) =>
+        v is List &&
+        v[0] == 18 &&
+        v[1] == 1 &&
+        v[2] == 10 &&
+        v[5] == 'f' &&
+        '${v[6]}'.contains('سكت'),
+  );
+  final n = before - variants.length;
+  return n == 0 ? {} : {'عوجا': n};
+}
+
+/// «وَتَحۡسِبُهُمۡ» (الكهف ١٨) told «بكسر السين» alone for every reader of it
+/// with the kasra: the mim's silah, sukun or sakt their own chapters' (the
+/// user, 2026-12-03).
+Map<String, int> tahsibuhum(List variants) {
+  var n = 0;
+  for (final v in variants.cast<List>()) {
+    if (v[0] == 18 &&
+        v[1] == 18 &&
+        v[2] == 0 &&
+        v[5] == 'f' &&
+        RegExp('حۡ?ْ?سِب').hasMatch('${v[4]}') &&
+        v[6] != 'بكسر السين') {
+      v[6] = 'بكسر السين';
+      n++;
+    }
+  }
+  return n == 0 ? {} : {'وتحسبهم': n};
+}
+
+/// The added ya read in the wasl alone told so beside its word, as its
+/// sisters: «بإثبات الياء الزائدة وصلاً وحذفها وقفًا» (يَهۡدِيَنِ, الكهف ٢٤; the
+/// user, 2026-12-03), where it was «بإثبات الياء الزائدة» bare or «بإثبات
+/// الياء وصلاً فقط». Not Abu 'Amr's «أَكۡرَمَنِ، أَهَٰنَنِ» (الفجر), read by khulf,
+/// nor Abu Ja'far's «يُرِدۡنِىَ» with its fatha.
+Map<String, int> yaZaidaWasl(List variants, String id) {
+  const readers = {
+    'qalun',
+    'warsh',
+    'duri_abuamr',
+    'susi',
+    'ibn_wardan',
+    'ibn_jammaz',
+  };
+  if (!readers.contains(id)) return {};
+  const how = 'بإثبات الياء الزائدة وصلاً وحذفها وقفًا';
+  var n = 0;
+  for (final v in variants.cast<List>()) {
+    if (v.length < 9 || v[7] != 'ya_zaida') continue;
+    if (v[0] == 89 || v[0] == 36 && v[1] == 23) continue;
+    if (v[6] != 'بإثبات الياء الزائدة' && v[6] != 'بإثبات الياء وصلاً فقط') {
+      continue;
+    }
+    v[6] = how;
+    (v[8] as Map)['ways'] = ['إثبات الياء وصلاً', 'حذف الياء وقفًا'];
+    n++;
+  }
+  return n == 0 ? {} : {'ياءات الزوائد': n};
+}
+
+/// Abu 'Amr's «ثُمۡرٞ» and «بِثُمۡرِهِۦ» (الكهف ٣٤، ٤٢) with the mim quiet as his
+/// description tells, «بضم الثاء وإسكان الميم», in both places (the user,
+/// 2026-12-03).
+Map<String, int> abuAmrThumr(List variants, String id) {
+  if (id != 'duri_abuamr' && id != 'susi') return {};
+  var n = 0;
+  for (final v in variants.cast<List>()) {
+    if (v[0] != 18 || v[5] != 'f') continue;
+    final (want, how) = switch ((v[1], v[2])) {
+      (34, 2) => ('ثُمۡرٞ', 'بضم الثاء وإسكان الميم'),
+      (42, 1) => ('بِثُمۡرِهِۦ', 'بضم الثاء وإسكان الميم'),
+      _ => (null, null),
+    };
+    if (want == null) continue;
+    if (v[4] != want || v[6] != how) {
+      v[4] = want;
+      v[6] = how;
+      n++;
+    }
+  }
+  return n == 0 ? {} : {'ثمر': n};
+}
+
+/// al-Susi's imala before a quiet letter in the wasl (وَتَرَى ٱلۡأَرۡضَ) told
+/// his in its description, «ووصلًا (للسوسي) بخلف عنه», where it stands beside
+/// Abu 'Amr's stop (the user, 2026-12-03).
+Map<String, int> susiWaslKhulf(List variants, String id) {
+  if (id != 'susi') return {};
+  var n = 0;
+  for (final v in variants.cast<List>()) {
+    final d = '${v[6]}';
+    if (d.startsWith('بإمالة الألف وقفًا؛ ووصلًا بخلف عنه')) {
+      v[6] = d.replaceFirst('ووصلًا بخلف عنه', 'ووصلًا (للسوسي) بخلف عنه');
+      n++;
+    }
+    // The band's note left as it was: it is told «وللسوسي وصلًا» there.
+    if (v.length > 8) {
+      final meta = v[8] as Map;
+      final note = '${meta['bandNote'] ?? ''}';
+      if (note.contains('والوصل (للسوسي) بخلف عنه')) {
+        meta['bandNote'] = note.replaceFirst(
+          'والوصل (للسوسي) بخلف عنه',
+          'والوصل بخلف عنه',
+        );
+        n++;
+      }
+    }
+  }
+  return n == 0 ? {} : {'وصلًا للسوسي': n};
+}
+
+/// «فَٱتَّبَعَ، ثُمَّ ٱتَّبَعَ» (الكهف ٨٥، ٨٩، ٩٢) as Ya'qub's, the hamza a wasl
+/// one, for every reader of it: a farsh «بهمزة وصل وتشديد التاء وفتحها», not
+/// «بتخفيف الهمزة» (the user, 2026-12-03).
+Map<String, int> ittabaa(List variants, String id) {
+  const readers = {
+    'qalun',
+    'warsh',
+    'bazzi',
+    'qunbul',
+    'duri_abuamr',
+    'susi',
+    'ibn_wardan',
+    'ibn_jammaz',
+    'rawh',
+    'ruways',
+  };
+  if (!readers.contains(id)) return {};
+  const how = 'بهمزة وصل وتشديد التاء وفتحها';
+  var n = 0;
+  for (final v in variants.cast<List>()) {
+    if (v[0] != 18) continue;
+    final text = switch ((v[1], v[2])) {
+      (85, 0) => 'فَٱتَّبَعَ',
+      (89, 1) || (92, 1) => 'ٱتَّبَعَ',
+      _ => null,
+    };
+    if (text == null ||
+        !'${v[4]}'.replaceAll(RegExp('[ً-ٰٟۖ-ۭ]'), '').contains('تبع')) {
+      continue;
+    }
+    if (v[4] == text && v[5] == 'f' && v[6] == how) continue;
+    v[4] = text;
+    v[5] = 'f';
+    v[6] = how;
+    if (v.length > 7) v[7] = '';
+    n++;
+  }
+  return n == 0 ? {} : {'فاتبع': n};
 }

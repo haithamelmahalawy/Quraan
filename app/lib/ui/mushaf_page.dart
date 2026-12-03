@@ -104,6 +104,9 @@ const _susiWaslKhulf = 'وقفًا، والوصل بخلف عنه';
 /// the user, 2026-11-17).
 const _yaWithMadd = 'بإسكان ياء الإضافة مع المد المنفصل';
 
+/// The added ya's wasl-only reading, told beside its word.
+const _yaZaidaWasl = 'بإثبات الياء الزائدة وصلاً وحذفها وقفًا';
+
 /// Ashab al-Silah's eased hamza in the place Hafs writes it, marked ۬ for
 /// the tasheel dot to take: after a ra, its seat the dagger alif in their
 /// source (أَرَٰ۬يْتَ → أَرَءَ۬يْتَ); a waw with the sifr (أَٰوْ۟نَبِّئُكُمُۥ →
@@ -3893,6 +3896,7 @@ class _MushafPageState extends State<MushafPage>
       context,
       readings: readings,
       word: shown,
+      hafs: ayah.words.sublist(w, end).join(' '),
       surah: ayah.surah,
       surahNames: [for (final s in widget.quran.surahs) s.nameAr],
       after: _wordsAfter(ayah, end),
@@ -7950,6 +7954,16 @@ class _UsulBox extends StatelessWidget {
             // A second face of one of them (رَبِّيَ: ولقالون وجه ثانٍ بإسكان الياء).
             '${{for (final v in i.readings)
               if (v.rule == 'ya_idafa' && v.description.contains('، ول')) v.description.substring(v.description.indexOf('، ول'))}.join()})',
+            style: TextStyle(fontSize: 9 * scale, color: g.color),
+          ),
+        // The added ya read in the wasl and dropped in the stop, told beside
+        // the word (يَهۡدِيَنِۦ، الكهف ٢٤, the user, 2026-12-03).
+        if (i.readings.any((v) => v.rule == 'ya_zaida') &&
+            i.readings
+                .where((v) => v.rule == 'ya_zaida')
+                .every((v) => v.description == _yaZaidaWasl))
+          Text(
+            ' (إثبات الياء الزائدة وصلًا وحذفها وقفًا)',
             style: TextStyle(fontSize: 9 * scale, color: g.color),
           ),
         // Abu Ja'far's ya of the zawaid, in wasl alone (ٱلدَّاعِۦ، دَعَانِۦ).

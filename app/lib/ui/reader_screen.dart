@@ -684,8 +684,11 @@ class _ReaderScreenState extends State<ReaderScreen>
         _onTurn();
       },
       // An opaque sheet, so a turning page never shows the one beneath.
+      // Black around the page with its hamesh, its colours as in the
+      // pictures sent (the user, 2026-12-03); the two-page spread and full
+      // screen, with no hamesh, on the paper.
       itemBuilder: (context, i) => ColoredBox(
-        color: MushafColors.paper,
+        color: !two && !_fullScreen ? Colors.black : MushafColors.paper,
         child: two
             ? Row(
                 // The right page (odd) first, as the mushaf lies open.

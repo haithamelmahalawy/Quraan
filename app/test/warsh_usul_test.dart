@@ -1445,7 +1445,8 @@ void main() {
       final v = variants.at(['warsh'], 18, a, w).single;
       expect(v.kind, VariantKind.farsh);
       expect(v.inHamesh, isTrue);
-      expect(v.description, 'بإبدال همزة القطع همزة وصل وتشديد التاء وفتحها');
+      // As Ya'qub's, for every reader of it (the user, 2026-12-03).
+      expect(v.description, 'بهمزة وصل وتشديد التاء وفتحها');
     }
   });
 
