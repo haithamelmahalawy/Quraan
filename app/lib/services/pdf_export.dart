@@ -20,6 +20,37 @@ import '../ui/theme.dart';
 import 'qcf_fonts.dart';
 import '../ui/pdf_view_screen.dart';
 
+/// An app on the device that takes the PDF, as the share sheet shows it.
+class ShareTarget {
+  const ShareTarget({
+    required this.app,
+    required this.activity,
+    required this.label,
+    this.icon,
+  });
+
+  /// The app's package and the activity that takes the file.
+  final String app, activity;
+  final String label;
+
+  /// Its icon, a PNG; null where it could not be drawn.
+  final Uint8List? icon;
+
+  /// The apps shown first, in this order (the user, 2026-12-03: «واتس او
+  /// فيس او ... تليجرام»).
+  static const first = [
+    'com.whatsapp',
+    'com.whatsapp.w4b',
+    'org.telegram',
+    'org.thunderdog.challegram',
+    'com.facebook.orca',
+    'com.facebook.katana',
+    'com.facebook.lite',
+    'com.google.android.gm',
+    'com.google.android.apps.docs',
+  ];
+}
+
 /// What is exported: the page in sight, its surah, or the whole mushaf.
 enum PdfScope { page, surah, mushaf }
 
@@ -197,17 +228,53 @@ class PdfExport {
     return true;
   }
 
-  /// [file] to WhatsApp, mail, Drive or the Files, as the reader chooses.
-  static Future<String?> share(File file, String title) async {
+  /// The apps on the device that take a PDF, WhatsApp, Telegram, Facebook
+  /// and mail first; none where they cannot be asked for.
+  static Future<List<ShareTarget>> shareTargets() async {
+    try {
+      final found = await _channel.invokeMethod<List<Object?>>(
+        'shareTargets',
+        {'mime': 'application/pdf'},
+      );
+      final targets = [
+        for (final t in found ?? const <Object?>[])
+          if (t is Map)
+            ShareTarget(
+              app: '${t['package']}',
+              activity: '${t['activity']}',
+              label: '${t['label']}',
+              icon: t['icon'] is Uint8List ? t['icon'] as Uint8List : null,
+            ),
+      ];
+      int rank(ShareTarget t) {
+        final i = ShareTarget.first.indexWhere((p) => t.app.startsWith(p));
+        return i < 0 ? ShareTarget.first.length : i;
+      }
+
+      return targets..sort((a, b) => rank(a).compareTo(rank(b)));
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// [file] to [to], or to the app the reader chooses in the system's list.
+  static Future<String?> share(
+    File file,
+    String title, {
+    ShareTarget? to,
+  }) async {
     try {
       await _channel.invokeMethod<bool>('share', {
         'path': file.path,
         'mime': 'application/pdf',
         'title': title,
+        if (to != null) 'package': to.app,
+        if (to != null) 'activity': to.activity,
       });
       return null;
     } on MissingPluginException {
-      return null;
+      // Never silent (the user, 2026-12-03).
+      return 'المشاركة غير متاحة على هذا الجهاز';
     } catch (e) {
       return 'تعذّرت مشاركة الملف: $e';
     }

@@ -176,13 +176,22 @@ void main() {
       expect(bytes.sublist(start, start + length), jpeg);
     }
     final calls = <String>[];
+    final shared = <Object?>[];
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('qiraat/report'),
       (c) async {
         calls.add(c.method);
-        return c.method == 'saveDownload'
-            ? 'Download/مصحف القراءات/مصحف.pdf'
-            : true;
+        if (c.method == 'share') shared.add((c.arguments as Map)['package']);
+        return switch (c.method) {
+          'saveDownload' => 'Download/مصحف القراءات/مصحف.pdf',
+          // Mail before WhatsApp on the device, WhatsApp first in the sheet.
+          'shareTargets' => [
+            {'package': 'com.google.android.gm', 'activity': 'g.Send', 'label': 'Gmail'},
+            {'package': 'org.telegram.messenger', 'activity': 't.Send', 'label': 'Telegram'},
+            {'package': 'com.whatsapp', 'activity': 'w.Send', 'label': 'WhatsApp'},
+          ],
+          _ => true,
+        };
       },
     );
     await t.pumpWidget(
@@ -198,11 +207,31 @@ void main() {
     }
     // The first page in sight, the rest built as scrolled to.
     expect(find.byType(Image), findsWidgets);
+    // The app's own sheet: WhatsApp, Telegram, then mail, and «المزيد».
     await t.tap(find.byKey(const ValueKey('pdf-view-share')));
+    await t.pumpAndSettle();
+    final labels = [
+      for (final e in t.widgetList<Text>(
+        find.descendant(
+          of: find.byKey(const ValueKey('pdf-share-sheet')),
+          matching: find.byType(Text),
+        ),
+      ))
+        e.data,
+    ];
+    expect(labels, ['WhatsApp', 'Telegram', 'Gmail', 'المزيد']);
+    await t.tap(find.text('WhatsApp'));
+    await t.pumpAndSettle();
+    expect(shared, ['com.whatsapp']);
+    await t.tap(find.byKey(const ValueKey('pdf-view-share')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('pdf-share-more')));
+    await t.pumpAndSettle();
+    expect(shared, ['com.whatsapp', null]);
     await t.tap(find.byKey(const ValueKey('pdf-view-save')));
     await t.pump();
     await t.pump();
-    expect(calls, ['share', 'saveDownload']);
+    expect(calls, ['shareTargets', 'share', 'shareTargets', 'share', 'saveDownload']);
     expect(find.textContaining('Download/مصحف القراءات'), findsOneWidget);
     await t.pumpWidget(const SizedBox());
     await t.runAsync(

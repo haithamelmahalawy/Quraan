@@ -1,8 +1,14 @@
 package sa.nodetech.qiraat_mushaf
 
 import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.ContentValues
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.Drawable
+import java.io.ByteArrayOutputStream
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -43,20 +49,50 @@ class MainActivity : FlutterActivity() {
                     }
                     return@setMethodCallHandler
                 }
+                // The apps that take a PDF (WhatsApp, Telegram, Facebook, mail,
+                // Drive...), with their names and icons, for the app's own
+                // share sheet: the system's chooser showed nothing on some
+                // devices (the user, 2026-12-03).
+                if (call.method == "shareTargets") {
+                    try {
+                        result.success(shareTargets(call.argument<String>("mime") ?: "application/pdf"))
+                    } catch (e: Exception) {
+                        result.error("targets", e.message, null)
+                    }
+                    return@setMethodCallHandler
+                }
                 if (call.method == "share") {
                     val path = call.argument<String>("path")
                     if (path == null) {
                         result.success(false)
                         return@setMethodCallHandler
                     }
-                    val send = Intent(Intent.ACTION_SEND).apply {
-                        type = call.argument<String>("mime") ?: "application/pdf"
-                        putExtra(Intent.EXTRA_STREAM, uriOf(path))
-                        putExtra(Intent.EXTRA_SUBJECT, call.argument<String>("title") ?: "")
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    try {
+                        val uri = uriOf(path)
+                        val mime = call.argument<String>("mime") ?: "application/pdf"
+                        val title = call.argument<String>("title") ?: ""
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = mime
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            putExtra(Intent.EXTRA_SUBJECT, title)
+                            // The read granted through the chooser too.
+                            clipData = ClipData.newUri(contentResolver, title, uri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        val app = call.argument<String>("package")
+                        val activity = call.argument<String>("activity")
+                        if (app != null && activity != null) {
+                            startActivity(send.setClassName(app, activity))
+                        } else {
+                            val chooser = Intent.createChooser(send, title).apply {
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            startActivity(chooser)
+                        }
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.error("share", e.message, null)
                     }
-                    startActivity(Intent.createChooser(send, call.argument<String>("title")))
-                    result.success(true)
                     return@setMethodCallHandler
                 }
                 if (call.method != "whatsapp") {
@@ -92,6 +128,39 @@ class MainActivity : FlutterActivity() {
         dir.mkdirs()
         source.copyTo(File(dir, name), overwrite = true)
         return File(dir, name).path
+    }
+
+    /// Every activity that takes a file of [mime]: its app, activity, name
+    /// and icon (a PNG), one row each.
+    private fun shareTargets(mime: String): List<Map<String, Any>> {
+        val send = Intent(Intent.ACTION_SEND).setType(mime)
+        val found = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            packageManager.queryIntentActivities(send, PackageManager.ResolveInfoFlags.of(0))
+        } else {
+            @Suppress("DEPRECATION")
+            packageManager.queryIntentActivities(send, 0)
+        }
+        return found.filter { it.activityInfo.packageName != packageName }.map { info ->
+            mapOf(
+                "package" to info.activityInfo.packageName,
+                "activity" to info.activityInfo.name,
+                "label" to info.loadLabel(packageManager).toString(),
+                "icon" to pngOf(info.loadIcon(packageManager)),
+            )
+        }
+    }
+
+    /// [icon] drawn at 96 pixels as a PNG.
+    private fun pngOf(icon: Drawable): ByteArray {
+        val size = 96
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        icon.setBounds(0, 0, size, size)
+        icon.draw(canvas)
+        val out = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        bitmap.recycle()
+        return out.toByteArray()
     }
 
     private fun uriOf(path: String): Uri =

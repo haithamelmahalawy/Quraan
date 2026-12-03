@@ -5294,6 +5294,12 @@ class _UsulItem {
   late final spots = {VariantRepository.key(ayah.surah, ayah.number, word)};
 }
 
+/// A word's letters and hamzas alone, its vowels, madd and signs aside.
+String _letterKey(String text) => text
+    .replaceAll(RegExp('[ً-ٕٓ-ٰۖ-ۭـࣰ-ࣲ]'), '')
+    .replaceAll(RegExp('[ىے]'), 'ي')
+    .replaceAll(RegExp('[ٱإآ]'), 'ا');
+
 /// A word without its pause signs, its rasm and vowels as they are.
 String _withoutPause(String text) => text.replaceAll(RegExp('[ۖ-ۛ]'), '');
 
@@ -7356,6 +7362,11 @@ class _UsulBox extends StatelessWidget {
           '${(i.spots.toList()..sort()).join(',')}:${i.stopOnly}:'
           // Hafs told beside (facesTold) never one with the reader's face.
           '${i.readings.every((v) => v.usulKind == toldBeside)}:'
+          // Its letters and hamza: Warsh's «أَرۡجِهِۦ» never told under Ibn
+          // Kathir's «أَرۡجِـٔۡهُۥ» (the user, 2026-12-03).
+          // Under هاء الكناية alone: one ibdal of Warsh's «أَلَآ» and Ruways's
+          // «وَلَآ» stays one row.
+          '${g.label == 'هاء الكناية' ? _letterKey(i.text) : ''}:'
           // Told by its wording: each wording a row of its own (\u0647\u064e\u0670\u0653\u0623\u064e\u0646\u062a\u064f\u0645\u06e1).
           '${g.ways.isEmpty || _khalladSakt(g) ? _ownPart(i.readings.first.description, g.label) : ''}',
           () => (i, {}),

@@ -78,6 +78,13 @@ void main() {
       ...susiLulu(data['variants'] as List, id),
       ...abuAmrTatra(data['variants'] as List, id),
       ...allahuMuminun(data['variants'] as List, id),
+      ...durriyyunFarsh(data['variants'] as List, id),
+      ...yaqturuKasr(data['variants'] as List, id),
+      ...arjihi(data['variants'] as List, id),
+      ...susiHudhud(data['variants'] as List, id),
+      ...fazaiYawmiidh(data['variants'] as List, id),
+      ...yasduru(data['variants'] as List, id),
+      ...abuAmrWayka(data['variants'] as List, id),
       if (const {'duri_abuamr', 'susi'}.contains(id)) ...{
         ...quietYaBeforeDamma(quran, data['variants'] as List),
         ...abuAmrBadia(data['variants'] as List),
@@ -1898,4 +1905,238 @@ Map<String, int> allahuMuminun(List variants, String id) {
     n++;
   }
   return n == 0 ? {} : {'الله': n};
+}
+
+/// «دُرِّيّٞ» (النور ٣٥) with its hamza, for every reader who reads it so: a
+/// farsh as al-Kisa'i's, its description kept, never under «زيادة الهمزة» in
+/// the usul (the user, 2026-12-03).
+Map<String, int> durriyyunFarsh(List variants, String id) {
+  var n = 0;
+  for (final v in variants.cast<List>()) {
+    if (v[0] != 24 || v[1] != 35 || v[2] != 15 || v[5] != 'h') continue;
+    if (!'${v[6]}'.contains('زيادة الهمزة')) continue;
+    v[5] = 'f';
+    n++;
+  }
+  return n == 0 ? {} : {'دري': n};
+}
+
+/// «يَقۡتُرُواْ» (الفرقان ٦٧) of Abu 'Amr and Ya'qub as Ibn Kathir's: «يَقۡتِرُواْ»
+/// «بكسر التاء», never «وتفخيم الراء» (the user, 2026-12-03).
+Map<String, int> yaqturuKasr(List variants, String id) {
+  if (!const {'duri_abuamr', 'susi', 'ruways', 'rawh'}.contains(id)) return {};
+  var n = 0;
+  for (final v in variants.cast<List>()) {
+    if (v[0] != 25 || v[1] != 67 || v[2] != 6 || v[5] != 'f') continue;
+    if (v[4] == 'يَقۡتِرُواْ' && v[6] == 'بكسر التاء') continue;
+    v[4] = 'يَقۡتِرُواْ';
+    v[6] = 'بكسر التاء';
+    if (v.length > 8 && v[8] is Map) (v[8] as Map).remove('vocalizationSource');
+    n++;
+  }
+  return n == 0 ? {} : {'يقتروا': n};
+}
+
+/// «أَرۡجِهۡ» (الأعراف ١١١، الشعراء ٣٦), a farsh row for every reader who reads
+/// it otherwise, worded by the hamza and the ha's vowel kept short or full;
+/// those who fill its kasra told under هاء الكناية too (the user, 2026-12-03).
+Map<String, int> arjihi(List variants, String id) {
+  const hamzaShort = 'بالهمز مع قصر ضمة الهاء دون صلة';
+  final (String, String)? farsh = switch (id) {
+    'duri_abuamr' || 'susi' || 'ruways' || 'rawh' => ('أَرۡجِئۡهُ', hamzaShort),
+    'bazzi' || 'qunbul' => ('أَرۡجِـٔۡهُۥ', 'بالهمز مع إشباع ضمة الهاء'),
+    'hisham' => ('أَرۡجِئۡهُۥ', 'بالهمز مع إشباع ضمة الهاء'),
+    'ibn_dhakwan' => ('أَرۡجِئۡهِ', 'بالهمز مع قصر كسرة الهاء'),
+    // Warsh's own sukun.
+    'warsh' => ('أَرْجِهِۦ', 'بإشباع كسرة الهاء'),
+    'abul_harith' ||
+    'duri_kisai' ||
+    'ibn_jammaz' ||
+    'idris' ||
+    'ishaq' => ('أَرۡجِهِۦ', 'بإشباع كسرة الهاء'),
+    'qalun' || 'ibn_wardan' => ('أَرۡجِهِ', 'بقصر كسرة الهاء'),
+    _ => null,
+  };
+  if (farsh == null) return {};
+  final (text, how) = farsh;
+  final full = how == 'بإشباع كسرة الهاء';
+  var n = 0;
+  for (final (s, a) in const [(7, 111), (26, 36)]) {
+    bool at(List v) => v[0] == s && v[1] == a && v[2] == 1;
+    // Ya'qub's row of the ha without a rule, a farsh told as usul.
+    final before = variants.length;
+    variants.removeWhere(
+      (v) => at(v as List) && v[5] == 'u' && (v.length < 8 || v[7] == ''),
+    );
+    n += before - variants.length;
+    final rows = variants.cast<List>().where((v) => at(v) && v[5] == 'f');
+    if (rows.isEmpty) {
+      final i = variants.indexWhere(
+        (v) => (v as List)[0] == s && v[1] == a && v[2] >= 1,
+      );
+      final row = [s, a, 1, 1, text, 'f', how, ''];
+      if (i < 0) {
+        variants.add(row);
+      } else {
+        variants.insert(i, row);
+      }
+      n++;
+    } else {
+      for (final v in rows) {
+        if (v[4] == text && v[6] == how) continue;
+        v[4] = text;
+        v[6] = how;
+        if (v.length > 8 && v[8] is Map) {
+          (v[8] as Map).remove('vocalizationSource');
+        }
+        n++;
+      }
+    }
+    // Ibn Kathir's silah row with his own word, apart from the kasra's.
+    for (final v in variants.cast<List>()) {
+      if (at(v) && v[5] == 'u' && v.length > 7 && v[7] == 'ha_kinaya' && v[4] == '') {
+        v[4] = text;
+        n++;
+      }
+    }
+    // Its kasra filled, under هاء الكناية as Ibn Jammaz's.
+    if (full &&
+        !variants.cast<List>().any(
+          (v) => at(v) && v[5] == 'u' && v.length > 7 && v[7] == 'ha_kinaya',
+        )) {
+      final i = variants.indexWhere((v) => at(v as List) && v[5] == 'f');
+      variants.insert(i + 1, [s, a, 1, 1, text, 'u', 'بصلة الهاء', 'ha_kinaya']);
+      n++;
+    }
+  }
+  return n == 0 ? {} : {'أرجه': n};
+}
+
+/// «ٱلۡهُدۡهُدَ» (النمل ٢٠) read by al-Susi as Hafs: the imala of «أَرَى» before
+/// it, never on it (the user, 2026-12-03).
+Map<String, int> susiHudhud(List variants, String id) {
+  if (id != 'susi') return {};
+  final before = variants.length;
+  variants.removeWhere(
+    (v) => (v as List)[0] == 27 && v[1] == 20 && v[2] == 6,
+  );
+  final n = before - variants.length;
+  return n == 0 ? {} : {'الهدهد': n};
+}
+
+/// «فَزَعٖ يَوۡمَئِذٍ» (النمل ٨٩) of Abu 'Amr, Ibn 'Amir and Ya'qub as Ibn
+/// Kathir's: two rows, «فَزَعِ» «بكسر العين دون تنوين» and «يَوۡمِئِذٍ» «بكسر
+/// الميم» (the user, 2026-12-03).
+Map<String, int> fazaiYawmiidh(List variants, String id) {
+  if (!const {
+    'duri_abuamr',
+    'susi',
+    'hisham',
+    'ibn_dhakwan',
+    'ruways',
+    'rawh',
+  }.contains(id)) {
+    return {};
+  }
+  bool at(List v, int w) =>
+      v[0] == 27 && v[1] == 89 && v[2] == w && v[5] == 'f';
+  final rows = variants.cast<List>();
+  final fazai = rows.where((v) => at(v, 8)).firstOrNull;
+  final yawm = rows.where((v) => at(v, 9)).firstOrNull;
+  if (fazai != null &&
+      fazai[3] == 1 &&
+      fazai[4] == 'فَزَعِ' &&
+      fazai[6] == 'بكسر العين دون تنوين' &&
+      yawm != null &&
+      yawm[4] == 'يَوۡمِئِذٍ' &&
+      yawm[6] == 'بكسر الميم') {
+    return {};
+  }
+  final i = variants.indexWhere((v) => at(v as List, 8) || at(v, 9));
+  variants.removeWhere((v) => at(v as List, 8) || at(v, 9));
+  final meta = id == 'duri_abuamr' || id == 'susi'
+      ? {'source': 'abuamr_book', 'farshFrom': 'bazzi'}
+      : null;
+  variants.insertAll(i < 0 ? variants.length : i, [
+    [27, 89, 8, 1, 'فَزَعِ', 'f', 'بكسر العين دون تنوين', '', ?meta],
+    [27, 89, 9, 1, 'يَوۡمِئِذٍ', 'f', 'بكسر الميم', '', ?meta],
+  ]);
+  return {'فزع': 2};
+}
+
+/// «يُصۡدِرَ» (القصص ٢٣) of Ibn 'Amir, Abu 'Amr and Abu Ja'far: «يَصۡدُرَ» «بفتح
+/// الياء وضم الدال», never «وبصاد خالصة» (the user, 2026-12-03).
+Map<String, int> yasduru(List variants, String id) {
+  if (!const {
+    'hisham',
+    'ibn_dhakwan',
+    'duri_abuamr',
+    'susi',
+    'ibn_wardan',
+    'ibn_jammaz',
+  }.contains(id)) {
+    return {};
+  }
+  const text = 'يَصۡدُرَ', how = 'بفتح الياء وضم الدال';
+  bool at(List v) => v[0] == 28 && v[1] == 23 && v[2] == 22 && v[5] == 'f';
+  final row = variants.cast<List>().where(at).firstOrNull;
+  if (row != null) {
+    if (row[4] == text && row[6] == how) return {};
+    row[4] = text;
+    row[6] = how;
+    return {'يصدر': 1};
+  }
+  var i = variants.indexWhere(
+    (v) =>
+        (v as List)[0] > 28 ||
+        v[0] == 28 && (v[1] > 23 || v[1] == 23 && v[2] > 22),
+  );
+  if (i < 0) i = variants.length;
+  variants.insert(i, [
+    28,
+    23,
+    22,
+    1,
+    text,
+    'f',
+    how,
+    '',
+    if (id == 'duri_abuamr' || id == 'susi')
+      {'source': 'abuamr_book', 'farshFrom': 'ibn_wardan'},
+  ]);
+  return {'يصدر': 1};
+}
+
+/// Abu 'Amr's «وَيۡكَأَنَّ» and «وَيۡكَأَنَّهُۥ» (القصص ٨٢) under الوقف على مرسوم
+/// الخط: his stop on the kaf, «وَيۡكَ», when tested or forced (the user,
+/// 2026-12-03).
+Map<String, int> abuAmrWayka(List variants, String id) {
+  if (id != 'duri_abuamr' && id != 'susi') return {};
+  const how = 'بالوقف على الكاف (وَيۡكَ) اختبارًا أو اضطرارًا';
+  var n = 0;
+  for (final v in variants.cast<List>()) {
+    if (v[0] != 28 || v[1] != 82 || (v[2] != 6 && v[2] != 22) || v[5] != 'u') {
+      continue;
+    }
+    final meta = v.length > 8 ? v[8] as Map : <String, dynamic>{};
+    if (v[6] == how && v[7] == 'rasm_stop') continue;
+    v[4] = '';
+    v[6] = how;
+    if (v.length > 7) {
+      v[7] = 'rasm_stop';
+    } else {
+      v.add('rasm_stop');
+    }
+    meta
+      ..remove('hamesh')
+      ..['stopOnly'] = true
+      ..['stopText'] = 'وَيۡكَ';
+    if (v.length > 8) {
+      v[8] = meta;
+    } else {
+      v.add(meta);
+    }
+    n++;
+  }
+  return n == 0 ? {} : {'ويكأن': n};
 }

@@ -13,7 +13,7 @@ import 'package:qiraat_mushaf/data/waqf_hamza.dart';
 
 import 'apply_dagger_alif.dart';
 import 'apply_first_sakin.dart';
-import 'correct_false_farsh.dart' show moveYaIdafa, huzuwanFarsh, kufuwanFarsh, istifhamWays, tahsibuhum;
+import 'correct_false_farsh.dart' show moveYaIdafa, huzuwanFarsh, kufuwanFarsh, istifhamWays, tahsibuhum, durriyyunFarsh, arjihi;
 import 'correct_reviewed_farsh.dart'
     show
         dropsAlif,
@@ -4219,6 +4219,8 @@ void _finishRows(
   // «هُزُوٗا» a farsh alone (the user, 2026-12-02).
   huzuwanFarsh(quran, data['variants'] as List, id);
   kufuwanFarsh(data['variants'] as List, id);
+  durriyyunFarsh(data['variants'] as List, id);
+  arjihi(data['variants'] as List, id);
   istifhamWays(quran, data['variants'] as List);
   tahsibuhum(data['variants'] as List);
   _idghamOnFarsh(data['variants'] as List);

@@ -58,10 +58,101 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
     ),
   );
 
+  /// The app's own share sheet: the apps that take a PDF, WhatsApp,
+  /// Telegram and Facebook first, then «المزيد» for the system's list,
+  /// which showed nothing on some devices (the user, 2026-12-03).
   Future<void> _share() async {
-    final failed = await PdfExport.share(widget.file, widget.title);
+    final targets = await PdfExport.shareTargets();
+    if (!mounted) return;
+    final chosen = await showModalBottomSheet<_Choice>(
+      context: context,
+      backgroundColor: MushafColors.paper,
+      isScrollControlled: true,
+      builder: (context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height * 0.7,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.all(12),
+                  child: Text(
+                    'مشاركة الملف عبر',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                Flexible(
+                  child: GridView.extent(
+                    key: const ValueKey('pdf-share-sheet'),
+                    shrinkWrap: true,
+                    maxCrossAxisExtent: 96,
+                    childAspectRatio: 0.85,
+                    padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+                    children: [
+                      for (final t in targets)
+                        _tile(
+                          context,
+                          key: ValueKey('pdf-share-${t.app}/${t.activity}'),
+                          icon: t.icon == null
+                              ? Icon(Icons.apps, size: 44, color: MushafColors.green)
+                              : Image.memory(t.icon!, width: 44, height: 44),
+                          label: t.label,
+                          choice: _Choice(t),
+                        ),
+                      _tile(
+                        context,
+                        key: const ValueKey('pdf-share-more'),
+                        icon: Icon(Icons.more_horiz, size: 44, color: MushafColors.green),
+                        label: 'المزيد',
+                        choice: const _Choice(null),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (chosen == null || !mounted) return;
+    final failed = await PdfExport.share(
+      widget.file,
+      widget.title,
+      to: chosen.target,
+    );
     if (failed != null && mounted) _tell(failed);
   }
+
+  Widget _tile(
+    BuildContext context, {
+    required Key key,
+    required Widget icon,
+    required String label,
+    required _Choice choice,
+  }) => InkWell(
+    key: key,
+    borderRadius: BorderRadius.circular(12),
+    onTap: () => Navigator.of(context).pop(choice),
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        icon,
+        const SizedBox(height: 6),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 12),
+        ),
+      ],
+    ),
+  );
 
   Future<void> _save() async {
     final (at, failed) = await PdfExport.save(widget.file);
@@ -118,4 +209,10 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
       ),
     ),
   );
+}
+
+/// The share sheet's choice: an app, or the system's list (null).
+class _Choice {
+  const _Choice(this.target);
+  final ShareTarget? target;
 }
