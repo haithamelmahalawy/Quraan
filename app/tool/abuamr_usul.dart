@@ -505,7 +505,7 @@ Map<String, int> buildAbuAmrUsul(
     final ctx = v.length > 8 && v[8] is Map
         ? '${(v[8] as Map)['context']}'
         : '';
-    if (ctx.startsWith('أَرَءَيۡ') || '${v[6]}'.contains('الإخبار')) continue;
+    if (RegExp('^أَ(فَ)?رَءَيۡ').hasMatch(ctx) || '${v[6]}'.contains('الإخبار')) continue;
     if (const {'43:19', '46:20'}.contains('${v[0]}:${v[1]}')) continue;
     if (told.contains(_key(v[0], v[1], v[2]))) continue;
     final damma = ctx.contains('ءُ');
