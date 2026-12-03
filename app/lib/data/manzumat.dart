@@ -2794,6 +2794,14 @@ class Manzumat {
     // Ibn Kathir's «يُدۡخَلُونَ» (النساء ١٢٤، مريم ٦٠، غافر ٤٠) and
     // «سَيُدۡخَلُونَ» (غافر ٦٠): the bayt of its ruling, «وَضَمُّ يَدْ / خُلُونَ
     // وَفَتحُ الضَّمِّ حَقٌّ».
+    // In مريم ٦٠ for all its readers, on to «وَفي مَرْيَمٍ» of the next
+    // (the user, 2026-12-03).
+    if (poem == Poem.shatibiyya &&
+        at == '19:60:7' &&
+        const {'bazzi', 'qunbul', 'duri_abuamr', 'susi', 'shubah'}
+            .contains(v.riwayaId)) {
+      return {606, 607};
+    }
     if (poem == Poem.shatibiyya &&
         const {'bazzi', 'qunbul'}.contains(v.riwayaId) &&
         const {'4:124:11', '19:60:7', '40:40:17', '40:60:10'}.contains(at)) {

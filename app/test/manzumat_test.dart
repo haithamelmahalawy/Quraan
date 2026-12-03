@@ -1546,7 +1546,7 @@ void main() {
             surahs,
             entries: book.at(19, 60, 7),
           );
-          expect(yudkhal.mention, {606}, reason: id);
+          expect(yudkhal.mention, {606, 607}, reason: id);
           final sayudkhal = manzumat.referenceOf(
             Variant(
               riwayaId: id,
