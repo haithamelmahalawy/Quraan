@@ -1827,15 +1827,16 @@ class _MushafPageState extends State<MushafPage>
             _writtenDisplayWord(nextAyah, nextW, qcf: false)?.text ??
             nextAyah.words[nextW];
         text = ruwaysKabirText(ownKabir, text, following)?.first ?? text;
-        // The Name's ha merged, its vowel gone (ٱللَّه هُّوَ): the small alif
-        // over the lam as printed, not the fatha the font draws without the
-        // vowel (the user, 2026-12-01).
+        // The Name's ha merged, its vowel gone (ٱللّه هُّوَ): the shadda alone
+        // over the lam, not the fatha the font draws without the vowel (the
+        // user, 2026-12-01); its small alif fell onto the ha's middle (the
+        // user, 2026-12-03).
         text = text.replaceFirst(
           RegExp(
             '^(ٱلل)(?:َّ|َّ)'
             r'(?=ه[ۖ-ۭ]*$)',
           ),
-          'ٱللّٰ',
+          'ٱللّ',
         );
       }
     }

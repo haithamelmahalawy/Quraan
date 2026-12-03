@@ -75,6 +75,9 @@ void main() {
       ...waadnakum(data['variants'] as List, id),
       ...susiBirasi(data['variants'] as List, id),
       ...abuAmrHudaTaha(data['variants'] as List, id),
+      ...susiLulu(data['variants'] as List, id),
+      ...abuAmrTatra(data['variants'] as List, id),
+      ...allahuMuminun(data['variants'] as List, id),
       if (const {'duri_abuamr', 'susi'}.contains(id)) ...{
         ...quietYaBeforeDamma(quran, data['variants'] as List),
         ...abuAmrBadia(data['variants'] as List),
@@ -1557,13 +1560,16 @@ Map<String, int> susiLiibadatihi(List variants, String id) {
   if (id != 'susi') return {};
   final rows = variants.cast<List>();
   var n = 0;
-  for (final (s, a, w, context) in const [
-    (19, 65, 7, 'لِعِبَٰدَتِهِۦ هَلۡ'),
-    (20, 11, 2, 'نُودِيَ يَٰمُوسَىٰٓ'),
+  // «يَدۡفَع عَّنِ» (الحج ٣٨): his farsh kept, the ain doubled (the user,
+  // 2026-12-03).
+  for (final (s, a, w, context, farsh) in const [
+    (19, 65, 7, 'لِعِبَٰدَتِهِۦ هَلۡ', false),
+    (20, 11, 2, 'نُودِيَ يَٰمُوسَىٰٓ', false),
+    (22, 38, 2, 'يَدۡفَعُ عَنِ', true),
   ]) {
     bool at(List v) => v[0] == s && v[1] == a && v[2] == w;
     final before = variants.length;
-    variants.removeWhere((v) => at(v as List) && v[5] == 'f');
+    if (!farsh) variants.removeWhere((v) => at(v as List) && v[5] == 'f');
     n += before - variants.length;
     if (rows.any((v) => at(v) && v.length > 7 && v[7] == 'idgham_kabir')) {
       continue;
@@ -1824,4 +1830,72 @@ Map<String, int> abuAmrHudaTaha(List variants, String id) {
     {'source': 'ashab_pdf', 'stopOnly': true},
   ]);
   return {'هدى طه ١٢٣': 1};
+}
+
+/// al-Susi's «وَلُولُؤٖاْ» (الحج ٢٣): the first hamza a waw, the second with
+/// its tanween of the kasra, as al-Duri's; one drawing for the ibdal and the
+/// farsh, not a row «وَلُولُوٕٖاْ» apart (the user, 2026-12-03).
+Map<String, int> susiLulu(List variants, String id) {
+  if (id != 'susi') return {};
+  const text = 'وَلُولُؤٖاْۖ';
+  bool at(List v) => v[0] == 22 && v[1] == 23 && v[2] == 18;
+  var n = 0;
+  final before = variants.length;
+  variants.removeWhere(
+    (v) => at(v as List) && v[5] == 'h' && (v.length < 8 || v[7] == ''),
+  );
+  n += before - variants.length;
+  for (final v in variants.cast<List>()) {
+    if (!at(v) || v[4] == text) continue;
+    v[4] = text;
+    n++;
+  }
+  return n == 0 ? {} : {'ولؤلؤا': n};
+}
+
+/// Abu 'Amr's «تَتۡر۪ا» (المؤمنون ٤٤): the alif of its tanween leaned at the
+/// stop alone, «ورجّح المحققون الفتح وقفًا لأبي عمرو» beside it in the band
+/// (the user, 2026-12-03).
+Map<String, int> abuAmrTatra(List variants, String id) {
+  if (id != 'duri_abuamr' && id != 'susi') return {};
+  const note = 'ورجّح المحققون الفتح وقفًا لأبي عمرو';
+  var n = 0;
+  for (final v in variants.cast<List>()) {
+    if (v[0] != 23 || v[1] != 44 || v[2] != 3 || v[5] != 'u') continue;
+    final meta = v.length > 8 ? v[8] as Map : <String, dynamic>{};
+    if (v[4] == 'تَتۡر۪ا' &&
+        v[6] == 'بإمالة الألف وقفًا' &&
+        meta['stopOnly'] == true &&
+        meta['bandNote'] == note) {
+      continue;
+    }
+    v[4] = 'تَتۡر۪ا';
+    v[6] = 'بإمالة الألف وقفًا';
+    meta['stopOnly'] = true;
+    meta['bandNote'] = note;
+    if (v.length > 8) {
+      v[8] = meta;
+    } else {
+      v.add(meta);
+    }
+    n++;
+  }
+  return n == 0 ? {} : {'تترا': n};
+}
+
+/// «سَيَقُولُونَ ٱللَّهُ» (المؤمنون ٨٧، ٨٩) of Abu 'Amr and Ya'qub: «بحذف لام
+/// الجر، وإثبات لفظ الجلالة «الله» بالضم» (the user, 2026-12-03).
+Map<String, int> allahuMuminun(List variants, String id) {
+  if (!const {'duri_abuamr', 'susi', 'ruways', 'rawh'}.contains(id)) {
+    return {};
+  }
+  const how = 'بحذف لام الجر، وإثبات لفظ الجلالة الله بالضم';
+  var n = 0;
+  for (final v in variants.cast<List>()) {
+    if (v[0] != 23 || !const {87, 89}.contains(v[1]) || v[2] != 1) continue;
+    if (v[5] != 'f' || v[6] == how) continue;
+    v[6] = how;
+    n++;
+  }
+  return n == 0 ? {} : {'الله': n};
 }
