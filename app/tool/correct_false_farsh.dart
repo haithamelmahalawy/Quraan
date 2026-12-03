@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:qiraat_mushaf/data/waqf_hamza.dart';
 import 'package:qiraat_mushaf/data/ya_idafa_hamza.dart';
 
+import 'repeated_istifham.dart';
+
 /// Rows told as farsh that are not a reading of their own (the user,
 /// 2026-12-01), in Warsh's and Qalun's files:
 /// - a vowel the source left out read as a sukun (فنَجۡعَل «بإسكان الفاء»);
@@ -43,6 +45,7 @@ void main() {
       ...abuJafarNuwallih(data['variants'] as List, id),
       ...inniOpenOnly(data['variants'] as List),
       ...kufuwanFarsh(data['variants'] as List, id),
+      ...istifhamWays(quran, data['variants'] as List),
       if (const {'duri_abuamr', 'susi'}.contains(id)) ...{
         ...quietYaBeforeDamma(quran, data['variants'] as List),
         ...abuAmrBadia(data['variants'] as List),
@@ -826,4 +829,97 @@ Map<String, int> kufuwanFarsh(List variants, String id) {
     n++;
   }
   return n == 0 ? {} : {'كفوا': n};
+}
+
+/// The repeated question (أَءِذَا ... أَءِنَّا) told in the usul by which of the
+/// two each reader asks: «الاستفهام في الأولى ...» or «الإخبار في الثانية ...»,
+/// each word by name. One who asks in both (Abu 'Amr, Ibn Kathir) told once,
+/// «في الأولى والثانية», his two words in one row (the user, 2026-12-03).
+/// The asked word's hamza on Hafs's seat: «أَٰءِ۬نَّا» as Hafs's «أَءِنَّا», not
+/// on a nabra.
+Map<String, int> istifhamWays(Map quran, List variants) {
+  final hafs = <String, String>{
+    for (final a in (quran['ayahs'] as List).cast<List>())
+      for (final (i, w) in '${a[4]}'.split(' ').indexed)
+        '${a[0]}:${a[1]}:$i': w,
+  };
+  String bare(String t) =>
+      t.replaceAll(RegExp('[ً-ٰٟۖ-ۭ]'), '');
+  var n = 0;
+  for (final (s, a1, w1, a2, w2, _, _, _) in repeatedIstifhamPairs) {
+    List? rowAt(int a, int w) => variants.cast<List>().where(
+      (v) =>
+          v[0] == s &&
+          v[1] == a &&
+          v[2] == w &&
+          v.length > 8 &&
+          v[7] == 'tasheel_word' &&
+          (v[8] as Map)['stopOnly'] != true,
+    ).firstOrNull;
+    final rows = [rowAt(a1, w1), rowAt(a2, w2)];
+    if (rows.every((r) => r == null)) continue;
+    final words = [hafs['$s:$a1:$w1']!, hafs['$s:$a2:$w2']!];
+    const order = ['الأولى', 'الثانية'];
+    String? told(List? r) =>
+        r != null && '${r[6]}'.contains('الإخبار') ? '${r[6]}' : null;
+    String manner(List r) {
+      final d = '${r[6]}';
+      // Warsh's «بتحقيق الأولى وتسهيل الثانية»: its «الأولى» the hamza, not
+      // the word; the first hamza's tahqiq his as Hafs's.
+      if (d == 'بتحقيق الأولى وتسهيل الثانية بلا إدخال') {
+        return 'بتسهيل الهمزة الثانية بلا إدخال';
+      }
+      return d.startsWith('بالاستفهام مع ')
+          ? 'ب${d.substring('بالاستفهام مع '.length)}'
+          : d;
+    }
+
+    final ways = <String>[];
+    final asked = [
+      for (var i = 0; i < 2; i++)
+        if (rows[i] != null && told(rows[i]) == null) i,
+    ];
+    if (asked.length == 2 && manner(rows[0]!) == manner(rows[1]!)) {
+      ways.add(
+        'الاستفهام في الأولى والثانية ${manner(rows[0]!)} في '
+        '«${bare(words[0])}» و«${bare(words[1])}»',
+      );
+    } else {
+      for (var i = 0; i < 2; i++) {
+        final r = rows[i];
+        if (r == null) continue;
+        final t = told(r);
+        if (t == null) {
+          ways.add(
+            'الاستفهام في ${order[i]} ${manner(r)} في «${bare(words[i])}»',
+          );
+        } else {
+          // Its hamza kept in the name when the reading moves its vowel
+          // (Warsh's «اِنَّا» after a quiet letter): «إنا».
+          final name = '${r[4]}'.isEmpty
+              ? bare(words[i])
+              : bare('${r[4]}').replaceFirst(RegExp('^[اٱ]'), 'إ');
+          ways.add(
+            'الإخبار في ${order[i]} '
+            '${t.replaceFirst(RegExp('^بالإخبار '), '')} في «$name»',
+          );
+        }
+      }
+    }
+    for (var i = 0; i < 2; i++) {
+      final r = rows[i];
+      if (r == null) continue;
+      final meta = r[8] as Map;
+      final seat = told(r) == null && words[i].startsWith('أَءِ')
+          ? '${r[4]}'.replaceFirst('ئِ', 'ءِ')
+          : '${r[4]}';
+      if (jsonEncode(meta['ways']) == jsonEncode(ways) && seat == r[4]) {
+        continue;
+      }
+      meta['ways'] = ways;
+      r[4] = seat;
+      n++;
+    }
+  }
+  return n == 0 ? {} : {'الاستفهام المكرر': n};
 }

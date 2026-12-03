@@ -104,7 +104,7 @@ void main() {
       if ((s, a, w) == (27, 67, 7) || (s, a, w) == (56, 47, 2)) {
         expect(ways, hasLength(2), reason: '$s:$a');
         expect(
-          ways.where((w) => w.startsWith('تسهيل الهمزة الثانية بلا إدخال')),
+          ways.where((w) => w.contains('بتسهيل الهمزة الثانية بلا إدخال')),
           hasLength(1),
           reason: '$s:$a',
         );

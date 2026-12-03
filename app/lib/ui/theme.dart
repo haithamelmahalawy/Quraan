@@ -645,6 +645,23 @@ class InkText extends StatelessWidget {
         ..color = c,
     );
     if (parts != null) {
+      // The Name's ha in one span with its doubled lam, of one colour: a span
+      // of its own breaks the font's shaping of the Name (وَّٱللَّهُ, its
+      // ha's damma cut short; the user, 2026-12-03). Other letters keep
+      // their spans: joined, a final ya after a kashida (بِـَٔايَٰتِــي) falls
+      // apart.
+      final merged = <(String, Color?)>[];
+      for (final (t, c) in parts) {
+        if (merged.isNotEmpty &&
+            merged.last.$2 == c &&
+            t.startsWith('ه') &&
+            RegExp(r'ل[َُِ]?ّ[َُِ]?$').hasMatch(merged.last.$1)) {
+          merged[merged.length - 1] = (merged.last.$1 + t, c);
+        } else {
+          merged.add((t, c));
+        }
+      }
+      parts = merged;
       var glowAt = glowFinalAlif
           ? parts.lastIndexWhere((p) => p.$1.startsWith('ى'))
           : -1;

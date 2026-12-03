@@ -14,7 +14,7 @@ import 'correct_warsh_lin_hamz.dart';
 import 'correct_warsh_lexical_badal.dart';
 import 'correct_ya_zawaid.dart';
 import 'correct_iqlab_spelling.dart';
-import 'correct_false_farsh.dart' show huzuwanFarsh, kufuwanFarsh;
+import 'correct_false_farsh.dart' show huzuwanFarsh, kufuwanFarsh, istifhamWays;
 import 'correct_warsh_tarqiq.dart';
 import 'repeated_istifham.dart';
 
@@ -709,6 +709,7 @@ Map<String, int> correctWarshUsul(
   // «هُزُؤٗا» a farsh alone (the user, 2026-12-02).
   huzuwanFarsh(quran, variants, 'warsh');
   kufuwanFarsh(variants, 'warsh');
+  istifhamWays(quran, variants);
   return counts;
 }
 
