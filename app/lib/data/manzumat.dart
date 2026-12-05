@@ -2567,9 +2567,9 @@ class Manzumat {
         '${v.surah}:${v.ayah}:${v.word}' == '3:39:7') {
       return {554};
     }
-    // «يَطَّوَّعۡ» (البقرة ١٥٨) of Hamza and al-Kisa'i: the bayt with its
-    // sukun and its shadda and the one naming them, «وَفي التَّاءِ يَاءٌ شَاعَ»
-    // (the user, 2026-11-18).
+    // «يَطَّوَّعۡ» (البقرة ١٥٨، ١٨٤) of Hamza and al-Kisa'i: from «وَسَاكِنٌ
+    // بِحَرْفَيْهِ يَطَّوَّعْ» to the one naming them, «وَفي التَّاءِ يَاءٌ شَاعَ»
+    // (the user, 2026-11-18, 2026-12-04).
     if (poem == Poem.shatibiyya &&
         const {
           'khalaf_hamzah',
@@ -2578,7 +2578,7 @@ class Manzumat {
           'duri_kisai',
         }.contains(v.riwayaId) &&
         !v.isUsul &&
-        '${v.surah}:${v.ayah}:${v.word}' == '2:158:18') {
+        const {'2:158:18', '2:184:20'}.contains('${v.surah}:${v.ayah}:${v.word}')) {
       return {489, 490};
     }
     // «أَرۡجِهۡ» (الأعراف ١١١، الشعراء ٣٦): Ibn Kathir's hamza, his damma and

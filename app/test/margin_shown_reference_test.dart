@@ -64,7 +64,17 @@ void main() {
     // «بَادِئَ» (هود ٢٧): al-Susi's «بإبدال الياء همزة».
     final note = find.byKey(const ValueKey('margin-reference:11:27:18'));
     expect(note, findsOneWidget);
-    await t.tap(note);
+    // Abu 'Amr's line of the note (al-Susi's with al-Duri's): its readers'
+    // evidence alone (the user,
+    // 2026-12-04).
+    await t.tap(
+      find
+          .descendant(
+            of: note,
+            matching: find.textContaining('أبو عمرو', findRichText: true),
+          )
+          .first,
+    );
     for (var i = 0; i < 10; i++) {
       await t.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 30)),

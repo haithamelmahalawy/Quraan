@@ -2,6 +2,7 @@ import '../models/quran.dart';
 import 'arabic.dart';
 import 'reading_normalization.dart';
 import 'mim_silah.dart';
+import 'usul_text.dart';
 import 'variant_repository.dart';
 
 /// Pronounced letters and vowels, independent of font spelling and the
@@ -148,7 +149,9 @@ String readingVariantKey(Variant v, {String? baseline}) {
   // «عَمِلَتۡهُۥ» with the others' «عَمِلَتۡهُ».
   final text = v.rule == 'comparison' ? withoutHaSilah(v.text) : v.text;
   return 'farsh:${v.count}:${readingTextKey(text, baseline: baseline)}:$marks:'
-      '${v.description.startsWith('بوجهين') || v.description.contains('بخلف عنه') ? _descriptionKey(v.description) : ''}:'
+      // A doubled letter told in the words (al-Bazzi's «تاءً مفتوحة مشددة»
+      // of تَّنَزَّلُ) apart from those who read it light (the user, 2026-12-04).
+      '${v.description.startsWith('بوجهين') || v.description.contains('بخلف عنه') || v.description.contains('مشددة') ? _descriptionKey(v.description) : ''}:'
       '${v.text.isEmpty ? _descriptionKey(v.description) : ''}:'
       '${_descriptionKey(v.bookWujuh)}';
 }
@@ -557,6 +560,21 @@ List<Variant> wordEvidence({
       selected: compared,
     ),
   ];
+  // Each chosen reader's own rows too, though he reads as the displayed one
+  // (القتلى leaned by al-Duri as by Abu al-Harith shown): every chosen
+  // reader's evidence from the page (the user, 2026-12-04).
+  for (final id in compared) {
+    if (id == displayed || id == 'hafs' || !repository.isLoaded(id)) continue;
+    for (final v in repository.at([id], ayah.surah, ayah.number, word)) {
+      if (v.word != word || isRoutineMadd(v)) continue;
+      if (out.any(
+        (o) => o.riwayaId == id && o.word == v.word && o.rule == v.rule,
+      )) {
+        continue;
+      }
+      out.add(v);
+    }
+  }
   final ids = {
     ?displayed,
     ...selected.where((id) => id == 'hafs' || repository.isLoaded(id)),

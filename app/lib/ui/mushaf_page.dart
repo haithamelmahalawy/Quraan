@@ -38,6 +38,11 @@ import 'word_swap.dart';
 
 typedef WordTap = void Function(Ayah ayah, int word);
 
+/// A note of the hamesh tapped: its word, and the readers of the line
+/// tapped, their evidence alone (the user, 2026-12-04); all of the note's
+/// where [only] is null.
+typedef NoteTap = void Function(Ayah ayah, int word, [Set<String>? only]);
+
 /// A chapter's title in the band: «مد البدل» with its three faces (the user,
 /// 2026-11-29).
 /// Warsh's words of a hamza after a sound sakin joined to it, by their
@@ -3856,7 +3861,7 @@ class _MushafPageState extends State<MushafPage>
 
   /// A note of the hamesh tapped: where its readings are stated in the
   /// Shatibiyya and the Durrah.
-  void _openReference(Ayah ayah, int w) {
+  void _openReference(Ayah ayah, int w, [Set<String>? only]) {
     final here = _readingsAt(widget.variants, widget.settings, ayah, w).shown;
     // A note over two words (عَادٗا ٱلُّولَىٰ of Abu Ja'far) holds the readings
     // of its second word too (Qalun's ٱلُّؤۡلَىٰ).
@@ -3894,6 +3899,53 @@ class _MushafPageState extends State<MushafPage>
                 ))
               v,
       ]);
+    }
+    // A line of the note tapped: the evidence of its readers alone; the
+    // shown riwaya's with those reading as it does, its name merged in theirs
+    // («أبو عمرو» for al-Duri with al-Susi shown).
+    if (only != null &&
+        displayed != null &&
+        !only.contains(displayed) &&
+        only.any(
+          (id) =>
+              readingText(
+                widget.variants,
+                id == hafsId ? null : id,
+                ayah,
+                w,
+                end,
+              ) ==
+              readingText(widget.variants, displayed, ayah, w, end),
+        )) {
+      only = {...only, displayed};
+    }
+    if (only case final only?) {
+      final mine = [
+        ...readings.where((v) => only.contains(v.riwayaId)),
+        // A reader told beside the note by his word alone (Hafs's «كقراءة
+        // حفص»): his own reading, its evidence found by it.
+        for (final id in only)
+          if (!readings.any((v) => v.riwayaId == id))
+            Variant(
+              riwayaId: id,
+              surah: ayah.surah,
+              ayah: ayah.number,
+              word: w,
+              count: end - w,
+              text: readingText(
+                widget.variants,
+                id == hafsId ? null : id,
+                ayah,
+                w,
+                end,
+              ),
+              kind: VariantKind.farsh,
+              rule: 'comparison',
+            ),
+      ];
+      readings
+        ..clear()
+        ..addAll(mine);
     }
     if (readings.isEmpty) return;
     final shown = _display(ayah, w)?.font == 'Hafs'
@@ -6593,7 +6645,7 @@ class _MarginPage extends StatelessWidget {
   final Widget page;
   final double rightWidth, leftWidth;
   final List<double> tops;
-  final WordTap onTap;
+  final NoteTap onTap;
   final ValueChanged<int> onFit;
 
   @override
@@ -8048,7 +8100,8 @@ class _UsulBox extends StatelessWidget {
             i.word == 0 &&
             i.readings.any((v) => v.rule == 'idgham_saghir'))
           Text(
-            ' (${readersAr({for (final v in i.readings) if (v.rule == 'idgham_saghir') v.riwayaId}.toList(), const [])})، ولحفص الإظهار',
+            ' (${readersAr({for (final v in i.readings)
+              if (v.rule == 'idgham_saghir') v.riwayaId}.toList(), const [])})، ولحفص الإظهار',
             style: TextStyle(fontSize: 9 * scale, color: g.color),
           ),
         // A naql told in words of its own (مِنِ ٱجۡلِ، مِلُ), not the bare rule.
@@ -8310,7 +8363,7 @@ class _HameshBox extends StatelessWidget {
 
   final String title;
   final List<HameshEntry> entries;
-  final WordTap onTap;
+  final NoteTap onTap;
   final int columns;
 
   @override
@@ -8367,7 +8420,7 @@ class _EntryView extends StatelessWidget {
   });
 
   final HameshEntry entry;
-  final WordTap onTap;
+  final NoteTap onTap;
   final bool compact;
   final double scale;
 
@@ -8448,41 +8501,48 @@ class _EntryView extends StatelessWidget {
                           thickness: .4,
                           color: MushafColors.gold.withAlpha(90),
                         ),
-                      Text.rich(
-                        textAlign: TextAlign.start,
-                        TextSpan(
-                          children: [
-                            for (var i = 0; i < g.names.length; i++)
-                              TextSpan(
-                                text: i == 0
-                                    ? g.names[i].$1
-                                    : ' و${g.names[i].$1}',
-                                style: label.copyWith(
-                                  color: g.names[i].$2,
-                                  fontWeight: FontWeight.w600,
+                      // The line tapped: its readers' evidence alone.
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => onTap(e.ayah, e.word, {
+                          for (final v in g.variants) v.riwayaId,
+                        }),
+                        child: Text.rich(
+                          textAlign: TextAlign.start,
+                          TextSpan(
+                            children: [
+                              for (var i = 0; i < g.names.length; i++)
+                                TextSpan(
+                                  text: i == 0
+                                      ? g.names[i].$1
+                                      : ' و${g.names[i].$1}',
+                                  style: label.copyWith(
+                                    color: g.names[i].$2,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
-                              ),
-                            TextSpan(text: ': ', style: label),
-                            if (g.text.isNotEmpty ||
-                                g.description.isEmpty ||
-                                g.imala) ...[
-                              _wordSpan(g, e, reading),
-                              // Right after the word (إِبۡرَٰهَٰمَ (جميعًا), the
-                              // user, 2026-11-21).
-                              ?_togetherSpan(e, label),
+                              TextSpan(text: ': ', style: label),
+                              if (g.text.isNotEmpty ||
+                                  g.description.isEmpty ||
+                                  g.imala) ...[
+                                _wordSpan(g, e, reading),
+                                // Right after the word (إِبۡرَٰهَٰمَ (جميعًا), the
+                                // user, 2026-11-21).
+                                ?_togetherSpan(e, label),
+                              ],
+                              if (g.description.isNotEmpty)
+                                _descriptionSpan(
+                                  g.description,
+                                  label.copyWith(color: MushafColors.frame),
+                                  quran,
+                                ),
+                              if (!(g.text.isNotEmpty ||
+                                  g.description.isEmpty ||
+                                  g.imala))
+                                ?_togetherSpan(e, label),
+                              if (certified) tick,
                             ],
-                            if (g.description.isNotEmpty)
-                              _descriptionSpan(
-                                g.description,
-                                label.copyWith(color: MushafColors.frame),
-                                quran,
-                              ),
-                            if (!(g.text.isNotEmpty ||
-                                g.description.isEmpty ||
-                                g.imala))
-                              ?_togetherSpan(e, label),
-                            if (certified) tick,
-                          ],
+                          ),
                         ),
                       ),
                       ?_evidence(g, e, label.fontSize!),
@@ -8521,7 +8581,13 @@ class _EntryView extends StatelessWidget {
     TextStyle label,
     double reading,
   ) {
-    Widget cell(Widget child) => Padding(padding: _cellPadding, child: child);
+    // A row tapped: its readers' evidence alone (the user, 2026-12-04).
+    Widget cell(_Reading g, Widget child) => GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () =>
+          onTap(e.ayah, e.word, {for (final v in g.variants) v.riwayaId}),
+      child: Padding(padding: _cellPadding, child: child),
+    );
     return Table(
       columnWidths: const {0: IntrinsicColumnWidth(), 1: FlexColumnWidth()},
       defaultVerticalAlignment: TableCellVerticalAlignment.middle,
@@ -8536,6 +8602,7 @@ class _EntryView extends StatelessWidget {
           TableRow(
             children: [
               cell(
+                g,
                 Text.rich(
                   TextSpan(
                     children: [
@@ -8554,6 +8621,7 @@ class _EntryView extends StatelessWidget {
                 ),
               ),
               cell(
+                g,
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
@@ -9160,7 +9228,7 @@ Widget? flashlightPanel({
       for (final e in entries)
         _EntryView(
           entry: e,
-          onTap: onWordTap,
+          onTap: (a, w, [_]) => onWordTap(a, w),
           compact: false,
           scale: 1.1,
           surahNames: [for (final s in quran.surahs) s.nameAr],

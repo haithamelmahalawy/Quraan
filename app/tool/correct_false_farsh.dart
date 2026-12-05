@@ -1082,12 +1082,13 @@ Map<String, int> yashaAlam(List variants, String id) {
 
 /// «تَنَزَّلُ ٱلۡمَلَٰٓئِكَةُ» (الحجر ٨) of those who read it so, one farsh
 /// for each word as Qalun's: «بإبدال النون الأولى تاءً مفتوحة، وفتح الزاي»,
-/// then «بضم التاء» (the user, 2026-12-03). Not al-Bazzi's «تَّنَزَّلُ» nor
-/// Shu'ba's «تُنَزَّلُ».
+/// then «بضم التاء» (the user, 2026-12-03). Al-Bazzi's «تَّنَزَّلُ» too, «تاءً
+/// مفتوحة مشددة» (the user, 2026-12-04); not Shu'ba's «تُنَزَّلُ».
 Map<String, int> tanazzalu(List variants, String id) {
   const readers = {
     'qalun',
     'warsh',
+    'bazzi',
     'qunbul',
     'duri_abuamr',
     'susi',
@@ -1099,7 +1100,9 @@ Map<String, int> tanazzalu(List variants, String id) {
     'ruways',
   };
   if (!readers.contains(id)) return {};
-  const how = 'بإبدال النون الأولى تاءً مفتوحة، وفتح الزاي';
+  final how = id == 'bazzi'
+      ? 'بإبدال النون الأولى تاءً مفتوحة مشددة، وفتح الزاي'
+      : 'بإبدال النون الأولى تاءً مفتوحة، وفتح الزاي';
   final rows = variants.cast<List>();
   var n = 0;
   final at = rows.indexWhere(
@@ -2372,3 +2375,4 @@ Map<String, int> yakhissimuna(List variants, String id) {
   }
   return n == 0 ? {} : {'يخصمون': n};
 }
+

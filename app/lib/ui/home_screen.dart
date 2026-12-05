@@ -8,6 +8,7 @@ import '../data/variant_repository.dart';
 import '../models/qiraat_catalog.dart';
 import '../state/reader_settings.dart';
 import 'audio_library_screen.dart';
+import 'committee_screen.dart';
 import 'qiraat_sheet.dart';
 import 'qurra_guide_screen.dart';
 import 'reading_library_screen.dart';
@@ -398,6 +399,16 @@ class HomeScreen extends StatelessWidget {
                 onTap: () => _openLibrary(context),
               ),
               _Row(
+                key: const ValueKey('home-committee'),
+                icon: Icons.verified_rounded,
+                color: const Color(0xFF2E7D5B),
+                title: 'لجنة مراجعة المصحف',
+                subtitle: 'المشايخ الذين راجعوا المصحف وسيرهم',
+                onTap: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute(builder: (_) => const CommitteeScreen()),
+                ),
+              ),
+              _Row(
                 icon: Icons.tune_rounded,
                 color: const Color(0xFFE56BA8),
                 title: 'الإعدادات',
@@ -625,6 +636,7 @@ class _Banner extends StatelessWidget {
 /// A line of the list: a coloured round icon, a title and a note.
 class _Row extends StatelessWidget {
   const _Row({
+    super.key,
     required this.icon,
     required this.color,
     required this.title,
