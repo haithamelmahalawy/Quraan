@@ -100,7 +100,7 @@ class Manzumat {
   static bool _warshOpenWaw(Poem poem, Variant v, String hafs) =>
       poem == Poem.shatibiyya &&
       v.riwayaId == 'warsh' &&
-      v.description.startsWith('بإبدال الهمزة واوًا') &&
+      v.description.contains('إبدال الهمزة واوًا') &&
       hafs.contains('ُؤَ');
 
   static bool _warshQad(Poem poem, Variant v) =>
@@ -1851,6 +1851,13 @@ class Manzumat {
         v.ayah == 236 &&
         (v.word == 16 || v.word == 19)) {
       return {513};
+    }
+    // Warsh's open hamza after a damma made a waw (يُؤَاخِذُكُمُ، مُّؤَجَّلٗا،
+    // يُؤَيِّدُ، فَلۡيُؤَدِّ): 214 beside, 215 boxed, in every place; the silah of
+    // the mim told in the same row (وَيُؤَخِّرَكُمۡ) with its own bayt first (the
+    // user, 2026-12-07).
+    if (poem == Poem.shatibiyya && _warshOpenWaw(poem, v, hafs)) {
+      return {if (v.description.contains('ميم الجمع')) 112, 214, 215};
     }
     // Warsh's quiet hamza, the fa' of the word, made a madd letter
     // (يَأۡلُونَكُمۡ، يُؤۡمِنُونَ، مُؤۡمِنُونَ): «إِذَا سَكَنَتْ فَاءً مِنَ الْفِعْلِ

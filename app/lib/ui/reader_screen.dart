@@ -156,11 +156,9 @@ class _ReaderScreenState extends State<ReaderScreen>
   bool _landscape = false;
 
 
-  /// The pages' bar at the top, let down by «الفهرس»; it stays, no time
-  /// putting it away, until a touch anywhere outside it (the user,
-  /// 2026-11-15).
+  /// The wheels of the surahs and the pages, let down by «الفهرس» in the
+  /// bottom bar, put away with it (the user, 2026-11-15, 2026-12-06).
   bool _sliderOpen = false;
-  Offset? _sliderDownAt;
 
   /// The ring of the looks of the mushaf open over the page (the user,
   /// 2026-11-14).
@@ -466,13 +464,8 @@ class _ReaderScreenState extends State<ReaderScreen>
     _pendingWord?.cancel();
     _pendingWord = null;
     // The bars let down or put away, unless a second touch makes it a
-    // double one (the user, 2026-12-06).
-    if (_fullScreen) return;
-    final double = _doubleAt;
-    if (double != null &&
-        DateTime.now().difference(double) < const Duration(milliseconds: 400)) {
-      return;
-    }
+    // double one (the user, 2026-12-06); full screen as well (the user,
+    // 2026-12-07).
     _pendingChrome?.cancel();
     _pendingChrome = Timer(_doubleTapWait, () {
       _pendingChrome = null;
@@ -492,42 +485,11 @@ class _ReaderScreenState extends State<ReaderScreen>
   Widget _wheels() =>
       PageNavigator(quran: _quran, page: _page, onGo: _goToPage);
 
-  /// Full screen, no bar above the page: «الفهرس» lets the pages' bar and
-  /// the wheels down over its top.
-  List<Widget> _indexOverPage(Widget bar) => [
-    if (_sliderOpen) ...[
-      _sliderOutside(),
-      Positioned(
-        top: MediaQuery.paddingOf(context).top + 32,
-        left: 12,
-        right: 12,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Material(
-              color: MushafColors.page.withAlpha(245),
-              elevation: 4,
-              shadowColor: Colors.black26,
-              borderRadius: BorderRadius.circular(16),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: bar,
-              ),
-            ),
-            const SizedBox(height: 6),
-            _wheels(),
-          ],
-        ),
-      ),
-    ],
-  ];
-
   void _doubleTapped() {
     _pendingWord?.cancel();
     _pendingWord = null;
     _pendingChrome?.cancel();
     _pendingChrome = null;
-    _doubleAt = DateTime.now();
     // The second tap's own word, told after this in the same touch.
     _swallowWord = true;
     scheduleMicrotask(() => _swallowWord = false);
@@ -702,12 +664,6 @@ class _ReaderScreenState extends State<ReaderScreen>
       // Its button in the top bar; with the bar folded away, and in full
       // screen, over the page's header, the lamp and the rest beside it.
       open: _riwayatOpen,
-      tab: _fullScreen,
-      // Full screen: a little apart (the user, 2026-11-13).
-      beside: _tools(small: true, gap: 8),
-      // «الفهرس» on the right of the arrow, the lamp on its left, the
-      // arrow in the middle (the user, 2026-11-15).
-      besideRight: _indexButton(small: true, tight: true),
       // «الجمع للقراءات العشر»: a screen of its own, at the page read.
       onJam: () => Navigator.of(context)
           .push(
@@ -750,43 +706,6 @@ class _ReaderScreenState extends State<ReaderScreen>
       page: _page,
       onGo: _goToPage,
     );
-    if (_fullScreen) {
-      return Scaffold(
-        body: Stack(
-          children: [
-            Positioned.fill(child: SafeArea(child: pages)),
-            // Below the frame, on the line of the page's number: it never
-            // covers the text nor the frame's band.
-            PositionedDirectional(
-              bottom: MediaQuery.paddingOf(context).bottom + 1,
-              start: 16,
-              child: Material(
-                color: MushafColors.green.withAlpha(170),
-                shape: const CircleBorder(),
-                clipBehavior: Clip.antiAlias,
-                child: Tooltip(
-                  message: 'إنهاء ملء الشاشة',
-                  child: InkWell(
-                    key: const ValueKey('exit-full-screen'),
-                    onTap: () => _setFullScreen(false),
-                    child: const SizedBox.square(
-                      dimension: 24,
-                      child: Icon(
-                        Icons.fullscreen_exit,
-                        size: 18,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            ..._indexOverPage(indexBar),
-          ],
-        ),
-      );
-    }
-
     // The bars, folded away: the page has the whole screen, the lamp alone
     // over its frame. A touch where no word is, on the hamesh or the frame,
     // lets them down from the top and up from the bottom, the bar of the
@@ -795,6 +714,14 @@ class _ReaderScreenState extends State<ReaderScreen>
     final topBar = _chromeBar(
       key: const ValueKey('reader-top-bar'),
       children: [
+        // «الرئيسية» first in the top bar (the user, 2026-12-07).
+        RaisedIcon(
+          icon: Icons.home_rounded,
+          tooltip: 'الصفحة الرئيسية',
+          onTap: () =>
+              Navigator.of(context).popUntil((route) => route.isFirst),
+        ),
+
         // Madinah or Shamarly, at the place read.
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 3),
@@ -921,11 +848,13 @@ class _ReaderScreenState extends State<ReaderScreen>
             if (page != null) _goToPage(page);
           },
         ),
+        // Full screen: the hamesh put away, the page larger; the same bars
+        // let down by a touch where no word is (the user, 2026-12-07).
         RaisedIcon(
-          icon: Icons.home_rounded,
-          tooltip: 'الصفحة الرئيسية',
-          onTap: () =>
-              Navigator.of(context).popUntil((route) => route.isFirst),
+          key: ValueKey(_fullScreen ? 'exit-full-screen' : 'full-screen'),
+          icon: _fullScreen ? Icons.fullscreen_exit : Icons.fullscreen,
+          tooltip: _fullScreen ? 'إنهاء ملء الشاشة' : 'ملء الشاشة',
+          onTap: () => _setFullScreen(!_fullScreen),
         ),
         if (!_landscape)
           RaisedIcon(
@@ -1015,6 +944,21 @@ class _ReaderScreenState extends State<ReaderScreen>
                   child: MushafStyleRing(settings: widget.settings),
                 ),
               ),
+            // The bars down, a tap anywhere outside them puts them away and
+            // does nothing else, its own tap first in the arena; a finger
+            // drawn along still turns or scrolls the page (the user,
+            // 2026-12-07: in full screen no hamesh is left to touch).
+            if (_chrome)
+              Positioned.fill(
+                child: GestureDetector(
+                  key: const ValueKey('reader-bars-outside'),
+                  behavior: HitTestBehavior.translucent,
+                  onTap: () => setState(() {
+                    _chrome = false;
+                    _sliderOpen = false;
+                  }),
+                ),
+              ),
             // Let down from the top.
             Positioned(
               top: 0,
@@ -1091,7 +1035,6 @@ class _ReaderScreenState extends State<ReaderScreen>
   /// The touch where no word is waits for a second one: two make the page
   /// full screen, not the bars.
   Timer? _pendingChrome;
-  DateTime? _doubleAt;
 
   /// A bar of the reader: raised, its buttons in a row that scrolls on a
   /// narrow phone.
@@ -1115,32 +1058,6 @@ class _ReaderScreenState extends State<ReaderScreen>
           ),
         ),
       );
-
-  /// Beside «الرواة»: the lamp, the mutashabihat's button and the small icon
-  /// of the side of the mushaf the page lies on; [small] on the page's
-  /// header, clear of the frame.
-  Widget _tools({required bool small, bool side = true, double? gap}) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Padding(
-        padding: EdgeInsets.symmetric(horizontal: gap ?? (small ? 3 : 2)),
-        // The lamp left the bar for the page, in place of «الكشاف» (the
-        // user, 2026-11-27): the mutashabihat's button alone here.
-        child: _MutashabihatButton(settings: widget.settings, small: small),
-      ),
-      // The mushaf as shown, to PDF (the user, 2026-12-02).
-      Padding(
-        padding: EdgeInsets.symmetric(horizontal: gap ?? (small ? 3 : 2)),
-        child: _PdfButton(small: small, onTap: _exportPdf),
-      ),
-      if (side)
-        _side(
-          width: small ? 24 : 32,
-          // One icon flown to: the one in sight.
-          keyed: small && _fullScreen,
-        ),
-    ],
-  );
 
   /// «تصدير PDF»: the page in sight, its surah, or the whole mushaf, as
   /// shown: the riwaya shown and the hamesh of those chosen.
@@ -1222,83 +1139,6 @@ class _ReaderScreenState extends State<ReaderScreen>
     // Let down where the riwayat come down: they go up.
     if (_sliderOpen) _riwayatOpen.value = false;
   }
-
-  /// «الفهرس» beside «الرواة»: the pages' bar let down at the top, or put
-  /// away (the user, 2026-11-15).
-  /// Its name written on it, as «الرواة» (the user, 2026-11-15).
-  Widget _indexButton({required bool small, bool tight = false}) {
-    final on = _sliderOpen;
-    final size = small ? 12.0 : 14.0;
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: tight ? 0 : 3),
-      child: Semantics(
-        button: true,
-        expanded: on,
-        child: Raised(
-          key: const ValueKey('index-icon'),
-          radius: small ? 11 : 19,
-          depth: small ? 0.3 : 0.6,
-          color: on ? MushafColors.goldLight : null,
-          tooltip: on ? 'إخفاء الفهرس' : 'إظهار الفهرس',
-          onTap: _toggleSlider,
-          // In full screen, short enough for the room right of the middle.
-          padding: small
-              ? EdgeInsets.symmetric(horizontal: tight ? 5 : 7, vertical: 2)
-              : const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.format_list_numbered_rtl_rounded,
-                size: size + 3,
-                color: MushafColors.green,
-              ),
-              SizedBox(width: size * .3),
-              Text(
-                'الفهرس',
-                style: TextStyle(
-                  fontSize: size,
-                  fontWeight: FontWeight.bold,
-                  color: MushafColors.green,
-                ),
-              ),
-              Icon(
-                on
-                    ? Icons.keyboard_arrow_up_rounded
-                    : Icons.keyboard_arrow_down_rounded,
-                size: size + 3,
-                color: MushafColors.green,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// The bar up, a touch on the page puts it away at once and does nothing
-  /// else; a finger drawn along it puts it away and goes on, as the
-  /// riwayat's (the user, 2026-11-15).
-  Widget _sliderOutside() => Positioned.fill(
-    child: Listener(
-      key: const ValueKey('page-slider-outside'),
-      behavior: HitTestBehavior.translucent,
-      onPointerDown: (e) => _sliderDownAt = e.position,
-      onPointerMove: (e) {
-        final from = _sliderDownAt;
-        if (_sliderOpen && from != null && (e.position - from).distance > 8) {
-          _sliderDownAt = null;
-          _toggleSlider();
-        }
-      },
-      child: GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        onTap: () {
-          if (_sliderOpen) _toggleSlider();
-        },
-      ),
-    ),
-  );
 
   /// The page area with the right / left hint flying to the top bar.
   Widget _withHint(Widget pages) => Stack(
@@ -1520,10 +1360,10 @@ class _EyeIndicator extends StatelessWidget {
 /// the page, the user, 2026-11-27).
 /// «تصدير PDF» beside «الرواة»: a round button as the mutashabihat's.
 class _PdfButton extends StatelessWidget {
-  const _PdfButton({required this.onTap, this.small = false});
+  const _PdfButton({required this.onTap});
 
   final VoidCallback onTap;
-  final bool small;
+  static const small = false;
 
   @override
   Widget build(BuildContext context) {
@@ -1558,12 +1398,11 @@ class _PdfButton extends StatelessWidget {
 }
 
 class _MutashabihatButton extends StatelessWidget {
-  const _MutashabihatButton({required this.settings, this.small = false});
+  const _MutashabihatButton({required this.settings});
 
   final ReaderSettings settings;
 
-  /// On the page's header: smaller, clear of the frame.
-  final bool small;
+  static const small = false;
 
   double get _size => small ? 22 : 30;
 

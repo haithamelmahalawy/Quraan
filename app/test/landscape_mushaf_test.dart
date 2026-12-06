@@ -932,7 +932,9 @@ void main() {
     await bars(t);
     expect(navigator, findsNothing);
     expect(find.byType(Slider).hitTestable(), findsNothing);
-    // Full screen: «الفهرس» lets the bar and the wheels down there too.
+    // Full screen: the same bars, let down by a touch on the page's header,
+    // no hamesh left beside it; «الفهرس» lets the wheels down there too
+    // (the user, 2026-12-07).
     final now = t.getRect(
       find.byKey(ValueKey('mushaf-ornament-${settings.page}')),
     );
@@ -940,16 +942,23 @@ void main() {
     await tapAt(spot, const Duration(seconds: 30));
     await tapAt(spot, const Duration(seconds: 30, milliseconds: 150));
     await t.pump(const Duration(milliseconds: 600));
-    expect(find.byKey(const ValueKey('exit-full-screen')), findsOneWidget);
+    await t.pumpAndSettle();
     expect(navigator, findsNothing);
+    final frame = t.getRect(
+      find.byKey(ValueKey('mushaf-ornament-${settings.page}')),
+    );
+    await t.tapAt(Offset(frame.center.dx, frame.top - 8));
+    await t.pump(const Duration(milliseconds: 300));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('exit-full-screen')), findsOneWidget);
     await t.tap(index.first);
     await t.pump();
     await t.pump(const Duration(milliseconds: 400));
     expect(navigator, findsOneWidget);
     expect(find.byType(Slider).hitTestable(), findsOneWidget);
     expect(
-      t.getRect(navigator).top,
-      greaterThan(t.getRect(find.byType(PageSlider)).bottom),
+      t.getRect(navigator).bottom,
+      lessThan(t.getRect(find.byType(PageSlider)).top),
     );
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
