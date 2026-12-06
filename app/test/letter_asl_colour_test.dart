@@ -29,8 +29,8 @@ void main() {
   });
 
   // Hamza's «ءَاتَىٰنِيۡ» (مريم ٣٠): the ya of the idafa quiet colours the word,
-  // the leaned ta green over it (the user, 2026-11-24).
-  testWidgets('a letter\'s asl keeps its colour in a word of another asl', (
+  // its ta not leaned, al-Kisa'i's alone (the user, 2026-12-06).
+  testWidgets('Hamza\'s ءاتاني has its ya of the idafa, no imala', (
     t,
   ) async {
     t.view.physicalSize = const Size(430, 860);
@@ -58,12 +58,11 @@ void main() {
     final word = t.widget<InkText>(find.byKey(const ValueKey('word:19:30:4')));
     final parts = word.parts!;
     final green = parts.where((p) => p.$2 == MushafColors.green).toList();
-    expect(green, hasLength(1));
-    expect(green.single.$1, startsWith('ت'));
+    expect(green, isEmpty);
+    // One asl left, the ya's: no colour of several.
     expect(
       parts.where((p) => p.$1.trim().isNotEmpty && p.$2 == MushafColors.multi),
-      isNotEmpty,
-    );
-    expect(t.takeException(), isNull);
+      isEmpty,
+    );    expect(t.takeException(), isNull);
   });
 }

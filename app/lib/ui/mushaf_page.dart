@@ -5883,7 +5883,9 @@ String _brief(Variant v) => v.shownDescription;
 String _ownPart(String description, String label) {
   // A wording of one asl's two faces is whole («كِلۡتَا»: وقفًا بوجهين: التقليل
   // ...، أو الفتح ...).
-  if (description.contains('بوجهين')) return description;
+  if (description.contains('بوجهين') && !description.contains('؛')) {
+    return description;
+  }
   final parts = description
       .replaceAll(' والتقليل', '، بالتقليل')
       .split('، ')

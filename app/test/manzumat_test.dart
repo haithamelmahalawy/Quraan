@@ -5048,7 +5048,7 @@ void main() {
       expect(r.mention, {180}, reason: id);
     }
   });
-  test('«أذن» cites the Shatibiyya 616 and 617, the Durrah 74 and 75', () {
+  test('«أذن» cites the Shatibiyya 617 (the user, 2026-12-06), the Durrah 74 and 75', () {
     for (final (s, a, w, hafs, quiet) in [
       (5, 45, 10, 'وَٱلۡأُذُنَ', 'وَالۡأُذۡنَ'),
       (9, 61, 8, 'أُذُنُ', 'أُذۡنُ'),
@@ -5082,7 +5082,7 @@ void main() {
         );
         final aj = id.startsWith('ibn_');
         expect(r.poem, aj ? Poem.durrah : Poem.shatibiyya, reason: '$id $s');
-        expect(r.mention, aj ? {74, 75} : {616, 617}, reason: '$id $s');
+        expect(r.mention, aj ? {74, 75} : {617}, reason: '$id $s');
       }
     }
   });

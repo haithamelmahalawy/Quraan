@@ -1170,10 +1170,18 @@ void main() {
         (14, 34, 0),
         (11, 28, 9),
         (11, 63, 9),
-        (19, 30, 4),
       ]) {
         expect(at(s, a, w).single[6], 'بإمالة الألف', reason: '$id $s:$a');
       }
+      // «ءَاتَىٰنِيَ ٱلۡكِتَٰبَ» (مريم ٣٠): al-Kisa'i's alone leaned (the user,
+      // 2026-12-06).
+      expect(
+        at(19, 30, 4),
+        const {'duri_kisai', 'abul_harith'}.contains(id)
+            ? hasLength(1)
+            : isEmpty,
+        reason: id,
+      );
       // «ءَاتَىٰنِ» (النمل ٣٦): al-Kisa'i's alone leaned; Hamza's and Khalaf
       // al-'Ashir's its ya dropped, no imala (the user, 2026-11-23).
       expect(
