@@ -40,12 +40,11 @@ import '../services/pdf_export.dart';
 /// «الرواة» in the top bar: lets the riwayat's panel down beneath it, or
 /// sends it back up.
 class _RiwayatButton extends StatelessWidget {
-  const _RiwayatButton({required this.open, this.small = false});
+  const _RiwayatButton({required this.open});
 
   final ValueNotifier<bool> open;
 
-  /// Beside the handle of the top bar folded away.
-  final bool small;
+  static const small = false;
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
@@ -70,36 +69,6 @@ class _RiwayatButton extends StatelessWidget {
           // up while they show (the user, 2026-11-13).
           child: riwayatLabel(open: on, size: small ? 12 : 14),
         ),
-      ),
-    ),
-  );
-}
-
-/// Collapses in the layout, keeping the bars outside Quran lines and giving
-/// the landscape margin the same available height as the printed page.
-class _CollapsibleReaderBar extends StatelessWidget {
-  const _CollapsibleReaderBar({required this.open, required this.child});
-
-  final bool open;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-    tween: Tween(end: open ? 1 : 0),
-    duration: const Duration(milliseconds: 320),
-    curve: Curves.easeInOutCubic,
-    child: ExcludeSemantics(
-      excluding: !open,
-      child: ExcludeFocus(
-        excluding: !open,
-        child: IgnorePointer(ignoring: !open, child: child),
-      ),
-    ),
-    builder: (context, value, child) => ClipRect(
-      child: Align(
-        alignment: Alignment.topCenter,
-        heightFactor: value,
-        child: child,
       ),
     ),
   );
@@ -186,8 +155,6 @@ class _ReaderScreenState extends State<ReaderScreen>
 
   bool _landscape = false;
 
-  /// Folded away at first, in every view (the user, 2026-11-13).
-  bool _topBarOpen = false;
 
   /// The pages' bar at the top, let down by «الفهرس»; it stays, no time
   /// putting it away, until a touch anywhere outside it (the user,
@@ -207,8 +174,6 @@ class _ReaderScreenState extends State<ReaderScreen>
         MediaQuery.orientationOf(context) == Orientation.landscape;
     if (landscape == _landscape) return;
     _landscape = landscape;
-    // Folded away at first, upright or turned (the user, 2026-11-13).
-    _topBarOpen = false;
     _sliderOpen = false;
     // Landscape reads a single enlarged page in sections. Keep the saved
     // spread preference for portrait and retain the current page number.
@@ -284,6 +249,8 @@ class _ReaderScreenState extends State<ReaderScreen>
     // The riwayat let down in the bar's place: the pages' bar put away.
     _riwayatOpen.addListener(() {
       if (_riwayatOpen.value && _sliderOpen) _toggleSlider();
+      // The riwayat let down over the page's top: the bars put away.
+      if (_riwayatOpen.value && _chrome) setState(() => _chrome = false);
     });
     _blinks = _blink.gestures.listen(_onGesture);
     AyahPlayer.instance.addListener(_onRecitation);
@@ -327,6 +294,7 @@ class _ReaderScreenState extends State<ReaderScreen>
     _blink.dispose();
     _settle?.cancel();
     _pendingWord?.cancel();
+    _pendingChrome?.cancel();
     _readAhead?.cancel();
     _gestureLabelTimer?.cancel();
     _hint.dispose();
@@ -497,6 +465,26 @@ class _ReaderScreenState extends State<ReaderScreen>
     if (_swallowWord) return;
     _pendingWord?.cancel();
     _pendingWord = null;
+    // The bars let down or put away, unless a second touch makes it a
+    // double one (the user, 2026-12-06).
+    if (_fullScreen) return;
+    final double = _doubleAt;
+    if (double != null &&
+        DateTime.now().difference(double) < const Duration(milliseconds: 400)) {
+      return;
+    }
+    _pendingChrome?.cancel();
+    _pendingChrome = Timer(_doubleTapWait, () {
+      _pendingChrome = null;
+      if (!mounted) return;
+      setState(() {
+        _chrome = !_chrome;
+        if (!_chrome) {
+          _stylesOpen = false;
+          _sliderOpen = false;
+        }
+      });
+    });
   }
 
   /// «السور والصفحات»: the two wheels, right under the pages' bar at the
@@ -537,6 +525,9 @@ class _ReaderScreenState extends State<ReaderScreen>
   void _doubleTapped() {
     _pendingWord?.cancel();
     _pendingWord = null;
+    _pendingChrome?.cancel();
+    _pendingChrome = null;
+    _doubleAt = DateTime.now();
     // The second tap's own word, told after this in the same touch.
     _swallowWord = true;
     scheduleMicrotask(() => _swallowWord = false);
@@ -796,251 +787,334 @@ class _ReaderScreenState extends State<ReaderScreen>
       );
     }
 
-    final topBar = Padding(
-      padding: const EdgeInsets.fromLTRB(6, 6, 6, 4),
-      child: Raised(
-        radius: 26,
-        depth: 0.8,
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-        child: SizedBox(
-          height: 38,
-          child: Row(
-            children: [
-              Expanded(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      RaisedIcon(
-                        icon: Icons.home_rounded,
-                        tooltip: 'الصفحة الرئيسية',
-                        onTap: () =>
-                            Navigator.of(context)
-                                .popUntil((route) => route.isFirst),
-                      ),
-                      // Madinah or Shamarly, at the place read.
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 3),
-                        child: Raised(
-                          radius: 19,
-                          depth: 0.6,
-                          tooltip: 'التبديل بين مصحف المدينة والشمرلي',
-                          onTap: () => _setEdition(
-                            _edition == MushafEdition.madani
-                                ? MushafEdition.shamarly
-                                : MushafEdition.madani,
-                          ),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 8,
-                          ),
-                          child: Text(
-                            _edition == MushafEdition.madani
-                                ? 'المدينة'
-                                : 'الشمرلي',
-                            style: TextStyle(
-                              color: MushafColors.green,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ),
-                      _indexButton(small: false),
-                      _RiwayatButton(open: _riwayatOpen),
-                      _tools(small: false),
-                      PopupMenuButton<MarginLayout>(
-                        tooltip: 'طريقة العرض',
-                        initialValue: widget.settings.marginLayout,
-                        icon: const Icon(Icons.view_sidebar_outlined),
-                        onSelected: (value) =>
-                            widget.settings.marginLayout = value,
-                        itemBuilder: (_) => [
-                          for (final layout in MarginLayout.values)
-                            CheckedPopupMenuItem(
-                              value: layout,
-                              checked: widget.settings.marginLayout == layout,
-                              child: Text(layout.labelAr),
-                            ),
-                        ],
-                      ),
-                      // How the changed words move when another riwaya is
-                      // chosen (the user, 2026-11-25).
-                      PopupMenuButton<WordSwap>(
-                        key: const ValueKey('word-swap-menu'),
-                        tooltip: 'حركة الكلمات عند تغيير الرواية',
-                        initialValue: widget.settings.wordSwap,
-                        icon: const Icon(Icons.animation_rounded),
-                        onSelected: (value) => widget.settings.wordSwap = value,
-                        itemBuilder: (_) => [
-                          for (final style in WordSwap.values)
-                            CheckedPopupMenuItem(
-                              value: style,
-                              checked: widget.settings.wordSwap == style,
-                              child: Text(style.labelAr),
-                            ),
-                        ],
-                      ),
-                      RaisedIcon(
-                        icon: Icons.search_rounded,
-                        tooltip: 'بحث',
-                        onTap: () async {
-                          final page = await Navigator.of(context).push<int>(
-                            MaterialPageRoute(
-                              builder: (_) => SearchScreen(quran: _quran),
-                            ),
-                          );
-                          if (page != null) _goToPage(page);
-                        },
-                      ),
-                      RaisedIcon(
-                        icon: Icons.format_list_bulleted_rounded,
-                        tooltip: 'فهرس السور',
-                        onTap: () async {
-                          final page = await Navigator.of(context).push<int>(
-                            MaterialPageRoute(
-                              builder: (_) => SurahIndex(quran: _quran),
-                            ),
-                          );
-                          if (page != null) _goToPage(page);
-                        },
-                      ),
-                      if (!_landscape)
-                        RaisedIcon(
-                          icon: two
-                              ? Icons.crop_portrait_rounded
-                              : Icons.auto_stories_rounded,
-                          tooltip: two ? 'صفحة واحدة' : 'صفحتان متقابلتان',
-                          onTap: () {
-                            setState(() {
-                              _pager = GlobalKey<BookPagerState>();
-                              _zoomed = false;
-                            });
-                            widget.settings.twoPages = !two;
-                          },
-                        ),
-                      // The double blink: turns the front camera on
-                      // or off.
-                      RaisedIcon(
-                        icon: widget.settings.blinkToOpen
-                            ? Icons.remove_red_eye_rounded
-                            : Icons.visibility_off_outlined,
-                        tooltip: widget.settings.blinkToOpen
-                            ? 'إيقاف التقليب بالرمش مرتين'
-                            : 'التقليب بالرمش مرتين (الكاميرا الأمامية)',
-                        color: widget.settings.blinkToOpen
-                            ? MushafColors.gold
-                            : null,
-                        onTap: () => widget.settings.blinkToOpen =
-                            !widget.settings.blinkToOpen,
-                      ),
-                      // «شكل المصحف»: its frames and colours on a ring (the
-                      // user, 2026-11-14).
-                      RaisedIcon(
-                        key: const ValueKey('mushaf-style-button'),
-                        icon: Icons.palette_outlined,
-                        tooltip: 'شكل المصحف',
-                        color: _stylesOpen ? MushafColors.gold : null,
-                        onTap: () => setState(() => _stylesOpen = !_stylesOpen),
-                      ),
-                      if (_loading)
-                        const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 8),
-                          child: SizedBox.square(
-                            dimension: 14,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-              if (widget.settings.blinkToOpen && _blink.isRunning)
-                _EyeIndicator(blink: _blink, flash: _blinkFlash),
-              const SizedBox(width: 4),
-              Raised(
+    // The bars, folded away: the page has the whole screen, the lamp alone
+    // over its frame. A touch where no word is, on the hamesh or the frame,
+    // lets them down from the top and up from the bottom, the bar of the
+    // surahs over the bottom one; another puts them away (the user,
+    // 2026-12-06).
+    final topBar = _chromeBar(
+      key: const ValueKey('reader-top-bar'),
+      children: [
+        // Madinah or Shamarly, at the place read.
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3),
+          child: Raised(
+            key: const ValueKey('edition-toggle'),
+            radius: 19,
+            depth: 0.6,
+            tooltip: 'التبديل بين مصحف المدينة والشمرلي',
+            onTap: () => _setEdition(
+              _edition == MushafEdition.madani
+                  ? MushafEdition.shamarly
+                  : MushafEdition.madani,
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            child: Text(
+              _edition == MushafEdition.madani ? 'المدينة' : 'الشمرلي',
+              style: TextStyle(
                 color: MushafColors.green,
-                radius: 19,
-                depth: 0.6,
-                tooltip: 'اختر صفحة',
-                onTap: _pickPage,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                child: Text(
-                  'ص $_page',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                  ),
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ),
+        _RiwayatButton(open: _riwayatOpen),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: _MutashabihatButton(settings: widget.settings),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: _PdfButton(onTap: _exportPdf),
+        ),
+        PopupMenuButton<MarginLayout>(
+          tooltip: 'طريقة العرض',
+          initialValue: widget.settings.marginLayout,
+          icon: const Icon(Icons.view_sidebar_outlined),
+          onSelected: (value) => widget.settings.marginLayout = value,
+          itemBuilder: (_) => [
+            for (final layout in MarginLayout.values)
+              CheckedPopupMenuItem(
+                value: layout,
+                checked: widget.settings.marginLayout == layout,
+                child: Text(layout.labelAr),
+              ),
+          ],
+        ),
+        RaisedIcon(
+          icon: Icons.search_rounded,
+          tooltip: 'بحث',
+          onTap: () async {
+            final page = await Navigator.of(context).push<int>(
+              MaterialPageRoute(builder: (_) => SearchScreen(quran: _quran)),
+            );
+            if (page != null) _goToPage(page);
+          },
+        ),
+        if (_loading)
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 8),
+            child: SizedBox.square(
+              dimension: 14,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          ),
+      ],
+    );
+    final bottomBar = _chromeBar(
+      key: const ValueKey('reader-bottom-bar'),
+      children: [
+        // «الفهرس»: the wheels of the surahs and the pages over the bar of
+        // all the surahs, or put away (the user, 2026-11-15).
+        Raised(
+          key: const ValueKey('index-icon'),
+          radius: 19,
+          depth: 0.6,
+          color: _sliderOpen ? MushafColors.goldLight : null,
+          tooltip: _sliderOpen ? 'إخفاء الفهرس' : 'إظهار الفهرس',
+          onTap: _toggleSlider,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.format_list_numbered_rtl_rounded,
+                size: 17,
+                color: MushafColors.green,
+              ),
+              const SizedBox(width: 4),
+              Text(
+                'الفهرس',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: MushafColors.green,
                 ),
               ),
             ],
           ),
         ),
-      ),
+        const SizedBox(width: 4),
+        Raised(
+          key: const ValueKey('page-pick'),
+          color: MushafColors.green,
+          radius: 19,
+          depth: 0.6,
+          tooltip: 'اختر صفحة',
+          onTap: _pickPage,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Text(
+            'ص $_page',
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+        RaisedIcon(
+          icon: Icons.format_list_bulleted_rounded,
+          tooltip: 'فهرس السور',
+          onTap: () async {
+            final page = await Navigator.of(context).push<int>(
+              MaterialPageRoute(builder: (_) => SurahIndex(quran: _quran)),
+            );
+            if (page != null) _goToPage(page);
+          },
+        ),
+        RaisedIcon(
+          icon: Icons.home_rounded,
+          tooltip: 'الصفحة الرئيسية',
+          onTap: () =>
+              Navigator.of(context).popUntil((route) => route.isFirst),
+        ),
+        if (!_landscape)
+          RaisedIcon(
+            icon: two ? Icons.crop_portrait_rounded : Icons.auto_stories_rounded,
+            tooltip: two ? 'صفحة واحدة' : 'صفحتان متقابلتان',
+            onTap: () {
+              setState(() {
+                _pager = GlobalKey<BookPagerState>();
+                _zoomed = false;
+              });
+              widget.settings.twoPages = !two;
+            },
+          ),
+        // «شكل المصحف»: its frames and colours on a ring (the user,
+        // 2026-11-14).
+        RaisedIcon(
+          key: const ValueKey('mushaf-style-button'),
+          icon: Icons.palette_outlined,
+          tooltip: 'شكل المصحف',
+          color: _stylesOpen ? MushafColors.gold : null,
+          onTap: () => setState(() {
+            _stylesOpen = !_stylesOpen;
+            // The ring over the page's top: the bars put away.
+            if (_stylesOpen) _chrome = false;
+          }),
+        ),
+        // How the changed words move when another riwaya is chosen (the
+        // user, 2026-11-25).
+        PopupMenuButton<WordSwap>(
+          key: const ValueKey('word-swap-menu'),
+          tooltip: 'حركة الكلمات عند تغيير الرواية',
+          initialValue: widget.settings.wordSwap,
+          icon: const Icon(Icons.animation_rounded),
+          onSelected: (value) => widget.settings.wordSwap = value,
+          itemBuilder: (_) => [
+            for (final style in WordSwap.values)
+              CheckedPopupMenuItem(
+                value: style,
+                checked: widget.settings.wordSwap == style,
+                child: Text(style.labelAr),
+              ),
+          ],
+        ),
+        // The double blink: turns the front camera on or off.
+        RaisedIcon(
+          icon: widget.settings.blinkToOpen
+              ? Icons.remove_red_eye_rounded
+              : Icons.visibility_off_outlined,
+          tooltip: widget.settings.blinkToOpen
+              ? 'إيقاف التقليب بالرمش مرتين'
+              : 'التقليب بالرمش مرتين (الكاميرا الأمامية)',
+          color: widget.settings.blinkToOpen ? MushafColors.gold : null,
+          onTap: () =>
+              widget.settings.blinkToOpen = !widget.settings.blinkToOpen,
+        ),
+        if (widget.settings.blinkToOpen && _blink.isRunning)
+          _EyeIndicator(blink: _blink, flash: _blinkFlash),
+        const SizedBox(width: 4),
+        _side(width: 32, keyed: true),
+      ],
     );
+    const slide = Duration(milliseconds: 260);
     return Scaffold(
       body: SafeArea(
         child: Stack(
           children: [
-            Positioned.fill(
-              child: Column(
-                children: [
-                  _CollapsibleReaderBar(open: _topBarOpen, child: topBar),
-                  if (_topBarOpen)
-                    _barHandle(top: true)
-                  else
-                    const SizedBox(height: _handleHeight),
-                  // The pages' bar, let down at the top where the riwayat
-                  // come down, by the index's button beside the lamp (the
-                  // user, 2026-11-15).
-                  _CollapsibleReaderBar(open: _sliderOpen, child: indexBar),
-                  // Over the page, the page in sight below it: a look
-                  // touched is seen on it at once.
-                  if (_stylesOpen) MushafStyleRing(settings: widget.settings),
-                  Expanded(
-                    child: Stack(
-                      children: [
-                        Positioned.fill(child: pages),
-                        // Open, a touch outside it, on the mushaf, folds the
-                        // ring of the looks away and does nothing else, as the
-                        // riwayat's (the user, 2026-11-14).
-                        if (_stylesOpen)
-                          Positioned.fill(
-                            child: GestureDetector(
-                              key: const ValueKey('mushaf-style-outside'),
-                              behavior: HitTestBehavior.opaque,
-                              onTap: () => setState(() => _stylesOpen = false),
-                            ),
-                          ),
-                        if (_sliderOpen) _sliderOutside(),
-                        if (_sliderOpen)
-                          Positioned(
-                            top: 4,
-                            left: 16,
-                            right: 16,
-                            child: _wheels(),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
+            Positioned.fill(child: pages),
+            // The looks of the mushaf on a ring over the page's top; a touch
+            // outside folds it away and does nothing else (the user,
+            // 2026-11-14).
+            if (_stylesOpen)
+              Positioned.fill(
+                child: GestureDetector(
+                  key: const ValueKey('mushaf-style-outside'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => setState(() => _stylesOpen = false),
+                ),
               ),
-            ),
-            // Over the page: its side of the mushaf reaching down to the frame.
-            if (!_topBarOpen)
+            if (_stylesOpen)
               Positioned(
                 top: 0,
                 left: 0,
                 right: 0,
-                child: _barHandle(top: true),
+                child: Material(
+                  color: MushafColors.paper,
+                  elevation: 3,
+                  child: MushafStyleRing(settings: widget.settings),
+                ),
               ),
+            // Let down from the top.
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: IgnorePointer(
+                ignoring: !_chrome,
+                child: AnimatedSlide(
+                  offset: _chrome ? Offset.zero : const Offset(0, -1.3),
+                  duration: slide,
+                  curve: Curves.easeOutCubic,
+                  child: AnimatedOpacity(
+                    opacity: _chrome ? 1 : 0,
+                    duration: slide,
+                    child: topBar,
+                  ),
+                ),
+              ),
+            ),
+            // Up from the bottom: the bar of all the surahs over the bar of
+            // the index, the page and the rest.
+            Positioned(
+              bottom: 0,
+              left: 0,
+              right: 0,
+              child: IgnorePointer(
+                ignoring: !_chrome,
+                child: AnimatedSlide(
+                  offset: _chrome ? Offset.zero : const Offset(0, 1.1),
+                  duration: slide,
+                  curve: Curves.easeOutCubic,
+                  child: AnimatedOpacity(
+                    opacity: _chrome ? 1 : 0,
+                    duration: slide,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (_sliderOpen)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                            child: _wheels(),
+                          ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          child: Material(
+                            color: MushafColors.page.withAlpha(248),
+                            elevation: 3,
+                            shadowColor: Colors.black26,
+                            borderRadius: BorderRadius.circular(16),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                              ),
+                              child: indexBar,
+                            ),
+                          ),
+                        ),
+                        bottomBar,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
       ),
     );
   }
+
+  /// The bars let down by a touch where no word is (the user, 2026-12-06).
+  bool _chrome = false;
+
+  /// The touch where no word is waits for a second one: two make the page
+  /// full screen, not the bars.
+  Timer? _pendingChrome;
+  DateTime? _doubleAt;
+
+  /// A bar of the reader: raised, its buttons in a row that scrolls on a
+  /// narrow phone.
+  Widget _chromeBar({required Key key, required List<Widget> children}) =>
+      Padding(
+        key: key,
+        padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
+        child: Raised(
+          radius: 26,
+          depth: 0.8,
+          color: MushafColors.page,
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+          child: SizedBox(
+            height: 40,
+            child: Center(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(mainAxisSize: MainAxisSize.min, children: children),
+              ),
+            ),
+          ),
+        ),
+      );
 
   /// Beside «الرواة»: the lamp, the mutashabihat's button and the small icon
   /// of the side of the mushaf the page lies on; [small] on the page's
@@ -1063,7 +1137,7 @@ class _ReaderScreenState extends State<ReaderScreen>
         _side(
           width: small ? 24 : 32,
           // One icon flown to: the one in sight.
-          keyed: small ? _fullScreen : _topBarOpen,
+          keyed: small && _fullScreen,
         ),
     ],
   );
@@ -1141,48 +1215,6 @@ class _ReaderScreenState extends State<ReaderScreen>
             ),
           ),
         );
-
-  /// The top bar folded away: «الرواة», the lamp and the rest beside its
-  /// handle, over the top of the page; the side of the mushaf as tall as the
-  /// room down to the frame, small again while the riwayat are let down.
-  Widget _foldedBar(Widget handle) => ValueListenableBuilder(
-    valueListenable: _riwayatOpen,
-    builder: (context, open, _) {
-      // A little apart from each other (the user, 2026-11-15).
-      Widget band(Widget child) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: SizedBox(
-          height: _handleHeight,
-          child: Center(child: child),
-        ),
-      );
-      // On a narrow phone, all of it a little smaller rather than cut off.
-      return FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // «الفهرس» on the right of «الرواة» (the user, 2026-11-15).
-            band(_indexButton(small: true)),
-            band(_RiwayatButton(open: _riwayatOpen, small: true)),
-            band(_tools(small: true, side: false, gap: 10)),
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              // As tall as the buttons, down to their lower edge: taller, in
-              // landscape, it came down over the bar of the riwayat above the
-              // page (the user, 2026-11-13).
-              child: _side(width: 24, height: _handleHeight - 2, keyed: true),
-            ),
-            const SizedBox(width: 10),
-            band(handle),
-          ],
-        ),
-      );
-    },
-  );
-
-  static const _handleHeight = 24.0;
 
   /// The pages' bar let up, or put away.
   void _toggleSlider() {
@@ -1267,60 +1299,6 @@ class _ReaderScreenState extends State<ReaderScreen>
       ),
     ),
   );
-
-  Widget _barHandle({required bool top}) {
-    final open = top ? _topBarOpen : false;
-    final label = top ? 'الشريط العلوي' : 'شريط التنقل السفلي';
-    final handle = Semantics(
-      button: true,
-      expanded: open,
-      child: Material(
-        color: MushafColors.green.withAlpha(24),
-        borderRadius: BorderRadius.circular(12),
-        child: InkWell(
-          key: ValueKey(top ? 'top-bar-toggle' : 'bottom-bar-toggle'),
-          borderRadius: BorderRadius.circular(12),
-          onTap: () => setState(() {
-            if (top) {
-              _topBarOpen = !open;
-              // The ring of the looks folded away with the bar it opens from.
-              if (open) _stylesOpen = false;
-              // The riwayat folded away with the bar they open from.
-              if (open) _riwayatOpen.value = false;
-            }
-          }),
-          child: Tooltip(
-            message: '${open ? 'إخفاء' : 'إظهار'} $label',
-            child: SizedBox(
-              width: 48,
-              height: 24,
-              child: Icon(
-                // The top bar folded: the icon of a menu, to open it (the
-                // user, 2026-11-13); open, an arrow up to fold it. The bar
-                // below the other way about.
-                top
-                    ? (open ? Icons.keyboard_arrow_up : Icons.menu_rounded)
-                    : (open
-                          ? Icons.keyboard_arrow_down
-                          : Icons.keyboard_arrow_up),
-                key: ValueKey(
-                  top && !open ? 'top-bar-menu-icon' : 'bar-arrow-icon',
-                ),
-                size: 22,
-                color: MushafColors.green,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    // The top bar folded away: its room kept, the row over the page.
-    if (top && !open) return _foldedBar(handle);
-    return SizedBox(
-      height: _handleHeight,
-      child: Center(child: handle),
-    );
-  }
 
   /// The page area with the right / left hint flying to the top bar.
   Widget _withHint(Widget pages) => Stack(

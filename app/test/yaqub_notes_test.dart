@@ -250,7 +250,9 @@ void main() {
   });
 
   for (final riwaya in ['rawh', 'ruways']) {
-    testWidgets('$riwaya shown: 2:165 «إِنَّ ... وَإِنَّ» drawn and coloured', (
+    // Drawn as he reads, nothing coloured: a riwaya shown alone colours
+    // nothing (yaqub_display_test); its words as the others' on the page.
+    testWidgets('$riwaya shown: 2:165 «إِنَّ ... وَإِنَّ» drawn, uncoloured', (
       t,
     ) async {
       await page(t, riwaya, quran.ayah(2, 165).page);
@@ -266,9 +268,8 @@ void main() {
       final ink = colours(22);
       for (final w in [23, 27]) {
         expect(drawn(t, 2, 165, w), contains('إِ'), reason: 'word $w');
-        expect(colours(w), isNot(ink), reason: 'word $w');
+        expect(colours(w), ink, reason: 'word $w');
       }
-      expect(colours(17), isNot(ink), reason: 'ترى');
     });
   }
 

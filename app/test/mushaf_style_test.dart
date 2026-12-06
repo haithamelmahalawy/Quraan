@@ -10,16 +10,17 @@ import 'package:qiraat_mushaf/ui/theme.dart';
 /// the mushaf at once; in one row, those for all, then the men's, the
 /// girls', the children's (the user, 2026-11-14).
 void main() {
-  test('twenty-six looks, Madinah the first, each with its own name', () {
-    expect(MushafStyle.values, hasLength(26));
+  test('twenty-seven looks, Madinah the first, the white one at first', () {
+    expect(MushafStyle.values, hasLength(27));
     expect(MushafStyle.named('nothing'), MushafStyle.madinah);
-    expect({for (final s in MushafStyle.values) s.nameAr}, hasLength(26));
-    expect(ReaderSettings.memory(selected: const {}).mushafStyle, 'madinah');
+    expect({for (final s in MushafStyle.values) s.nameAr}, hasLength(27));
+    // The white one at first (the user, 2026-12-06).
+    expect(ReaderSettings.memory(selected: const {}).mushafStyle, 'white');
   });
 
   test('the ring: for all, then men, girls, children; the children light', () {
     final looks = MushafStyleRing.looks;
-    expect(looks, hasLength(26));
+    expect(looks, hasLength(27));
     expect(looks.first, MushafStyle.madinah);
     final order = [for (final l in looks) l.audience];
     expect(order, [
@@ -109,9 +110,12 @@ void main() {
 
   // Restful to the eye (the user, 2026-11-14): no page a glaring pure white,
   // every page very light, the frames not too bright.
+  // The white one alone white, asked for (the user, 2026-12-06).
   test('the looks are restful: no pure white page, no glaring frame', () {
     for (final look in MushafStyle.values) {
-      expect(look.page, isNot(const Color(0xFFFFFFFF)), reason: look.name);
+      if (look != MushafStyle.white) {
+        expect(look.page, isNot(const Color(0xFFFFFFFF)), reason: look.name);
+      }
       expect(look.page.computeLuminance(), greaterThan(.85), reason: look.name);
       // Its purity: the strongest of its red, green and blue less the
       // weakest; a pastel or a deep shade is low, a vivid one high.

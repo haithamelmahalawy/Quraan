@@ -110,6 +110,17 @@ enum MushafStyle {
     motif: Color(0xFFB5475B),
     accent: Color(0xFFC9A54E),
   ),
+  // The page and the screen around it white, as the printed Madinah page on
+  // a phone, its frame al-Madinah's own (the user, 2026-12-06).
+  white(
+    'أبيض',
+    FrameMotif.rosette,
+    paper: Color(0xFFFFFFFF),
+    page: Color(0xFFFFFFFF),
+    band: Color(0xFFF6DADF),
+    motif: Color(0xFFB5475B),
+    accent: Color(0xFFC9A54E),
+  ),
   emerald(
     'زمرّدي',
     FrameMotif.star,

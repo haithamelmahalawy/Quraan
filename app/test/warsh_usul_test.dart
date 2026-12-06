@@ -3267,8 +3267,8 @@ void main() {
       lessThanOrEqualTo(8),
     );
     final print = t.getRect(find.byKey(const ValueKey('mushaf-print')));
-    expect(800 - print.height, greaterThan(0));
-    expect(800 - print.height, lessThan(2 * print.height / 15));
+    // As tall as the screen, the usul below it (the user, 2026-12-06).
+    expect(print.height, closeTo(800, 1));
     expect(t.takeException(), isNull);
   });
 
@@ -3309,10 +3309,12 @@ void main() {
           for (var i = 1; i < notes.length; i++) {
             expect(notes[i].top, greaterThanOrEqualTo(notes[i - 1].bottom));
           }
+          // Below the page as tall as the screen, reached by scrolling (the
+          // user, 2026-12-06).
           expect(find.byKey(const ValueKey('bottom-notes')), findsOneWidget);
           expect(
             t.getTopLeft(find.byKey(const ValueKey('bottom-notes'))).dy,
-            lessThan(800),
+            greaterThanOrEqualTo(799),
           );
           expect(t.takeException(), isNull);
         }

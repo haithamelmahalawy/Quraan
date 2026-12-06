@@ -64,6 +64,13 @@ void main() {
     for (var i = 0; i < 20; i++) {
       await t.pump(const Duration(milliseconds: 100));
     }
+    // In the bar let down by a touch on the frame, where no word is (the
+    // user, 2026-12-06).
+    final frame = t.getRect(find.byKey(const ValueKey('mushaf-ornament-3')));
+    await t.tapAt(Offset(frame.left + 6, frame.center.dy));
+    for (var i = 0; i < 8; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
     await t.tap(find.byKey(const ValueKey('pdf-export')).hitTestable().first);
     for (var i = 0; i < 5; i++) {
       await t.pump(const Duration(milliseconds: 100));

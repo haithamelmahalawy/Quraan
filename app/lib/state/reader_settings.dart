@@ -123,8 +123,9 @@ class ReaderSettings extends ChangeNotifier {
   }
 
   /// The look of the mushaf picked, by its name (see `MushafStyle`): its
-  /// frame and colours (the user, 2026-11-14); Madinah's at first.
-  String get mushafStyle => _get('mushafStyle') as String? ?? 'madinah';
+  /// frame and colours (the user, 2026-11-14); the white one at first (the
+  /// user, 2026-12-06).
+  String get mushafStyle => _get('mushafStyle') as String? ?? 'white';
   set mushafStyle(String name) => _set('mushafStyle', name);
 
   /// Shows the mushaf in [riwaya] (a selected riwaya), or Hafs (null).
@@ -286,6 +287,14 @@ class ReaderSettings extends ChangeNotifier {
     s._blinkToOpen = prefs.getBool('blink') ?? false;
     s._twoPages = prefs.getBool('twoPages') ?? false;
     s._qcfFont = prefs.getBool('qcf') ?? true;
+    // The white look made the first, once, for a reader still on the old
+    // first look, Madinah's (the user, 2026-12-06).
+    if (prefs.getBool('whiteFirst') != true) {
+      if ((prefs.getString('mushafStyle') ?? 'madinah') == 'madinah') {
+        prefs.setString('mushafStyle', 'white');
+      }
+      prefs.setBool('whiteFirst', true);
+    }
     s._themeMode =
         ThemeMode.values.asNameMap()[prefs.getString('theme')] ??
         // The light mushaf at first (the user, 2026-11-15).

@@ -84,6 +84,26 @@ void main() {
 
   Finder central() => find.byKey(const ValueKey('landscape-page-scroll'));
 
+  /// A touch where no word is, on the frame's band beside the lines: the
+  /// reader's bars let down from the top and up from the bottom, or put
+  /// away (the user, 2026-12-06).
+  Future<void> bars(WidgetTester t) async {
+    final frame = t.getRect(
+      find
+          .descendant(
+            of: find.byType(MushafPage).last,
+            matching: find.byType(OrnamentFrame),
+          )
+          .first,
+    );
+    final height = t.view.physicalSize.height / t.view.devicePixelRatio;
+    final top = frame.top < 0 ? 0.0 : frame.top;
+    final bottom = frame.bottom > height ? height : frame.bottom;
+    await t.tapAt(Offset(frame.left + 6, (top + bottom) / 2));
+    await t.pump(const Duration(milliseconds: 300));
+    await t.pumpAndSettle();
+  }
+
   /// The page's own zoom, not a margin's (the user, 2026-11-15).
   final pageZoom = find.byWidgetPredicate(
     (w) => w is MushafZoom && w.key != const ValueKey('landscape-margin-zoom'),
@@ -100,13 +120,15 @@ void main() {
         ..compareHafs = true
         ..displayed = 'warsh';
       await show(t, const Size(432, 800), settings: settings, reader: true);
-      // The top bar folded at first, the icon of a menu on its handle (the
-      // user, 2026-11-13): opened.
-      expect(find.byKey(const ValueKey('top-bar-menu-icon')), findsOneWidget);
-      await t.tap(find.byKey(const ValueKey('top-bar-toggle')));
-      await t.pumpAndSettle();
-      expect(find.byKey(const ValueKey('top-bar-menu-icon')), findsNothing);
       final lamp = find.byKey(const ValueKey('glow-lamp'));
+      // The bars folded away at first, the lamp alone over the page (the
+      // user, 2026-12-06): a touch on the frame lets them down.
+      expect(lamp.hitTestable(), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('mutashabihat-toggle')).hitTestable(),
+        findsNothing,
+      );
+      await bars(t);
       final glowing = find.byWidgetPredicate(
         (w) => w.runtimeType.toString() == '_Alerting',
       );
@@ -123,7 +145,9 @@ void main() {
       expect(at.right, lessThan(riwayat.left));
       expect(riwayat.left - at.right, lessThan(12));
       expect((at.center.dy - riwayat.center.dy).abs(), lessThan(2));
-      expect(t.getRect(lamp.hitTestable()).top, greaterThan(riwayat.bottom));
+      // Put away again by another touch there.
+      await bars(t);
+      expect(similar.hitTestable(), findsNothing);
       expect(glowing, findsNothing);
       expect(rays, findsNothing);
       // Out: nothing moves, so nothing is drawn again and again.
@@ -145,6 +169,7 @@ void main() {
       await t.pump(const Duration(seconds: 1));
       expect(glowing, findsNothing);
       expect(rays, findsNothing);
+      await bars(t);
       await t.tap(similar);
       await t.pump();
       expect(settings.showMutashabihat, isFalse);
@@ -232,27 +257,23 @@ void main() {
       ..page = 3
       ..qcfFont = false;
     await show(t, const Size(432, 800), settings: settings, reader: true);
-    // The top bar folded at first, the icon of a menu on its handle (the
-    // user, 2026-11-13): opened.
-    expect(find.byKey(const ValueKey('top-bar-menu-icon')), findsOneWidget);
-    await t.tap(find.byKey(const ValueKey('top-bar-toggle')));
-    await t.pumpAndSettle();
-    expect(find.byKey(const ValueKey('top-bar-menu-icon')), findsNothing);
     final button = find.byKey(const ValueKey('riwayat-panel-toggle'));
     final panel = find.byKey(const ValueKey('riwayat-panel'));
-    expect(button, findsOneWidget);
+    // In the bar let down from the top by a touch on the frame (the user,
+    // 2026-12-06).
+    expect(button.hitTestable(), findsNothing);
+    await bars(t);
+    expect(button.hitTestable(), findsOneWidget);
     expect(panel, findsNothing);
-    // Its icon, its name and an arrow down while the riwayat are hidden,
-    // up while they show (the user, 2026-11-13).
-    final down = find.descendant(
-      of: button,
-      matching: find.byKey(const ValueKey('riwayat-arrow-down')),
+    // Its icon, its name and an arrow down while the riwayat are hidden
+    // (the user, 2026-11-13).
+    expect(
+      find.descendant(
+        of: button,
+        matching: find.byKey(const ValueKey('riwayat-arrow-down')),
+      ),
+      findsOneWidget,
     );
-    final up = find.descendant(
-      of: button,
-      matching: find.byKey(const ValueKey('riwayat-arrow-up')),
-    );
-    expect(down, findsOneWidget);
     expect(
       find.descendant(of: button, matching: find.byIcon(Icons.groups_rounded)),
       findsOneWidget,
@@ -264,10 +285,9 @@ void main() {
     );
     await t.tap(button);
     await t.pumpAndSettle();
+    // Let down over the page's top, the bars put away.
     expect(panel, findsOneWidget);
-    expect(t.getRect(panel).top, greaterThan(t.getRect(button).bottom));
-    expect(up, findsOneWidget);
-    expect(down, findsNothing);
+    expect(button.hitTestable(), findsNothing);
     // A touch outside it, on the mushaf, folds it away, and opens nothing
     // (the user, 2026-11-13); let down again.
     await t.tapAt(t.getCenter(find.byType(MushafPage).last));
@@ -275,28 +295,8 @@ void main() {
     await t.pumpAndSettle();
     expect(panel, findsNothing);
     expect(find.byType(BottomSheet), findsNothing);
+    await bars(t);
     await t.tap(button);
-    await t.pumpAndSettle();
-    expect(panel, findsOneWidget);
-    await t.tap(button);
-    await t.pumpAndSettle();
-    expect(panel, findsNothing);
-    // Folding the bar away folds the riwayat with it; their tab is then over
-    // the page's header, the lamp beside it.
-    await t.tap(button);
-    await t.pumpAndSettle();
-    expect(panel, findsOneWidget);
-    await t.tap(find.byKey(const ValueKey('top-bar-toggle')));
-    await t.pumpAndSettle();
-    expect(panel, findsNothing);
-    final tab = button.hitTestable();
-    expect(tab, findsOneWidget);
-    final similar = t.getRect(
-      find.byKey(const ValueKey('mutashabihat-toggle')).hitTestable(),
-    );
-    expect(similar.right, lessThan(t.getRect(tab).left + 1));
-    expect(similar.height, lessThan(24));
-    await t.tap(tab);
     await t.pumpAndSettle();
     expect(panel, findsOneWidget);
     await t.pumpWidget(const SizedBox());
@@ -312,12 +312,6 @@ void main() {
       ..compareHafs = true
       ..displayed = 'warsh';
     await show(t, const Size(432, 800), settings: settings, reader: true);
-    // The top bar folded at first, the icon of a menu on its handle (the
-    // user, 2026-11-13): opened.
-    expect(find.byKey(const ValueKey('top-bar-menu-icon')), findsOneWidget);
-    await t.tap(find.byKey(const ValueKey('top-bar-toggle')));
-    await t.pumpAndSettle();
-    expect(find.byKey(const ValueKey('top-bar-menu-icon')), findsNothing);
     // Lit, pumped by the clock.
     settings.diffAlert = DiffAlert.glow;
     await t.pump();
@@ -385,51 +379,30 @@ void main() {
     await t.pumpAndSettle();
   });
 
-  // No bar of pages below: «الفهرس» beside the lamp lets it down at the top,
-  // where the riwayat come down; it stays, a page chosen or not, until a
-  // touch outside it (the user, 2026-11-15).
-  testWidgets('the pages\' bar let down at the top by the index beside the '
-      'lamp, put away again', (t) async {
+  // The bar of all the surahs over the bar let up from the bottom, by a
+  // touch on the frame; the page not shortened beneath it; put away by
+  // another (the user, 2026-12-06).
+  testWidgets('the pages\' bar comes up with the bottom bar, put away again', (
+    t,
+  ) async {
     final settings = ReaderSettings.memory(selected: {'warsh'})
       ..page = 3
       ..qcfFont = false;
     await show(t, const Size(800, 432), settings: settings, reader: true);
     final icon = find.byKey(const ValueKey('index-icon')).hitTestable();
-    final lamp = find
-        .byKey(const ValueKey('mutashabihat-toggle'))
-        .hitTestable();
-    final riwayat = find
-        .byKey(const ValueKey('riwayat-panel-toggle'))
-        .hitTestable();
     final current = find.byType(MushafPage).last;
-    expect(find.byKey(const ValueKey('bottom-bar-toggle')), findsNothing);
     expect(find.byType(Slider).hitTestable(), findsNothing);
-    expect(icon, findsOneWidget);
-    // On the right of «الرواة», on its row; the lamp on its left.
-    final button = t.getRect(riwayat.first);
-    expect(t.getRect(icon).left, greaterThanOrEqualTo(button.right));
-    expect(t.getRect(icon).left - button.right, lessThan(20));
-    expect(t.getCenter(icon).dy, closeTo(button.center.dy, 6));
-    expect(t.getCenter(lamp.first).dx, lessThan(button.left));
+    expect(icon, findsNothing);
     final full = t.getRect(current);
     expect(full.bottom, closeTo(432, 1));
 
-    final scroll = t
-        .widget<SingleChildScrollView>(
-          find.descendant(of: current, matching: central()),
-        )
-        .controller!;
-    scroll.jumpTo(180);
-    await t.pumpAndSettle();
-    await t.tap(icon);
-    await t.pumpAndSettle();
-    // At the top, the page beneath it shorter.
+    await bars(t);
     expect(find.byType(Slider).hitTestable(), findsOneWidget);
+    expect(icon, findsOneWidget);
     final bar = t.getRect(find.byType(PageSlider));
-    expect(bar.bottom, lessThanOrEqualTo(t.getRect(current).top + 1));
-    expect(bar.top, lessThan(full.top + 1));
-    expect(t.getSize(current).height, closeTo(full.height - 44, 1));
-    expect(scroll.offset, closeTo(180, .1));
+    final bottom = t.getRect(find.byKey(const ValueKey('reader-bottom-bar')));
+    expect(bar.bottom, lessThanOrEqualTo(bottom.top + 1));
+    expect(t.getRect(current), full);
 
     // A page chosen: it stays, no time putting it away.
     t.widget<PageSlider>(find.byType(PageSlider)).onGo(9);
@@ -438,33 +411,17 @@ void main() {
     expect(settings.page, 9);
     await t.pump(const Duration(seconds: 5));
     expect(find.byType(Slider).hitTestable(), findsOneWidget);
-    await t.tapAt(full.bottomCenter - const Offset(0, 20));
-    await t.pumpAndSettle();
-    expect(find.byType(Slider).hitTestable(), findsNothing);
-    expect(t.getSize(current).height, closeTo(full.height, 1));
-
-    // Down again, a touch on the page puts it away, the page not turned.
-    await t.tap(icon);
-    await t.pumpAndSettle();
-    expect(find.byType(Slider).hitTestable(), findsOneWidget);
-    await t.tapAt(full.bottomCenter - const Offset(0, 20));
-    await t.pumpAndSettle();
+    await bars(t);
     expect(find.byType(Slider).hitTestable(), findsNothing);
     expect(settings.page, 9);
 
-    // The riwayat let down in its place put it away.
-    await t.tap(icon);
-    await t.pumpAndSettle();
+    // The riwayat let down put the bars away.
+    await bars(t);
     await t.tap(
       find.byKey(const ValueKey('riwayat-panel-toggle')).hitTestable().first,
     );
     await t.pumpAndSettle();
     expect(find.byType(Slider).hitTestable(), findsNothing);
-
-    // Upright, beside the lamp too.
-    t.view.physicalSize = const Size(432, 800);
-    await t.pumpAndSettle();
-    expect(icon, findsWidgets);
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
     await t.pumpAndSettle();
@@ -851,8 +808,7 @@ void main() {
       ..page = 3
       ..qcfFont = false;
     await show(t, const Size(432, 800), settings: settings, reader: true);
-    await t.tap(find.byKey(const ValueKey('top-bar-toggle')));
-    await t.pumpAndSettle();
+    await bars(t);
     final button = find.byKey(const ValueKey('mushaf-style-button'));
     await t.ensureVisible(button);
     await t.pumpAndSettle();
@@ -860,9 +816,9 @@ void main() {
     await t.pump(const Duration(milliseconds: 400));
     final ring = find.byKey(const ValueKey('mushaf-style-ring'));
     expect(ring, findsOneWidget);
-    // The page below it, in sight.
+    // Over the page's top, the page in sight below it.
     final page = t.getRect(find.byType(MushafPage).last);
-    expect(page.top, greaterThanOrEqualTo(t.getRect(ring).bottom - 1));
+    expect(t.getRect(ring).top, lessThan(page.top + 1));
     expect(page.height, greaterThan(400));
     await t.tap(find.byKey(const ValueKey('mushaf-style-emerald')));
     await t.pump(const Duration(milliseconds: 400));
@@ -874,13 +830,13 @@ void main() {
     expect(ring, findsNothing);
     expect(find.byKey(const ValueKey('page-navigator')), findsNothing);
     expect(find.byType(BottomSheet), findsNothing);
-    // Opened again, closed by its button again.
+    // Opened again from the bottom bar.
+    await bars(t);
+    await t.ensureVisible(button);
+    await t.pumpAndSettle();
     await t.tap(button);
     await t.pump(const Duration(milliseconds: 400));
     expect(ring, findsOneWidget);
-    await t.tap(button);
-    await t.pump(const Duration(milliseconds: 400));
-    expect(ring, findsNothing);
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
     await t.pumpAndSettle();
@@ -911,14 +867,15 @@ void main() {
 
     await tapAt(empty, const Duration(seconds: 10));
     await t.pump(const Duration(milliseconds: 600));
+    await t.pumpAndSettle();
     expect(navigator, findsNothing, reason: 'Not by a touch on the page');
     await t.tap(index.first);
     await t.pump();
     await t.pump(const Duration(milliseconds: 400));
     expect(navigator, findsOneWidget);
-    // Right under the pages' bar.
+    // Right over the bar of the surahs.
     final bar = t.getRect(find.byType(PageSlider));
-    expect(t.getRect(navigator).top, closeTo(bar.bottom + 4, 2));
+    expect(t.getRect(navigator).bottom, closeTo(bar.top - 6, 2));
     FixedExtentScrollController wheel(String key) =>
         t.widget<ListWheelScrollView>(find.byKey(ValueKey(key))).controller!
             as FixedExtentScrollController;
@@ -963,17 +920,16 @@ void main() {
     // No time puts them away.
     await t.pump(const Duration(seconds: 5));
     expect(navigator, findsOneWidget);
-    await t.tapAt(const Offset(20, 700));
-    await t.pumpAndSettle();
+    await bars(t);
     expect(navigator, findsNothing);
     expect(find.byType(Slider).hitTestable(), findsNothing);
-    // Again, and put away by a touch elsewhere, bar and wheels.
+    // Again, and put away by a touch on the frame, bars and wheels.
+    await bars(t);
     await t.tap(index.first);
     await t.pump();
     await t.pump(const Duration(milliseconds: 400));
     expect(navigator, findsOneWidget);
-    await t.tapAt(const Offset(20, 700));
-    await t.pumpAndSettle();
+    await bars(t);
     expect(navigator, findsNothing);
     expect(find.byType(Slider).hitTestable(), findsNothing);
     // Full screen: «الفهرس» lets the bar and the wheels down there too.
@@ -1061,6 +1017,10 @@ void main() {
       ..qcfFont = false;
     await show(t, const Size(432, 800), settings: settings, reader: true);
     await t.pump(const Duration(seconds: 2));
+    await t.pumpAndSettle();
+    // In the bar let up from the bottom (the user, 2026-12-06).
+    await bars(t);
+    await t.ensureVisible(find.byType(OpenMushafView).first);
     await t.pumpAndSettle();
     final icon = find.byType(OpenMushafView).hitTestable();
     expect(icon, findsWidgets);

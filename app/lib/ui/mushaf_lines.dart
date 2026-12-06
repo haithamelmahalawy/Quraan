@@ -288,12 +288,21 @@ class MushafLines extends StatelessWidget {
         ),
       );
     }
-    final row = Row(
+    Widget row = Row(
       textDirection: TextDirection.rtl,
       mainAxisAlignment: centered
           ? MainAxisAlignment.center
           : MainAxisAlignment.spaceBetween,
       children: children,
+    );
+    // Wider than the page's usual line: drawn a little smaller to fit,
+    // as wide as it is; otherwise justified edge to edge, or centred.
+    row = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minWidth: width),
+        child: row,
+      ),
     );
     final tap = onTapNearest;
     if (tap == null || shown.isEmpty) return row;
@@ -438,13 +447,21 @@ class MushafLines extends StatelessWidget {
         if (line is TextLine) _naturalWidth(line.words, line),
     ].where((w) => w > 0).toList()..sort();
     if (widths.isEmpty) return width / 16;
-    // Fit the longest printed line once for the entire page; shrinking
-    // individual lines would make adjacent words appear different sizes.
-    final widest = widths.last;
+    // Fitted to the page's usual line, not its longest: a line of many
+    // ayah ends (فَاقِرَةٞ ٢٥ ... ٱلۡفِرَاقُ ٢٨, القيامة) is wider than the print's,
+    // and fitting it spread the words of every other line apart. A line
+    // still wider is drawn a little smaller ([_overOf]), by at most
+    // [_mostShrunk] (the user, 2026-12-06: the font larger, the words
+    // closer, as the printed page on a phone).
+    final usual = widths[((widths.length - 1) * 0.5).round()];
+    final widest = math.max(usual, widths.last / _mostShrunk);
     final size = _probe * width * 0.995 / widest;
     // Al-Fatiha and the start of Al-Baqarah have short, centred lines.
     return math.min(size, width / 13);
   }
+
+  /// The most a line wider than the page's usual one is drawn smaller.
+  static const _mostShrunk = 1.08;
 
   /// Width of [words] at the probe size with the font's own word spacing
   /// (centred lines pad every word).
@@ -531,7 +548,11 @@ class _NearestTapState extends State<_NearestTap> {
   final _row = GlobalKey();
 
   void _tapped(TapUpDetails d) {
-    final flex = _row.currentContext?.findRenderObject();
+    // The row, within the box that draws a long line smaller.
+    var flex = _row.currentContext?.findRenderObject();
+    while (flex is RenderObjectWithChildMixin<RenderBox> && flex is! RenderFlex) {
+      flex = flex.child;
+    }
     if (flex is! RenderFlex) return;
     final x = flex.globalToLocal(d.globalPosition).dx;
     var i = 0, best = -1;

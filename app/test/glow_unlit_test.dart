@@ -86,11 +86,14 @@ void main() {
   testWidgets('page 3 glows without the stop on the hamza', (t) async {
     final settings = khalaf(3);
     expect(settings.unlitUsul, {'الوقف على الهمز'});
-    final lit = await glowing(t, 3, settings);
-    for (final word in ['يُؤۡمِنُــونَ', 'بِمُؤۡمِنِينَ', 'أَنُؤۡمِنُ']) {
+    // Its words whatever their kashidas, drawn by the line's room.
+    final lit = {
+      for (final w in await glowing(t, 3, settings)) w.replaceAll('ـ', ''),
+    };
+    for (final word in ['يُؤۡمِنُونَ', 'بِمُؤۡمِنِينَ', 'أَنُؤۡمِنُ']) {
       expect(lit, isNot(contains(word)));
     }
-    for (final word in ['خَلَوۡاْ', 'إِلَىٰ', 'عَــذَابٌ', 'أَلِيــمُۢ']) {
+    for (final word in ['خَلَوۡاْ', 'إِلَىٰ', 'عَذَابٌ', 'أَلِيمُۢ']) {
       expect(lit, contains(word));
     }
   });

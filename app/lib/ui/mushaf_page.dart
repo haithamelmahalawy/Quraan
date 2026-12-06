@@ -1296,11 +1296,10 @@ class _MushafPageState extends State<MushafPage>
         spanCount;
     // Less than two printed lines, without a second
     // height reduction when a margin overflows.
-    final reserve = sides && (withHamesh || usul.isNotEmpty)
-        // Less than a printed line: the page the taller, its lines the further
-        // apart (يُرِدۡ over بَوَّأۡنَا), the usul still in sight below it.
-        ? math.min(size.height * 0.05, math.max(0.0, normalLine * 0.8))
-        : 0.0;
+    // None: the page as tall as the screen, the usul below it, reached by
+    // scrolling or by «الأصول» in its header (the user, 2026-12-06).
+    const reserve = 0.0;
+    assert(normalLine.isFinite);
     final pageHeight = size.height - reserve;
     // One outer margin, following the side of the printed page. The rest
     // of the width belongs to the mushaf, including on narrow phones.
