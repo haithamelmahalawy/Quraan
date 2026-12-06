@@ -295,8 +295,23 @@ class HameshEntry {
   bool ayahTold = false;
 }
 
-/// A word's letters, its alifs aside: «ٱلرِّيَاحَ» and «ٱلرِّيَٰحَ» one word.
-String _bareOf(String word) => _lettersOf(word).replaceAll('ا', '');
+/// A word's letters, its alifs aside: «ٱلرِّيَاحَ» and «ٱلرِّيَٰحَ» one word; an
+/// added question's hamza aside too, «إِنَّكُمۡ» (العنكبوت ٢٨) one with
+/// «أَئِنَّكُمۡ» (٢٩), which readers read alike (the user, 2026-12-06).
+String _bareOf(String word) => _lettersOf(
+  word,
+).replaceAll('ا', '').replaceFirst(RegExp('^أ[ءئإ]'), 'إ');
+
+/// Of [words] on the page, the ayat each word is in, by [_bareOf].
+Map<String, Set<String>> _ayahsOfWords(Iterable<(Ayah, int)> words) {
+  final ayahsOf = <String, Set<String>>{};
+  for (final (a, w) in words) {
+    ayahsOf
+        .putIfAbsent(_bareOf(a.words[w]), () => {})
+        .add('${a.surah}:${a.number}');
+  }
+  return ayahsOf;
+}
 
 /// Marks [entries] whose word is on the page in another ayah too, [words]
 /// the page's words, each with its ayah.
@@ -304,12 +319,7 @@ List<HameshEntry> _ayahsTold(
   List<HameshEntry> entries,
   Iterable<(Ayah, int)> words,
 ) {
-  final ayahsOf = <String, Set<String>>{};
-  for (final (a, w) in words) {
-    ayahsOf
-        .putIfAbsent(_bareOf(a.words[w]), () => {})
-        .add('${a.surah}:${a.number}');
-  }
+  final ayahsOf = _ayahsOfWords(words);
   for (final e in entries) {
     if (e.together > 1) continue;
     final here = ayahsOf[_bareOf(e.ayah.words[e.word])] ?? const {};
@@ -4603,6 +4613,22 @@ List<_UsulGroup> _usulNotes(
     'السكت قبل الهمز' => 1,
     _ => 0,
   };
+  // A word on the page again in another ayah with the question's hamza or
+  // without it, which readers read alike: its ayah told beside it, where it
+  // is told once («أَئِنَّكُمۡ - آية ٢٩» beside «إِنَّكُمۡ» of ٢٨, العنكبوت; the
+  // user, 2026-12-06).
+  String plain(String word) => _lettersOf(word).replaceAll('ا', '');
+  for (final g in groups.values) {
+    for (final i in g.items.values) {
+      final own = i.ayah.words[i.word];
+      i.againOnPage = words.any(
+        (e) =>
+            (e.$1.surah, e.$1.number) != (i.ayah.surah, i.ayah.number) &&
+            _bareOf(e.$1.words[e.$2]) == _bareOf(own) &&
+            plain(e.$1.words[e.$2]) != plain(own),
+      );
+    }
+  }
   return [
     for (final at in const [0, 1, 2])
       ...groups.values.where((g) => last(g) == at),
@@ -5388,6 +5414,9 @@ class _UsulItem {
   final riwayat = <String>{};
   final readings = <Variant>[];
   final ways = <String>{};
+
+  /// Its word on the page again in another ayah ([_usulNotes]).
+  bool againOnPage = false;
 
   /// The places it stands for, read alike (معًا، جميعًا).
   late final spots = {VariantRepository.key(ayah.surah, ayah.number, word)};
@@ -8063,7 +8092,7 @@ class _UsulBox extends StatelessWidget {
         // A reader told the word twice, each by another ruling; not several
         // readers each once at the same places (إِنِّيٓ for Hafs beside
         // Warsh's, the user, 2026-11-30).
-        if (_repeatedFor(g, i))
+        if (_repeatedFor(g, i) || (places == 1 && i.againOnPage))
           Text(
             ' - آية ${arabicDigits(i.ayah.number)}',
             key: ValueKey(

@@ -104,6 +104,7 @@ void main() {
       ...rawhLiibadi(data['variants'] as List, id),
       ...kilta(data['variants'] as List, id),
       ...warshUdhn(data['variants'] as List, id),
+      ...abuAmrJibril(data['variants'] as List, id),
       if (const {'duri_abuamr', 'susi'}.contains(id)) ...{
         ...quietYaBeforeDamma(quran, data['variants'] as List),
         ...abuAmrBadia(data['variants'] as List),
@@ -2641,4 +2642,20 @@ Map<String, int> warshUdhn(List variants, String id) {
     n++;
   }
   return {if (n > 0) 'udhn': n};
+}
+
+/// Abu 'Amr reads «جِبۡرِيلَ» as Hafs in its three places (البقرة ٩٧، ٩٨،
+/// التحريم ٤): no farsh, the Hafs text kept (the user, 2026-12-06).
+Map<String, int> abuAmrJibril(List variants, String id) {
+  if (!const {'duri_abuamr', 'susi'}.contains(id)) return const {};
+  final before = variants.length;
+  variants.removeWhere(
+    (r) =>
+        r is List &&
+        r[5] == 'f' &&
+        '${r[4]}'.contains('جَبۡرَئِيل') &&
+        const {'2:97:4', '2:98:6', '66:4:14'}.contains('${r[0]}:${r[1]}:${r[2]}'),
+  );
+  final n = before - variants.length;
+  return n == 0 ? const {} : {'abuAmrJibril': n};
 }
