@@ -97,6 +97,11 @@ void main() {
       ...tanaush(data['variants'] as List, id),
       ...abuAmrYujza(data['variants'] as List, id),
       ...yakhissimuna(data['variants'] as List, id),
+      ...ruwaysFathamma(data['variants'] as List, id),
+      ...yaqubFalima(data['variants'] as List, id),
+      ...ruwaysLightNun(data['variants'] as List, id),
+      ...yaqubFitnatahum(data['variants'] as List, id),
+      ...rawhLiibadi(data['variants'] as List, id),
       if (const {'duri_abuamr', 'susi'}.contains(id)) ...{
         ...quietYaBeforeDamma(quran, data['variants'] as List),
         ...abuAmrBadia(data['variants'] as List),
@@ -894,19 +899,21 @@ Map<String, int> istifhamWays(Map quran, List variants) {
       for (final (i, w) in '${a[4]}'.split(' ').indexed)
         '${a[0]}:${a[1]}:$i': w,
   };
-  String bare(String t) =>
-      t.replaceAll(RegExp('[ً-ٰٟۖ-ۭ]'), '');
+  String bare(String t) => t.replaceAll(RegExp('[ً-ٰٟۖ-ۭ]'), '');
   var n = 0;
   for (final (s, a1, w1, a2, w2, _, _, _) in repeatedIstifhamPairs) {
-    List? rowAt(int a, int w) => variants.cast<List>().where(
-      (v) =>
-          v[0] == s &&
-          v[1] == a &&
-          v[2] == w &&
-          v.length > 8 &&
-          v[7] == 'tasheel_word' &&
-          (v[8] as Map)['stopOnly'] != true,
-    ).firstOrNull;
+    List? rowAt(int a, int w) => variants
+        .cast<List>()
+        .where(
+          (v) =>
+              v[0] == s &&
+              v[1] == a &&
+              v[2] == w &&
+              v.length > 8 &&
+              v[7] == 'tasheel_word' &&
+              (v[8] as Map)['stopOnly'] != true,
+        )
+        .firstOrNull;
     final rows = [rowAt(a1, w1), rowAt(a2, w2)];
     if (rows.every((r) => r == null)) continue;
     final words = [hafs['$s:$a1:$w1']!, hafs['$s:$a2:$w2']!];
@@ -1127,9 +1134,8 @@ Map<String, int> tanazzalu(List variants, String id) {
       'f',
       'بضم التاء',
       '',
-      if (v.length > 8) {'source': (v[8] as Map)['source']}..removeWhere(
-        (_, s) => s == null,
-      ),
+      if (v.length > 8)
+        {'source': (v[8] as Map)['source']}..removeWhere((_, s) => s == null),
     ]);
     n++;
   }
@@ -1170,9 +1176,7 @@ Map<String, int> abuAmrNujuma(List variants, String id) {
     (v) => v[0] == 16 && v[1] == 12 && v[2] == 6 && v[5] == 'f',
   );
   if (own.isEmpty) {
-    final at = rows.indexWhere(
-      (v) => v[0] == 16 && v[1] == 12 && v[2] == 6,
-    );
+    final at = rows.indexWhere((v) => v[0] == 16 && v[1] == 12 && v[2] == 6);
     variants.insert(at < 0 ? variants.length : at + 1, [
       16,
       12,
@@ -1222,9 +1226,7 @@ Map<String, int> susiFahuwa(List variants, String id) {
         v[7] == 'idgham_kabir',
   );
   if (had.isEmpty) {
-    final at = rows.indexWhere(
-      (v) => v[0] == 16 && v[1] == 63 && v[2] >= 11,
-    );
+    final at = rows.indexWhere((v) => v[0] == 16 && v[1] == 63 && v[2] >= 11);
     variants.insert(at < 0 ? variants.length : at, [
       16,
       63,
@@ -1488,8 +1490,7 @@ Map<String, int> abuAmrLiahaba(List variants, String id) {
   if (id != 'duri_abuamr' && id != 'susi') return {};
   final rows = variants.cast<List>();
   bool at(List v) => v[0] == 19 && v[1] == 19 && v[2] == 5;
-  if (rows.where(at).length == 1 &&
-      rows.firstWhere(at)[4] == 'لِأَهَبَ') {
+  if (rows.where(at).length == 1 && rows.firstWhere(at)[4] == 'لِأَهَبَ') {
     return {};
   }
   final i = rows.indexWhere(at);
@@ -1693,8 +1694,8 @@ Map<String, int> tuwaTaqlil(List variants, String id) {
   }
   // Under التقليل too for both, wasl and stop alike.
   if (!variants.cast<List>().any(
-        (v) => at(v) && v[5] == 'u' && v[6] == 'بالتقليل',
-      )) {
+    (v) => at(v) && v[5] == 'u' && v[6] == 'بالتقليل',
+  )) {
     final i = variants.cast<List>().indexWhere((v) => at(v) && v[5] == 'f');
     variants.insert(i < 0 ? variants.length : i + 1, [
       20,
@@ -1805,9 +1806,7 @@ Map<String, int> susiBirasi(List variants, String id) {
   final rows = variants.cast<List>();
   var n = 0;
   final before = variants.length;
-  variants.removeWhere(
-    (v) => at(v as List) && v[6] == 'بإبدال الهمزة والياء',
-  );
+  variants.removeWhere((v) => at(v as List) && v[6] == 'بإبدال الهمزة والياء');
   n += before - variants.length;
   for (final v in rows) {
     if (at(v) && v.length > 7 && v[7] == 'ibdal_single' && v[4] != text) {
@@ -2013,7 +2012,11 @@ Map<String, int> arjihi(List variants, String id) {
     }
     // Ibn Kathir's silah row with his own word, apart from the kasra's.
     for (final v in variants.cast<List>()) {
-      if (at(v) && v[5] == 'u' && v.length > 7 && v[7] == 'ha_kinaya' && v[4] == '') {
+      if (at(v) &&
+          v[5] == 'u' &&
+          v.length > 7 &&
+          v[7] == 'ha_kinaya' &&
+          v[4] == '') {
         v[4] = text;
         n++;
       }
@@ -2024,7 +2027,16 @@ Map<String, int> arjihi(List variants, String id) {
           (v) => at(v) && v[5] == 'u' && v.length > 7 && v[7] == 'ha_kinaya',
         )) {
       final i = variants.indexWhere((v) => at(v as List) && v[5] == 'f');
-      variants.insert(i + 1, [s, a, 1, 1, text, 'u', 'بصلة الهاء', 'ha_kinaya']);
+      variants.insert(i + 1, [
+        s,
+        a,
+        1,
+        1,
+        text,
+        'u',
+        'بصلة الهاء',
+        'ha_kinaya',
+      ]);
       n++;
     }
   }
@@ -2036,9 +2048,7 @@ Map<String, int> arjihi(List variants, String id) {
 Map<String, int> susiHudhud(List variants, String id) {
   if (id != 'susi') return {};
   final before = variants.length;
-  variants.removeWhere(
-    (v) => (v as List)[0] == 27 && v[1] == 20 && v[2] == 6,
-  );
+  variants.removeWhere((v) => (v as List)[0] == 27 && v[1] == 20 && v[2] == 6);
   final n = before - variants.length;
   return n == 0 ? {} : {'الهدهد': n};
 }
@@ -2180,9 +2190,7 @@ Map<String, int> susiMaddAfterWasl(List variants, String id) {
 Map<String, int> abuAmrAyatAnkabut(List variants, String id) {
   if (id != 'duri_abuamr' && id != 'susi') return {};
   final before = variants.length;
-  variants.removeWhere(
-    (v) => (v as List)[0] == 29 && v[1] == 50 && v[2] == 4,
-  );
+  variants.removeWhere((v) => (v as List)[0] == 29 && v[1] == 50 && v[2] == 4);
   final n = before - variants.length;
   return n == 0 ? {} : {'ءايت': n};
 }
@@ -2192,9 +2200,7 @@ Map<String, int> abuAmrAyatAnkabut(List variants, String id) {
 Map<String, int> abuAmrLibnihi(List variants, String id) {
   if (id != 'duri_abuamr' && id != 'susi') return {};
   final before = variants.length;
-  variants.removeWhere(
-    (v) => (v as List)[0] == 31 && v[1] == 13 && v[2] == 3,
-  );
+  variants.removeWhere((v) => (v as List)[0] == 31 && v[1] == 13 && v[2] == 3);
   final n = before - variants.length;
   return n == 0 ? {} : {'لابنه': n};
 }
@@ -2376,3 +2382,165 @@ Map<String, int> yakhissimuna(List variants, String id) {
   return n == 0 ? {} : {'يخصمون': n};
 }
 
+/// Ruways's «فَثَمَّهۡ» (البقرة ١١٥) at the stop, as his three «ثَمَّهۡ»: «وَذُوْ
+/// نُدْبَةٍ مَعْ ثَمَّ طِبْ» (the Durrah 48; the user, 2026-12-06). The builder
+/// took «ثَمَّ» alone, not with its fa.
+Map<String, int> ruwaysFathamma(List variants, String id) {
+  if (id != 'ruways') return const {};
+  final rows = variants.cast<List>();
+  if (rows.any(
+    (v) =>
+        v[0] == 2 &&
+        v[1] == 115 &&
+        v[2] == 5 &&
+        v.length > 7 &&
+        v[7] == 'ha_sakt',
+  )) {
+    return const {};
+  }
+  final i = rows.indexWhere(
+    (v) =>
+        (v[0] as int) * 1000000 + (v[1] as int) * 1000 + (v[2] as int) >
+        2 * 1000000 + 115 * 1000 + 5,
+  );
+  variants.insert(i < 0 ? variants.length : i, [
+    2,
+    115,
+    5,
+    1,
+    '',
+    'u',
+    'بإلحاق هاء السكت وقفًا فقط',
+    'ha_sakt',
+    {
+      'source': 'yaqub_usul_pdf',
+      'sourcePage': 31,
+      'stopOnly': true,
+      'stopText': 'فَثَمَّهۡ',
+      'ways': ['إلحاق هاء السكت عند الوقف، دون الوصل'],
+    },
+  ]);
+  return const {'fathamma': 1};
+}
+
+/// Ya'qub's «فَلِمَهۡ» and «فَبِمَهۡ» at the stop, as his «لِمَهۡ» and «بِمَهۡ»:
+/// «وَقِفْ يَا أَبَهْ بِالْهَا أَلَا حُمْ وَلِمْ حَلَا / وَسَائِرُهَا كَالْبَزِّ» (the
+/// Durrah 46، 47; the user, 2026-12-06). The builder took them without the fa.
+Map<String, int> yaqubFalima(List variants, String id) {
+  if (id != 'ruways' && id != 'rawh') return const {};
+  final rows = variants.cast<List>();
+  var n = 0;
+  for (final (s, a, w, stop) in const [
+    (2, 91, 21, 'فَلِمَهۡ'),
+    (3, 66, 7, 'فَلِمَهۡ'),
+    (3, 183, 23, 'فَلِمَهۡ'),
+    (5, 18, 8, 'فَلِمَهۡ'),
+    (15, 54, 6, 'فَبِمَهۡ'),
+  ]) {
+    if (rows.any(
+      (v) =>
+          v[0] == s &&
+          v[1] == a &&
+          v[2] == w &&
+          v.length > 7 &&
+          v[7] == 'ha_sakt',
+    )) {
+      continue;
+    }
+    final key = s * 1000000 + a * 1000 + w;
+    final i = rows.indexWhere(
+      (v) =>
+          (v[0] as int) * 1000000 + (v[1] as int) * 1000 + (v[2] as int) > key,
+    );
+    variants.insert(i < 0 ? variants.length : i, [
+      s,
+      a,
+      w,
+      1,
+      '',
+      'u',
+      'بإلحاق هاء السكت وقفًا فقط',
+      'ha_sakt',
+      {
+        'source': 'yaqub_usul_pdf',
+        'sourcePage': 31,
+        'stopOnly': true,
+        'stopText': stop,
+        'ways': ['إلحاق هاء السكت عند الوقف، دون الوصل'],
+      },
+    ]);
+    n++;
+  }
+  return n == 0 ? const {} : {'falima': n};
+}
+
+/// Ruways's light nun, quiet and hidden, before the ba turned (نَذۡهَبَنۢ بِكَ):
+/// «خَفَّفُوا طُلَا / يَغُرَّنْكَ يَحْطِمْ نَذْهَبَ اوْ نُرِيَنْكَ يَسْـتَخِفَّنْ» (the
+/// Durrah 92، 93; the user, 2026-12-06).
+Map<String, int> ruwaysLightNun(List variants, String id) {
+  if (id != 'ruways') return const {};
+  const told = {
+    '3:196:1': ('يَغُرَّنكَ', 'بإسكان النون وإخفائها'),
+    '27:18:13': ('يَحْطِمَنكُمْ', 'بإسكان النون وإخفائها'),
+    '30:60:6': ('يَسْتَخِفَّنكَ', 'بإسكان النون وإخفائها'),
+    '43:41:1': ('نَذۡهَبَنۢ', 'بإسكان النون الأخيرة مع إقلابها'),
+    '43:42:1': ('نُرِيَنكَ', 'بإسكان النون الثانية وإخفائها'),
+  };
+  var n = 0;
+  for (final v in variants.cast<List>()) {
+    final t = told['${v[0]}:${v[1]}:${v[2]}'];
+    if (t == null || v[5] != 'f') continue;
+    if (v[4] == t.$1 && v[6] == t.$2) continue;
+    v[4] = t.$1;
+    v[6] = t.$2;
+    n++;
+  }
+  return n == 0 ? const {} : {'lightNun': n};
+}
+
+/// Ya'qub's «يَكُن فِتۡنَتَهُمۡ» (الأنعام ٢٣) as Hamza's and al-Kisa'i's, the
+/// ya and the open ta, one row of the two words (the user, 2026-12-06).
+Map<String, int> yaqubFitnatahum(List variants, String id) {
+  if (id != 'ruways' && id != 'rawh') return const {};
+  final rows = variants.cast<List>();
+  final row = [
+    6,
+    23,
+    2,
+    2,
+    'يَكُن فِتۡنَتَهُمۡ',
+    'f',
+    'الأولى بالياء، والثانية بفتح التاء',
+    '',
+    {'farshFrom': 'duri_kisai'},
+  ];
+  final i = rows.indexWhere(
+    (v) => v[0] == 6 && v[1] == 23 && v[2] == 2 && v[5] == 'f',
+  );
+  if (i >= 0 && jsonEncode(rows[i]) == jsonEncode(row)) return const {};
+  if (i >= 0) {
+    rows[i]
+      ..clear()
+      ..addAll(row);
+  } else {
+    final at = rows.indexWhere(
+      (v) => (v[0] as int) * 1000 + (v[1] as int) > 6023,
+    );
+    variants.insert(at < 0 ? variants.length : at, row);
+  }
+  return const {'fitnatahum': 1};
+}
+
+/// Rawh's «لِّعِبَادِي ٱلَّذِينَ» (إبراهيم ٣١) with the ya of the idafa quiet, as
+/// Hamza's and al-Kisa'i's taken from his (the user, 2026-12-06).
+Map<String, int> rawhLiibadi(List variants, String id) {
+  if (id != 'rawh') return const {};
+  for (final v in variants.cast<List>()) {
+    if (v[0] != 14 || v[1] != 31 || v[2] != 1 || v[7] != 'ya_idafa') continue;
+    if (v[4] == 'لِّعِبَادِي' && v[6] == 'بإسكان ياء الإضافة') return const {};
+    v[4] = 'لِّعِبَادِي';
+    v[6] = 'بإسكان ياء الإضافة';
+    return const {'liibadi': 1};
+  }
+  return const {};
+}

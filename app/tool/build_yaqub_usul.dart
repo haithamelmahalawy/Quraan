@@ -663,6 +663,9 @@ Map<String, int> buildYaqubUsul(Map quran, Map data, String id) {
           'وهي',
         }.contains(b) ||
         (b == 'لم' && w.t.startsWith('لِ')) ||
+        // With the fa before it (فَلِمَ، فَبِمَ; the user, 2026-12-06).
+        (b == 'فلم' && w.t.startsWith('فَلِ')) ||
+        b == 'فبم' ||
         (cs.length >= 2 &&
             cs[cs.length - 2].startsWith('ه') &&
             RegExp(r'[ُِ]').hasMatch(cs[cs.length - 2]) &&
@@ -673,7 +676,8 @@ Map<String, int> buildYaqubUsul(Map quran, Map data, String id) {
     if (stopHa ||
         (id == 'ruways' &&
             (const {'ياأسفي', 'ياويلتي', 'ياحسرتي'}.contains(b) ||
-                (b == 'ثم' && w.t.startsWith('ثَ'))))) {
+                ((b == 'ثم' && w.t.startsWith('ثَ')) ||
+                    (b == 'فثم' && w.t.startsWith('فَثَ')))))) {
       add(
         w,
         'ha_sakt',

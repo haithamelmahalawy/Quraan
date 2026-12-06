@@ -289,6 +289,33 @@ class HameshEntry {
 
   /// The places on the page read alike, told on this one (معًا، جميعًا).
   int together = 1;
+
+  /// The word is on the page again in another ayah: its ayah told beside it
+  /// (ٱلرِّيَٰحَ - آية ٤٨، الروم ٤٦ و٤٨ on one page; the user, 2026-12-06).
+  bool ayahTold = false;
+}
+
+/// A word's letters, its alifs aside: «ٱلرِّيَاحَ» and «ٱلرِّيَٰحَ» one word.
+String _bareOf(String word) => _lettersOf(word).replaceAll('ا', '');
+
+/// Marks [entries] whose word is on the page in another ayah too, [words]
+/// the page's words, each with its ayah.
+List<HameshEntry> _ayahsTold(
+  List<HameshEntry> entries,
+  Iterable<(Ayah, int)> words,
+) {
+  final ayahsOf = <String, Set<String>>{};
+  for (final (a, w) in words) {
+    ayahsOf
+        .putIfAbsent(_bareOf(a.words[w]), () => {})
+        .add('${a.surah}:${a.number}');
+  }
+  for (final e in entries) {
+    if (e.together > 1) continue;
+    final here = ayahsOf[_bareOf(e.ayah.words[e.word])] ?? const {};
+    e.ayahTold = here.any((k) => k != '${e.ayah.surah}:${e.ayah.number}');
+  }
+  return entries;
 }
 
 class _MushafPageState extends State<MushafPage>
@@ -4011,20 +4038,31 @@ class _MushafPageState extends State<MushafPage>
   List<HameshEntry> _hameshEntries(List<Ayah> ayahs) {
     final lines = widget.quran.lines(widget.page);
     final entries = _entriesOf(ayahs, widget.variants, widget.settings);
-    if (lines == null) return _togetherEntries(entries);
+    if (lines == null) {
+      return _ayahsTold(_togetherEntries(entries), [
+        for (final a in ayahs)
+          for (var w = 0; w < a.words.length; w++) (a, w),
+      ]);
+    }
     final here = {
       for (final l in lines)
         if (l is TextLine)
           for (final (a, w) in l.words)
             VariantRepository.key(a.surah, a.number, w),
     };
-    return _togetherEntries([
-      for (final e in entries)
-        if (here.contains(
-          VariantRepository.key(e.ayah.surah, e.ayah.number, e.word),
-        ))
-          e,
-    ]);
+    return _ayahsTold(
+      _togetherEntries([
+        for (final e in entries)
+          if (here.contains(
+            VariantRepository.key(e.ayah.surah, e.ayah.number, e.word),
+          ))
+            e,
+      ]),
+      [
+        for (final l in lines)
+          if (l is TextLine) ...l.words,
+      ],
+    );
   }
 
   TapGestureRecognizer _recognizer(Ayah ayah, int word) {
@@ -4471,7 +4509,10 @@ List<_UsulGroup> _usulNotes(
           kafDhikr
               ? 'kaf-dhikr'
               : hasYaqub
+              // Told beside an item of its own (قالون: «ٱتَّخَذۡتُمُ» بالإظهار
+              // apart from Rawh's merging, the user, 2026-12-06).
               ? 'yaqub:${v.stopOnly}:$same:${v.hamzaReplacement}'
+                    '${told ? ':told' : ''}'
               // Al-Susi's stop and wasl by khulf, al-Duri's stop: one word
               // (يَرَى ٱلَّذِينَ) (the user, 2026-11-27).
               : '${ayah.surah}:${ayah.number}:$w:${v.stopOnly || v.bandNote.startsWith(_susiWaslKhulf)}:$same:${v.hamzaReplacement}'
@@ -4988,6 +5029,12 @@ Iterable<Variant> facesTold(
         ayah.number <= 2 &&
         w == 0 &&
         missing.contains(hafsId)) {
+      missing.remove(hafsId);
+      if (missing.isEmpty) continue;
+    }
+    // Hafs never told beside a small idgham he reads otherwise (ٱتَّخَذۡتُمُ:
+    // «روح: بإدغام الذال في التاء» alone; the user, 2026-12-06).
+    if (rule == 'idgham_saghir') {
       missing.remove(hafsId);
       if (missing.isEmpty) continue;
     }
@@ -8526,10 +8573,15 @@ class _EntryView extends StatelessWidget {
                                   g.description.isEmpty ||
                                   g.imala) ...[
                                 _wordSpan(g, e, reading),
+                                ?_ayahSpan(e, label),
                                 // Right after the word (إِبۡرَٰهَٰمَ (جميعًا), the
                                 // user, 2026-11-21).
                                 ?_togetherSpan(e, label),
                               ],
+                              if (!(g.text.isNotEmpty ||
+                                  g.description.isEmpty ||
+                                  g.imala))
+                                ?_ayahSpan(e, label),
                               if (g.description.isNotEmpty)
                                 _descriptionSpan(
                                   g.description,
@@ -8553,6 +8605,14 @@ class _EntryView extends StatelessWidget {
       ),
     );
   }
+
+  /// « - آية ٤٨» of a word on the page again in another ayah, null else.
+  static InlineSpan? _ayahSpan(HameshEntry e, TextStyle label) => e.ayahTold
+      ? TextSpan(
+          text: ' - آية ${arabicDigits(e.ayah.number)} ',
+          style: label.copyWith(fontWeight: FontWeight.w600),
+        )
+      : null;
 
   /// «(معًا)» or «(جميعًا)» of a note told for several places, null for one.
   static InlineSpan? _togetherSpan(HameshEntry e, TextStyle label) =>
@@ -8633,8 +8693,13 @@ class _EntryView extends StatelessWidget {
                               g.description.isEmpty ||
                               g.imala) ...[
                             _wordSpan(g, e, reading),
+                            ?_ayahSpan(e, label),
                             ?_togetherSpan(e, label),
                           ],
+                          if (!(g.text.isNotEmpty ||
+                              g.description.isEmpty ||
+                              g.imala))
+                            ?_ayahSpan(e, label),
                           if (g.description.isNotEmpty)
                             _descriptionSpan(
                               g.description,

@@ -1667,6 +1667,14 @@ class Manzumat {
       v.isImala &&
       RegExp(r'^[وفبل]*(ال)?كا?فرين$').hasMatch(_letters(hafs));
 
+  /// «لِمَ» and its four, «هُوَ» and «هِيَ», with what is joined before them.
+  static bool _yaqubHaWord(String hafs) {
+    final letters = hafs.replaceAll(RegExp('[^ء-ي]'), '').replaceAll('ى', 'ي');
+    return RegExp(r'^[وفل]?(هو|هي)$').hasMatch(letters) ||
+        RegExp(r'^[وف]?(بم|فيم|عم|مم)$').hasMatch(letters) ||
+        RegExp(r'^[وف]?لم$').hasMatch(letters) && hafs.contains('لِم');
+  }
+
   Set<int> _reviewedVerses(Poem poem, Variant v, String hafs) {
     final kabir = _abuAmrKabir(poem, v, hafs);
     if (kabir.isNotEmpty) return kabir;
@@ -2159,6 +2167,19 @@ class Manzumat {
     // هَاءٍ» (1079); the Durrah's «وَلِهَا احْذِفَنْ بِسُلْطَانِيَهْ مَالِي وَمَا هِيَ
     // مُوْصِلَا / حِمَاهُ وَأَثْبِتْ فُزْ كَذَا احْذِفْ كِتَابِيَهْ حِسَابِي تَسَنَّ اقْتَدْ
     // لَدَى الْوَصْلِ حُفِّلَا» (48، 49).
+    // Ruways's light nun: «… خَفَّفُوا طُلَا / يَغُرَّنْكَ يَحْطِمْ نَذْهَبَ اوْ نُرِيَنْكَ
+    // يَسْـتَخِفَّنْ» (92، 93; the user, 2026-12-06).
+    if (poem == Poem.durrah &&
+        v.riwayaId == 'ruways' &&
+        const {
+          '3:196:1',
+          '27:18:13',
+          '30:60:6',
+          '43:41:1',
+          '43:42:1',
+        }.contains('${v.surah}:${v.ayah}:${v.word}')) {
+      return {92, 93};
+    }
     if (v.rule == 'ha_sakt' || v.rule == 'no_sakt') {
       final at = '${v.surah}:${v.ayah}:${v.word}';
       const three = {'69:28:3', '69:29:2', '101:10:3'};
@@ -2170,6 +2191,35 @@ class Manzumat {
         '69:25:9',
         '69:26:3',
       };
+      // Ruways's ha at the stop on «ثَمَّ» and on the lament (يَٰوَيۡلَتَىٰٓهۡ،
+      // يَٰٓأَسَفَىٰٓهۡ، يَٰحَسۡرَتَآهۡ): «وَذُوْ نُدْبَةٍ مَعْ ثَمَّ طِبْ» (48; the user,
+      // 2026-12-06).
+      const ruwaysHa = {
+        '2:115:5',
+        '26:64:1',
+        '76:20:2',
+        '81:21:1',
+        '5:31:12',
+        '11:72:1',
+        '12:84:3',
+        '25:28:0',
+        '39:56:3',
+      };
+      if (poem == Poem.durrah &&
+          v.riwayaId == 'ruways' &&
+          v.rule == 'ha_sakt' &&
+          ruwaysHa.contains(at)) {
+        return {48};
+      }
+      // Ya'qub's ha at the stop on «لِمَ» and its four (عَمَّ، فِيمَ، بِمَ، مِمَّ),
+      // and on «هُوَ» and «هِيَ»: «وَقِفْ يَا أَبَهْ بِالْهَا أَلَا حُمْ وَلِمْ حَلَا /
+      // وَسَائِرُهَا كَالْبَزِّ مَعْ هُوْ وَهِيْ» (46، 47; the user, 2026-12-06).
+      if (poem == Poem.durrah &&
+          const {'ruways', 'rawh'}.contains(v.riwayaId) &&
+          v.rule == 'ha_sakt' &&
+          _yaqubHaWord(hafs)) {
+        return {46, 47};
+      }
       if (poem == Poem.durrah) {
         if (three.contains(at)) return {48, 49};
         if (others.contains(at)) return {49};
@@ -2578,7 +2628,10 @@ class Manzumat {
           'duri_kisai',
         }.contains(v.riwayaId) &&
         !v.isUsul &&
-        const {'2:158:18', '2:184:20'}.contains('${v.surah}:${v.ayah}:${v.word}')) {
+        const {
+          '2:158:18',
+          '2:184:20',
+        }.contains('${v.surah}:${v.ayah}:${v.word}')) {
       return {489, 490};
     }
     // «أَرۡجِهۡ» (الأعراف ١١١، الشعراء ٣٦): Ibn Kathir's hamza, his damma and
@@ -2804,8 +2857,13 @@ class Manzumat {
     // (the user, 2026-12-03).
     if (poem == Poem.shatibiyya &&
         at == '19:60:7' &&
-        const {'bazzi', 'qunbul', 'duri_abuamr', 'susi', 'shubah'}
-            .contains(v.riwayaId)) {
+        const {
+          'bazzi',
+          'qunbul',
+          'duri_abuamr',
+          'susi',
+          'shubah',
+        }.contains(v.riwayaId)) {
       return {606, 607};
     }
     if (poem == Poem.shatibiyya &&
@@ -3044,7 +3102,10 @@ class Manzumat {
     if (!v.isUsul &&
         (at == '7:111:1' || at == '26:36:1') &&
         // «بإشباع كسرة الهاء» (the user, 2026-12-03).
-        const {'بكسر الهاء وصلتها', 'بإشباع كسرة الهاء'}.contains(v.description)) {
+        const {
+          'بكسر الهاء وصلتها',
+          'بإشباع كسرة الهاء',
+        }.contains(v.description)) {
       return poem == Poem.durrah ? {20} : {166, 167};
     }
     // «لِتُحۡصِنَكُم» (الأنبياء ٨٠): the Durrah's «وَطِبْ نُوْنَ يُحْصِنْ أَنِّثاً أُدْ»
