@@ -102,6 +102,8 @@ void main() {
       ...ruwaysLightNun(data['variants'] as List, id),
       ...yaqubFitnatahum(data['variants'] as List, id),
       ...rawhLiibadi(data['variants'] as List, id),
+      ...kilta(data['variants'] as List, id),
+      ...warshUdhn(data['variants'] as List, id),
       if (const {'duri_abuamr', 'susi'}.contains(id)) ...{
         ...quietYaBeforeDamma(quran, data['variants'] as List),
         ...abuAmrBadia(data['variants'] as List),
@@ -2543,4 +2545,100 @@ Map<String, int> rawhLiibadi(List variants, String id) {
     return const {'liibadi': 1};
   }
   return const {};
+}
+
+/// «كِلۡتَا»'s two faces at the stop (الكهف ٣٣), [lean] the imala or the
+/// taqlil: its alif leaned as the feminine's, or opened as the dual's, the
+/// preferred (the user, 2026-12-06).
+List<String> kiltaWays(String lean) => [
+  '$lean إذا اعتبرنا ألفها للتأنيث',
+  'الفتح إذا اعتبرنا ألفها للتثنية، وهو الأرجح',
+];
+
+/// Abu 'Amr's «كِلۡتَا» at the stop by the taqlil or the opening, and Warsh's
+/// added as his.
+Map<String, int> kilta(List variants, String id) {
+  if (const {'duri_abuamr', 'susi'}.contains(id)) {
+    for (final v in variants.cast<List>()) {
+      if (v[0] != 18 || v[1] != 33 || v[2] != 0 || v[5] != 'u') continue;
+      final ways = kiltaWays('التقليل');
+      v[6] = 'وقفًا بوجهين: ${ways.join('، أو ')}';
+      v[8] = {...(v[8] as Map), 'ways': ways};
+    }
+    return const {'kilta': 1};
+  }
+  if (id != 'warsh') return const {};
+  final rows = variants.cast<List>();
+  final ways = kiltaWays('التقليل');
+  final description = 'وقفًا بوجهين: ${ways.join('، أو ')}';
+  if (rows.any(
+    (v) => v[0] == 18 && v[1] == 33 && v[2] == 0 && v[6] == description,
+  )) {
+    return const {};
+  }
+  final i = rows.indexWhere(
+    (v) =>
+        (v[0] as int) * 1000000 + (v[1] as int) * 1000 + (v[2] as int) >
+        18 * 1000000 + 33 * 1000,
+  );
+  variants.insert(i < 0 ? variants.length : i, [
+    18,
+    33,
+    0,
+    1,
+    '',
+    'u',
+    description,
+    'taqlil_stop',
+    {'stopOnly': true, 'ways': ways},
+  ]);
+  return const {'kilta': 1};
+}
+
+/// Warsh's «أُذۡن» with its dhal quiet, as Qalun's, every place (المائدة ٤٥،
+/// التوبة ٦١، لقمان ٧، الحاقة ١٢): with the naql where the hamza's vowel moves
+/// onto the letter before it (وَالُاذْنَ بِالُاذْنِ، قُلُ اذْنُ) (the user, 2026-12-06).
+Map<String, int> warshUdhn(List variants, String id) {
+  if (id != 'warsh') return const {};
+  const places = [
+    (5, 45, 10, 'وَالُاذْنَ', true),
+    (5, 45, 11, 'بِالُاذْنِ', true),
+    (9, 61, 6, 'أُذۡنٞۖ', false),
+    (9, 61, 8, 'اُذْنُ', true),
+    (31, 7, 11, 'أُذۡنَيۡهِ', false),
+    (69, 12, 4, 'أُذۡنٞ', false),
+  ];
+  final rows = variants.cast<List>();
+  var n = 0;
+  for (final (s, a, w, text, naql) in places) {
+    final description = naql ? 'بإسكان الذال مع النقل' : 'بإسكان الذال';
+    final old = rows
+        .where((v) => v[0] == s && v[1] == a && v[2] == w && v[5] == 'f')
+        .firstOrNull;
+    if (old != null) {
+      if (old[4] == text && old[6] == description) continue;
+      old[4] = text;
+      old[6] = description;
+      n++;
+      continue;
+    }
+    final i = rows.indexWhere(
+      (v) =>
+          (v[0] as int) * 1000000 + (v[1] as int) * 1000 + (v[2] as int) >=
+          s * 1000000 + a * 1000 + w,
+    );
+    variants.insert(i < 0 ? variants.length : i, [
+      s,
+      a,
+      w,
+      1,
+      text,
+      'f',
+      description,
+      '',
+      {'farshFrom': 'qalun'},
+    ]);
+    n++;
+  }
+  return {if (n > 0) 'udhn': n};
 }

@@ -17,7 +17,12 @@ class PoemVerse extends StatefulWidget {
     this.after = const [],
     this.evidence,
     this.description = '',
+    this.faded = false,
   });
+
+  /// Shown beside the evidence in another bayt, thin and faint, no box
+  /// (343 beside 344's «وَلَمْ يَرَ فَصْلاً سَاكِنًا»; the user, 2026-12-06).
+  final bool faded;
 
   /// The bayt's evidence reviewed by hand, chosen by [cue] or by the
   /// reading's [description]; the rule finds it where none is chosen.
@@ -173,8 +178,14 @@ class _PoemVerseState extends State<PoemVerse> {
     final style = TextStyle(
       fontSize: widget.fontSize,
       height: 1.8,
-      color: MushafColors.ink,
-      fontWeight: named ? FontWeight.w600 : FontWeight.normal,
+      color: widget.faded
+          ? MushafColors.ink.withValues(alpha: .5)
+          : MushafColors.ink,
+      fontWeight: widget.faded
+          ? FontWeight.w300
+          : named
+          ? FontWeight.w600
+          : FontWeight.normal,
     );
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 3),

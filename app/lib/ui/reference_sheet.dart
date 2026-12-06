@@ -520,10 +520,24 @@ class _ReadingReferenceState extends State<_ReadingReference> {
             PoemVerse(
               key: ValueKey('${r.poem.name}-${b.n}'),
               bayt: b,
-              named: r.mention.contains(b.n),
+              named: r.mention.contains(b.n) &&
+                  !widget.manzumat.shownOnly(
+                    r.poem,
+                    v,
+                    b.n,
+                    r.mention,
+                    widget.word,
+                  ),
+              faded: widget.manzumat.shownOnly(
+                r.poem,
+                v,
+                b.n,
+                r.mention,
+                widget.word,
+              ),
               cue: widget.word,
               after: widget.after,
-              evidence: widget.manzumat.evidence(r.poem, b.n),
+              evidence: widget.manzumat.evidenceFor(r.poem, v, b.n, widget.word),
               description: v.shownDescription,
               explanation: widget.manzumat.explanation(r.poem, b.n),
               bookExplanation: r.bookExplanation[b.n] ?? '',

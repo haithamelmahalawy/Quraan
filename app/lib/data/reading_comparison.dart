@@ -444,10 +444,23 @@ List<Variant> citedReadings(List<Variant> readings) {
   bool overFarsh(Variant v) =>
       [for (var w = v.word; w < v.word + v.count; w++) w]
           .any(withFarsh.contains);
-  return [
+  // The naql's witness after the word's other usul (نَصِيرًا، نَقِيرًا: the
+  // ra's tarqiq first), each reader's in his place (the user, 2026-12-06).
+  bool naql(Variant v) => v.rule == 'naql' || v.rule == 'naql_source';
+  final readers = <String>[for (final v in readings) v.riwayaId];
+  final kept = [
     for (final v in readings)
       if (!v.isUsul || !overFarsh(v)) v,
   ];
+  final at = [for (var i = 0; i < kept.length; i++) i]
+    ..sort((a, b) {
+      final x = kept[a], y = kept[b];
+      final r = readers.indexOf(x.riwayaId) - readers.indexOf(y.riwayaId);
+      if (r != 0) return r;
+      final n = (naql(x) ? 1 : 0) - (naql(y) ? 1 : 0);
+      return n != 0 ? n : a - b;
+    });
+  return [for (final i in at) kept[i]];
 }
 
 /// The body of a word as written: a hamza on a seat is its seat, a hamza alone

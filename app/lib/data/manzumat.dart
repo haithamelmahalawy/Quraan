@@ -79,6 +79,56 @@ class Manzumat {
   /// colours (null: the whole bayt). assets/data/evidence_spans.json.
   final Map<String, List<EvidenceSpan>> _evidence;
 
+  /// The evidence of bayt [n] for [v]: Warsh's idgham of the dal of «قد»
+  /// (قَدۡ ضَلَّ، فَقَدۡ ظَلَمَ) boxed to «وَأَدْغَمَ وَرْشٌ ضَرَّ ظمْآنَ» (263) alone
+  /// (the user, 2026-12-06); else the reviewed evidence.
+  ///
+  /// Warsh's open hamza after a damma made a waw (يُؤَاخِذُكُمُ، مُؤَجَّلٗا):
+  /// boxed to «وَالْوَاوُ عَنْهُ إِنْ تَفَتَّحَ إِثْرَ الضَّمِّ نَحْوُ مُؤَجَّلَا» (215),
+  /// 214 shown beside it (the user, 2026-12-06).
+  List<EvidenceSpan>? evidenceFor(
+    Poem poem,
+    Variant v,
+    int n, [
+    String hafs = '',
+  ]) => _warshQad(poem, v) && n == 263
+      ? const [(keys: ['*'], span: (5, 9))]
+      : _warshOpenWaw(poem, v, hafs) && n == 215
+      ? const [(keys: ['*'], span: (3, 11))]
+      : evidence(poem, n);
+
+  static bool _warshOpenWaw(Poem poem, Variant v, String hafs) =>
+      poem == Poem.shatibiyya &&
+      v.riwayaId == 'warsh' &&
+      v.description.startsWith('بإبدال الهمزة واوًا') &&
+      hafs.contains('ُؤَ');
+
+  static bool _warshQad(Poem poem, Variant v) =>
+      poem == Poem.shatibiyya &&
+      v.riwayaId == 'warsh' &&
+      v.description.startsWith('بإدغام الدال في ال');
+
+  /// A cited bayt shown with no box, its evidence in another beside it:
+  /// Warsh's ra after a quiet letter after a kasra, 343 shown, the evidence
+  /// 344's «وَلَمْ يَرَ فَصْلاً سَاكِنًا بَعْدَ كَسْرَةٍ» alone; «هُزُؤًا، كُفُؤًا» with
+  /// the hamza, 461 shown, the evidence 460's «وَهُزْؤاً وَكُفْؤاً في السَّوَاكِنِ
+  /// فُصِّلَا» alone; Warsh's «قَدۡ ضَلَّ»، 262 shown, the evidence in 263 (the
+  /// user, 2026-12-06).
+  bool shownOnly(
+    Poem poem,
+    Variant v,
+    int n,
+    Set<int> mention, [
+    String hafs = '',
+  ]) =>
+      n == 262 && _warshQad(poem, v) ||
+      n == 214 && _warshOpenWaw(poem, v, hafs) ||
+      poem == Poem.shatibiyya &&
+      (n == 343 && mention.contains(344) ||
+          n == 461 &&
+              mention.contains(460) &&
+              v.description.startsWith('بالهمز'));
+
   /// The reviewed evidence of a bayt; null where it was not reviewed.
   List<EvidenceSpan>? evidence(Poem poem, int n) =>
       _evidence['${poem.name}:$n'];
@@ -1644,14 +1694,16 @@ class Manzumat {
   /// An alif, then the word's last ra with its kasra, a pronoun maybe after
   /// it (أَبۡصَٰرِهِمۡ، ٱلنَّارِ، حِمَارِكَ، بِقِنطَارٖ); not two ras (ٱلۡأَبۡرَارِ).
   static bool _finalKasraRa(String hafs) {
+    // Its marks but the kasra and the dagger alif: «أَدۡبَٰرِهَآ»'s ha with
+    // its fatha and madd is «ها» (the user, 2026-12-06).
     final w = hafs
-        .replaceAll(RegExp('[ۡۖ-ۜ۟ـّ]'), '')
+        .replaceAll(RegExp('[ۡۖ-ۭۜ۟ـًٌَُّْٓ]'), '')
         .replaceAll('ٖ', 'ٍ')
         .replaceAll(RegExp('[ٱأإآ]'), 'ا');
     if (RegExp('ر.*[اٰ]ر').hasMatch(w)) return false;
     return RegExp(
-      r'[اٰ]ر[ٍِ](ه[ِ]?|ه[ِ]?ا|ه[ِ]?م[ِ]?|ه[ِ]?م[ِ]?ا|ه[ِ]?ن[َّ]*|ك[َُِ]?|ك[ُ]?م|ن[َ]?ا|ي)?$',
-    ).hasMatch(w.replaceAll(RegExp(r'[ًٌَُْ]$'), ''));
+      r'[اٰ]ر[ٍِ](ه[ِ]?|ه[ِ]?ا|ه[ِ]?م[ِ]?|ه[ِ]?م[ِ]?ا|ه[ِ]?ن|ك[ِ]?|كم|نا|ي)?$',
+    ).hasMatch(w);
   }
 
   /// The imala (Warsh's taqlil) of «كَٰفِرِينَ، ٱلۡكَٰفِرِينَ» with the ya, told in
@@ -2091,7 +2143,7 @@ class Manzumat {
         }.contains(v.riwayaId) &&
         v.isImala &&
         _finalKasraRa(hafs)) {
-      return v.riwayaId == 'warsh' ? {321, 322, 324} : {321, 322};
+      return v.riwayaId == 'warsh' ? {321, 322, 323, 324} : {321, 322};
     }
     // al-Kisa'i's feminine ha at the stop, every word: «بَابُ مَذْهَبِ الْكِسَائِيِّ
     // فِي إِمَالَةِ هَاءِ التَّأْنِيثِ فِي الْوَقْفِ» whole (339-342) (the user,
@@ -2555,6 +2607,21 @@ class Manzumat {
         }.contains(v.riwayaId) &&
         '${v.surah}:${v.ayah}:${v.word}' == '4:152:11') {
       return {611};
+    }
+    // «حَسَنَةٞ» (النساء ٤٠) raised by Nafi' and Ibn Kathir: «وَفي حَسَنَهْ حِرْمِيُّ
+    // رَفْعٍ» (600) alone, not the bayts of «يُضَٰعِفۡهَا» (the user, 2026-12-06).
+    if (poem == Poem.shatibiyya &&
+        !v.isUsul &&
+        '${v.surah}:${v.ayah}:${v.word}' == '4:40:8') {
+      return {600};
+    }
+    // «أُذۡن» with its dhal quiet, every place (وَٱلۡأُذۡنَ بِٱلۡأُذۡنِ، أُذۡنٞ،
+    // أُذۡنَيۡهِ): «وَكَيْفَ أَتى أُذْنٌ بِهِ نَافِعٌ تَلَا» (617) (the user,
+    // 2026-12-06).
+    if (poem == Poem.shatibiyya &&
+        !v.isUsul &&
+        RegExp(r'^(وَ?ٱلۡ|بِٱلۡ)?أُذُن').hasMatch(hafs)) {
+      return {617};
     }
     if (poem == Poem.durrah && const {'ishaq', 'idris'}.contains(v.riwayaId)) {
       final at = '${v.surah}:${v.ayah}:${v.word}';
@@ -4148,6 +4215,11 @@ class Manzumat {
       };
     }
     if (v.riwayaId == 'warsh') {
+      // Every «لِئَلَّا» with its hamza a ya: «وَوَرْشٌ لِئَلاَّ» (224) (the user,
+      // 2026-12-06).
+      if (hafs.replaceAll(RegExp('[ً-ٰٟۖ-ۭـ]'), '').contains('لئلا')) {
+        return {224};
+      }
       switch (v.rule) {
         case 'naql':
           return {226};
@@ -4161,7 +4233,15 @@ class Manzumat {
         case 'tarqiq':
           // ذِكْرًا وسِتْرًا وبابه: «وَتَفْخِيمُهُ ذِكْرًا وَسِتْرًا وَبَابَهُ».
           // Every thin ra by 343 alone, not 344 (the user, 2026-12-02).
-          return v.description.contains('تفخيم') ? {346} : {343};
+          if (v.description.contains('تفخيم')) return {346};
+          // A quiet letter between the kasra and the ra (إِسۡرَافٗا، إِخۡرَاجٗا),
+          // not one of the isti'la but the kha: «وَلَمْ يَرَ فَصْلاً سَاكِنًا
+          // بَعْدَ كَسْرَةٍ» boxed alone, 343 shown beside it (the user,
+          // 2026-12-06).
+          return RegExp('ِ[ء-ي]ۡر').hasMatch(hafs) &&
+                  !RegExp('ِ[صضطظقغ]ۡر').hasMatch(hafs)
+              ? {343, 344}
+              : {343};
         case 'taghliz':
           // طال and the lam stilled at the stop (يُوصَلَ): «وَفي طَالَ خُلْفٌ ...
           // وَعِنْدَماَ يُسَكَّنُ وَقْفاً وَالمُفَخَّمُ فُضِّلَا» (361).
@@ -4174,7 +4254,11 @@ class Manzumat {
         case 'tasheel_word':
           return v.usulWays.length == 1 ? {183} : {183, 184};
         case 'tasheel_pair':
-          return {206};
+          // The two hamzas of differing vowels, the second eased alone
+          // (ٱلۡبَغۡضَآءَ إِلَىٰ، جَآءَ أُمَّةٗ): «وَتَسْهِيلُ الاُخْرَى في
+          // اخْتِلاَفِهِماَ سَمَا» (209), not the agreeing ones' 206 (the user,
+          // 2026-12-06).
+          return v.description.contains('؛') ? {206} : {209};
         case 'ibdal_waw':
         case 'ibdal_ya':
           return {209, 210, 211};

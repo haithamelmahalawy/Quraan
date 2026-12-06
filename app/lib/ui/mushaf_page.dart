@@ -5881,6 +5881,9 @@ String _brief(Variant v) => v.shownDescription;
 /// اللام» under the naql, «بالتقليل بخلف» under the taqlil (وَٱلۡأُنثَىٰ, the
 /// user, 2026-12-01); a wording of one asl as it is.
 String _ownPart(String description, String label) {
+  // A wording of one asl's two faces is whole («كِلۡتَا»: وقفًا بوجهين: التقليل
+  // ...، أو الفتح ...).
+  if (description.contains('بوجهين')) return description;
   final parts = description
       .replaceAll(' والتقليل', '، بالتقليل')
       .split('، ')

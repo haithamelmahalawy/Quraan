@@ -13,7 +13,7 @@ import 'package:qiraat_mushaf/data/waqf_hamza.dart';
 
 import 'apply_dagger_alif.dart';
 import 'apply_first_sakin.dart';
-import 'correct_false_farsh.dart' show moveYaIdafa, huzuwanFarsh, kufuwanFarsh, istifhamWays, tahsibuhum, durriyyunFarsh, arjihi, tanaush;
+import 'correct_false_farsh.dart' show moveYaIdafa, huzuwanFarsh, kufuwanFarsh, istifhamWays, tahsibuhum, durriyyunFarsh, arjihi, tanaush, kiltaWays;
 import 'correct_reviewed_farsh.dart'
     show
         dropsAlif,
@@ -4228,6 +4228,19 @@ void _finishRows(
   _idghamIntoYaIdafa(data['variants'] as List);
   _raaaKawkab(id, data['variants'] as List);
   _taraaa(id, data['variants'] as List);
+  _kilta(data['variants'] as List);
+  // «ءَاتَىٰنِيَ ٱلۡكِتَٰبَ» (مريم ٣٠) leaned by al-Kisa'i alone, not by Hamza nor
+  // Khalaf al-'Ashir (the user, 2026-12-06).
+  if (_hamza.contains(id) || _khalafAshir.contains(id)) {
+    (data['variants'] as List).removeWhere(
+      (r) =>
+          r[0] == 19 &&
+          r[1] == 30 &&
+          r[2] == 4 &&
+          r[5] == 'u' &&
+          '${r[6]}'.contains('إمالة'),
+    );
+  }
   _raaaJoined(id, data['variants'] as List);
   _majraha(id, data['variants'] as List);
   // «ءَأَن كَانَ» (القلم ١٤): told as the reviewed farsh tells it.
@@ -5176,6 +5189,19 @@ void _raaaJoined(String id, List variants) {
 /// «تَرَٰٓءَا ٱلۡجَمۡعَانِ» (الشعراء ٦١) for Hamza and Khalaf al-'Ashir: told once
 /// under the imala, «بإمالة الراء والهمزة وقفًا، والراء فقط وصلًا», its two rows
 /// (the stop's and the joining's) coloured alone (the user, 2026-11-23).
+/// «كِلۡتَا» (الكهف ٣٣) at the stop by two faces: its alif leaned (or
+/// lessened) as the feminine's, or opened as the dual's, the preferred (the
+/// user, 2026-12-06).
+void _kilta(List variants) {
+  for (final r in variants.cast<List>()) {
+    if (r[0] != 18 || r[1] != 33 || r[2] != 0 || r[5] != 'u') continue;
+    final lean = '${r[6]}'.contains('تقليل') ? 'التقليل' : 'الإمالة';
+    final ways = kiltaWays(lean);
+    r[6] = 'وقفًا بوجهين: ${ways.join('، أو ')}';
+    r[8] = {...(r[8] as Map), 'ways': ways};
+  }
+}
+
 void _taraaa(String id, List variants) {
   if (!_hamza.contains(id) && !_khalafAshir.contains(id)) return;
   final rows = variants.cast<List>();
