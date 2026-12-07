@@ -151,7 +151,8 @@ String readingVariantKey(Variant v, {String? baseline}) {
   return 'farsh:${v.count}:${readingTextKey(text, baseline: baseline)}:$marks:'
       // A doubled letter told in the words (al-Bazzi's «تاءً مفتوحة مشددة»
       // of تَّنَزَّلُ) apart from those who read it light (the user, 2026-12-04).
-      '${v.description.startsWith('بوجهين') || v.description.contains('بخلف عنه') || v.description.contains('مشددة') ? _descriptionKey(v.description) : ''}:'
+      // And a rasm told by its city's mushaf (وَأَن لَّوِ: المدني، البصري).
+      '${v.description.startsWith('بوجهين') || v.description.contains('بخلف عنه') || v.description.contains('مشددة') || v.description.contains('المصحف') ? _descriptionKey(v.description) : ''}:'
       '${v.text.isEmpty ? _descriptionKey(v.description) : ''}:'
       '${_descriptionKey(v.bookWujuh)}';
 }

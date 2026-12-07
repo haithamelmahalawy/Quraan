@@ -434,7 +434,8 @@ void correctReviewedFarsh(String id, Map quran, List rows) {
       {'wujuh': 'بوجهين: الأول بكسر الشين وهو المقدم، والثاني بضم الشين'},
     ]);
   }
-  put([61, 8, 7, 1, 'نُّورَهُۥ', 'f', 'بالإدغام وفتح الراء وضم الهاء']);
+  // «مُتِمّٞ نُّورَهُۥ» (الصف ٨): one row of the two words, its other readers'
+  // (correct_false_farsh's mutimmun; the user, 2026-12-07).
   put([65, 3, 14, 1, 'أَمۡرَهُۥۚ', 'f', 'بفتح الراء وضم الهاء']);
   put([
     66,

@@ -13,7 +13,7 @@ import 'package:qiraat_mushaf/data/waqf_hamza.dart';
 
 import 'apply_dagger_alif.dart';
 import 'apply_first_sakin.dart';
-import 'correct_false_farsh.dart' show moveYaIdafa, huzuwanFarsh, kufuwanFarsh, istifhamWays, tahsibuhum, durriyyunFarsh, arjihi, tanaush, kiltaWays, falHaqq, tashtahi, laTara;
+import 'correct_false_farsh.dart' show moveYaIdafa, huzuwanFarsh, kufuwanFarsh, istifhamWays, tahsibuhum, durriyyunFarsh, arjihi, tanaush, kiltaWays, falHaqq, tashtahi, laTara, maliyah;
 import 'correct_reviewed_farsh.dart'
     show
         dropsAlif,
@@ -1273,6 +1273,7 @@ Map<String, int> buildAshabUsul(
   // Last: «تَشۡتَهِي» without its ha (the user, 2026-12-07).
   tashtahi(data['variants'] as List);
   laTara(data['variants'] as List, id);
+  maliyah(data['variants'] as List, id);
   return counts;
 }
 

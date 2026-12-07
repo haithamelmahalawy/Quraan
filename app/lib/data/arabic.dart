@@ -616,7 +616,8 @@ String completeReadingVowels(String text, String baseline) {
   final sourceWords = baseline.split(RegExp(r'\s+'));
   if (ownWords.length != sourceWords.length) return text;
   // The small mim of the iqlab over a bare nun (نَذۡهَبَنۢ بِكَ) is its mark.
-  final explicit = RegExp('[ً-ِْٖۡٗٞۢ]');
+  // And the upright zero over an alif read at the stop alone (salasila).
+  final explicit = RegExp('[ً-ِْٖۡٗٞۢ۠]');
   final marks = RegExp('[ً-ْٖۡٗٞۢ]');
   String key(String cluster) =>
       cluster[0].replaceAll('ٱ', 'ا').replaceAll('ى', 'ي').replaceAll('ے', 'ي');

@@ -224,6 +224,8 @@ class HafsFontMarks extends StatelessWidget {
       _boundarySakt.hasMatch(text) ||
       // The sakt within a word (ٱلۡۜأَرۡضِ), painted clear of the letter's marks.
       text.contains('ۜ') ||
+      // A small waw over an alif (وُقِّتَتۡ), drawn by QuranWordText.
+      text.contains('ࣳ') ||
       _tanween.hasMatch(text) ||
       text.contains(ishmamSign) ||
       _needsClusterAdjustment(text);

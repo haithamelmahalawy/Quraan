@@ -92,23 +92,33 @@ class Manzumat {
     int n, [
     String hafs = '',
   ]) => _warshQad(poem, v) && n == 263
-      ? const [(keys: ['*'], span: (5, 9))]
+      ? const [
+          (keys: ['*'], span: (5, 9)),
+        ]
       : _warshOpenWaw(poem, v, hafs) && n == 215
-      ? const [(keys: ['*'], span: (3, 11))]
+      ? const [
+          (keys: ['*'], span: (3, 11)),
+        ]
       // «يُوعَدُونَ» of ص ٥٣ alone: «وَفي يُوعَدُونَ دمُ حُلاً», not «وَبِقَافَ دُمْ»
       // of ق ٣٢ (the user, 2026-12-07).
       : poem == Poem.shatibiyya && n == 1002 && v.surah == 38 && v.ayah == 53
-      ? const [(keys: ['*'], span: (0, 4))]
+      ? const [
+          (keys: ['*'], span: (0, 4)),
+        ]
       // Ibn Kathir's of ق ٣٢: «وَبِقَافَ دُمْ» alone (the user, 2026-12-07).
       : poem == Poem.shatibiyya && n == 1002 && v.surah == 50 && v.ayah == 32
-      ? const [(keys: ['*'], span: (4, 6))]
+      ? const [
+          (keys: ['*'], span: (4, 6)),
+        ]
       : poem == Poem.shatibiyya &&
             n == 1011 &&
             !v.isUsul &&
             v.surah == 40 &&
             v.ayah == 26 &&
             v.word == 12
-      ? const [(keys: ['*'], span: (8, 11))]
+      ? const [
+          (keys: ['*'], span: (8, 11)),
+        ]
       // «يُدۡخَلُونَ» of غافر ٤٠: «وَالطَّوْلِ الاَوَّلِ عَنْهُمُ» (the user,
       // 2026-12-07).
       : poem == Poem.shatibiyya &&
@@ -116,7 +126,9 @@ class Manzumat {
             v.surah == 40 &&
             v.ayah == 40 &&
             v.word == 17
-      ? const [(keys: ['*'], span: (2, 5))]
+      ? const [
+          (keys: ['*'], span: (2, 5)),
+        ]
       // «يَنفَطِرۡنَ» of الشورى ٥: on to «وَفِي الشُّورى حَلاَ صَفْوُهُ وِلَا» (the
       // user, 2026-12-07).
       : poem == Poem.shatibiyya &&
@@ -124,17 +136,25 @@ class Manzumat {
             !v.isUsul &&
             v.surah == 42 &&
             v.ayah == 5
-      ? const [(keys: ['*'], span: (0, 13))]
+      ? const [
+          (keys: ['*'], span: (0, 13)),
+        ]
       : poem == Poem.shatibiyya &&
             n == 768 &&
             !v.isUsul &&
             v.surah == 43 &&
             v.ayah == 35
-      ? const [(keys: ['*'], span: (0, 6))]
+      ? const [
+          (keys: ['*'], span: (0, 6)),
+        ]
       : _susiIbad(poem, v) && n == 439
-      ? const [(keys: ['*'], span: (0, 6))]
+      ? const [
+          (keys: ['*'], span: (0, 6)),
+        ]
       : _repeatedQuestion(v) && _repeatedQuestionSpans[(poem, n)] != null
-      ? [(keys: const ['*'], span: _repeatedQuestionSpans[(poem, n)]!)]
+      ? [
+          (keys: const ['*'], span: _repeatedQuestionSpans[(poem, n)]!),
+        ]
       : evidence(poem, n);
 
   /// The repeated question's boxes: 789 whole, 790's «سِوَى نَافِعٍ فِي النَّمْلِ
@@ -206,10 +226,10 @@ class Manzumat {
       n == 214 && _warshOpenWaw(poem, v, hafs) ||
       n == 792 && poem == Poem.shatibiyya && _repeatedQuestion(v) ||
       poem == Poem.shatibiyya &&
-      (n == 343 && mention.contains(344) ||
-          n == 461 &&
-              mention.contains(460) &&
-              v.description.startsWith('بالهمز'));
+          (n == 343 && mention.contains(344) ||
+              n == 461 &&
+                  mention.contains(460) &&
+                  v.description.startsWith('بالهمز'));
 
   /// The reviewed evidence of a bayt; null where it was not reviewed.
   List<EvidenceSpan>? evidence(Poem poem, int n) =>
@@ -1857,6 +1877,24 @@ class Manzumat {
         v.ayah == 41 &&
         v.word == 3) {
       return {1045};
+    }
+    // Abu 'Amr's «هَل تَّرَىٰ» (الملك ٣، الحاقة ٨): «وَفِي هَلْ تَرَى الإدْغَامُ حُبَّ
+    // وَحُمِّلَا» (272) (the user, 2026-12-07).
+    if (poem == Poem.shatibiyya &&
+        const {'duri_abuamr', 'susi'}.contains(v.riwayaId) &&
+        v.rule == 'idgham_saghir' &&
+        (v.surah == 67 && v.ayah == 3 && v.word == 14 ||
+            v.surah == 69 && v.ayah == 8 && v.word == 0)) {
+      return {272};
+    }
+    // Abu 'Amr's «يَنصُرۡكُمۡ» (آل عمران ١٦٠، الملك ٢٠): «وَإِسْكَانُ بَارِئْكُمْ ...»
+    // and «وَيَنْصُرُكُمْ أَيْضاً ... مُخْتَلِساً جَلَا» (454، 455) (the user,
+    // 2026-12-07).
+    if (poem == Poem.shatibiyya &&
+        const {'duri_abuamr', 'susi'}.contains(v.riwayaId) &&
+        !v.isUsul &&
+        _letters(hafs).contains('ينصركم')) {
+      return {454, 455};
     }
     // A farsh whose bayt names it otherwise than Hafs's word (the user,
     // 2026-12-01).
@@ -4797,6 +4835,21 @@ const _farshBayts = <String, (String, Set<int>)>{
   // الطُّورِ لِلْبَصْرِيْ وَبِالْمَدِّ كَمْ حَلَا» (the user, 2026-12-07).
   '52:21:2': ('وات', {1047}),
   '52:21:3': ('ذري', {706, 707}),
+  // «وِطَآءٗ» (المزمل ٦): «وَوَطْئاً وِطَاءً فَاكْسِرُوهُ كَمَا حَكَوْا» (the user,
+  // 2026-12-07).
+  '73:6:5': ('وط', {1088}),
+  // «إِذَا دَبَرَ» (المدثر ٣٣): «... عَنِ اجْتِلَا / فَبَادِرْ» (the user, 2026-12-07).
+  '74:33:1': ('اذ', {1090, 1091}),
+  // «وُقِّتَتۡ» (المرسلات ١١): «وُقِّتَتْ وَاوُهُ حَلَا / وَبِالْهَمْزِ بَاقِيهِمْ» (the user,
+  // 2026-12-07).
+  '77:11:2': ('اقت', {1097, 1098}),
+  // «وَفُتِّحَتِ» (النبأ ١٩): «فُتِحَتْ خَفِّفْ وَفي النَّبَأِ الْعُلَا / لِكُوفٍ» as in الزمر
+  // (the user, 2026-12-07).
+  '78:19:0': ('وفتحت', {1008, 1009}),
+  // «يُسۡمَعُ ... لَٰغِيَةٞ» (الغاشية ١١): «تُسْمَعُ التَّذْكِيرُ حَقٌّ وَذُو جِلَا /
+  // وَضَمَّ أُولُوا حَقٍّ وَلاَغِيَةٌ لَهُمْ» (the user, 2026-12-07).
+  '88:11:1': ('تسمع', {1108, 1109}),
+  '88:11:3': ('لغية', {1108, 1109}),
   // «أُخِذَ مِيثَٰقُكُمۡ» (الحديد ٨): «وَقَدْ أَخَذَ اضْمُمْ وَاكْسِرِ الْخَاءَ حُوَّلَا»
   // with «ومِيثَاقُكُمْ عَنْهُ» (the user, 2026-12-07).
   '57:8:10': ('اخذ', {1061, 1062}),

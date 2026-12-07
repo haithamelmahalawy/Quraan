@@ -738,6 +738,17 @@ class _MushafPageState extends State<MushafPage>
     }
     final replacement = _replacementAt(ayah, w)?.hamzaReplacement;
     final text = _display(ayah, w)?.text;
+    // A word drawn in the Hafs font begun with a kaf (al-Susi's كَاسٗا after
+    // فِيهَا): its stroke reaches past its start, clear of the word before it
+    // (the user, 2026-12-07).
+    if (text != null &&
+        _display(ayah, w)?.font == 'Hafs' &&
+        text.startsWith('ك') &&
+        // After a word of the print's glyphs, whose ends sit tight.
+        w > 0 &&
+        (_display(ayah, w - 1)?.font.startsWith('QCF_') ?? false)) {
+      return .3;
+    }
     if (replacement == null || text == null) return 0;
     final h = _hamzaLetter(ayah.words[w]);
     return HamzaReplacementMark.beforeAlif(
@@ -1777,6 +1788,13 @@ class _MushafPageState extends State<MushafPage>
         ? ayah
         : ayah.number > 1
         ? widget.quran.ayah(ayah.surah, ayah.number - 1)
+        // Into the surah before, joined without the basmala (ٱلۡفَجۡر لَّمۡ،
+        // القدر ٥ والبينة ١; the user, 2026-12-07).
+        : ayah.surah > 1
+        ? widget.quran.ayah(
+            ayah.surah - 1,
+            widget.quran.surahs[ayah.surah - 2].ayahCount,
+          )
         : null;
     final previousWord = w > 0 ? w - 1 : (previousAyah?.words.length ?? 0) - 1;
     final previousKabir = kabirDrawn && previousAyah != null
@@ -1832,7 +1850,14 @@ class _MushafPageState extends State<MushafPage>
           widget.settings,
           ayah,
           w,
-        ).any((v) => v.word == w && v.rule == 'no_sakt');
+        ).any(
+          (v) =>
+              v.word == w &&
+              v.rule == 'no_sakt' &&
+              // Read with the sakt as one face (مَالِيَهۡۜ هَلَكَ): its small sin
+              // kept (the user, 2026-12-07).
+              !v.description.startsWith('بوجهين'),
+        );
     // Without the sakt, its idgham (مَن رَّاقٖ، بَل رَّانَ): the first word's
     // last letter bare, the next word's first letter doubled.
     bool saktIdgham(Ayah a, int i) =>
@@ -1842,7 +1867,9 @@ class _MushafPageState extends State<MushafPage>
           (v) =>
               v.word == i &&
               v.rule == 'no_sakt' &&
-              v.description.contains('إدغام'),
+              v.description.contains('إدغام') &&
+              // Not its idgham when the sakt is the other face (مَالِيَهۡۜ هَلَكَ).
+              !v.description.startsWith('بوجهين'),
         );
     final ownSaktIdgham = saktIdgham(ayah, w);
     final previousSaktIdgham = w > 0 && saktIdgham(ayah, w - 1);
@@ -1866,6 +1893,8 @@ class _MushafPageState extends State<MushafPage>
           ? ayah
           : ayah.number < widget.quran.surahs[ayah.surah - 1].ayahCount
           ? widget.quran.ayah(ayah.surah, ayah.number + 1)
+          : ayah.surah < widget.quran.surahs.length
+          ? widget.quran.ayah(ayah.surah + 1, 1)
           : null;
       if (nextAyah != null) {
         final nextW = nextAyah == ayah ? w + 1 : 0;
@@ -1884,6 +1913,11 @@ class _MushafPageState extends State<MushafPage>
           ),
           'ٱللّ',
         );
+        // Nor the pause sign over it, the two words joined (the user,
+        // 2026-12-07).
+        if (text.startsWith('ٱللّ')) {
+          text = text.replaceFirst(RegExp(r'(?<=ه)[ۖ-ۜ]+$'), '');
+        }
       }
     }
     if (previousKabir != null && previousAyah != null) {
@@ -2909,6 +2943,14 @@ class _MushafPageState extends State<MushafPage>
         } else if (w == v.word && !v.noBand) {
           // (Not the next ayah's first word told with the ayah before it,
           // ٱلرَّحِيمِ ۝ مَّلِكِ: its first letter, not its last.)
+          // The Name (ٱللَّهُ هُوَ): coloured whole, its ligature kept and its
+          // vowel whole (the user, 2026-12-07).
+          if (RegExp(r'^ٱللّ?َ?ّ?َ?ه').hasMatch(letters.join())) {
+            for (var i = 0; i < letters.length; i++) {
+              mark(i, ReadingColors.kabirIdgham);
+            }
+            continue;
+          }
           var last = letters.length - 1;
           while (last > 0 && bareAlif.hasMatch(letters[last])) {
             last--;
@@ -3717,6 +3759,34 @@ class _MushafPageState extends State<MushafPage>
 
     final drawn = drawnText;
     Widget word = ink(drawn);
+    // A small waw over an alif, its vowel over the waw (Abu 'Amr's «وُقِّتَتۡ»
+    // on Hafs's «أُقِّتَتۡ», المرسلات ١١; the user, 2026-12-07).
+    final highWaw = hafsFont ? drawn.indexOf('ࣳ') : -1;
+    // The alif before it, Hafs's vowel of the hamza between them dropped.
+    final wawAlif = highWaw > 0
+        ? drawn.substring(0, highWaw).lastIndexOf('ا')
+        : -1;
+    if (wawAlif >= 0 &&
+        RegExp('^[ً-ْ]*\$').hasMatch(drawn.substring(wawAlif + 1, highWaw))) {
+      var rest = drawn.substring(highWaw + 1);
+      final vowel = rest.isNotEmpty && 'َُِ'.contains(rest[0]) ? rest[0] : '';
+      if (vowel.isNotEmpty) rest = rest.substring(1);
+      word = CustomPaint(
+        foregroundPainter: SmallOverAlif(
+          'و$vowel',
+          TextStyle(
+            fontFamily: 'Hafs',
+            fontSize: fontSize * .55,
+            height: 1,
+            color: coloured != null
+                ? MushafColors.ink
+                : m.color ?? MushafColors.ink,
+          ),
+          fontSize,
+        ),
+        child: ink(drawn.substring(0, wawAlif + 1) + rest),
+      );
+    }
     final yaBelow =
         hafsFont &&
         YaBelowMark.applies(drawn) &&
@@ -4456,6 +4526,11 @@ List<_UsulGroup> _usulNotes(
       // «كٓهيعٓصٓ ذِّكۡرُ» (مريم ١-٢) merged: one item of the two words for all
       // who merge them, not a reader's each with its own imala, nor ذِّكۡرُ
       // apart (the user, 2026-11-15).
+      // «هَلَكَ» shaded with «مَالِيَهۡۜ» (الحاقة ٢٩) for its colour alone: told
+      // once, with «مَالِيَهۡۜ» (the user, 2026-12-07).
+      if (v.surah == 69 && v.ayah == 29 && v.word == 0 && v.rule == 'no_sakt') {
+        continue;
+      }
       final kafDhikr =
           v.surah == 19 &&
           (v.ayah == 1 || v.ayah == 2) &&
