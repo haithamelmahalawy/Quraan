@@ -252,6 +252,31 @@ void main() {
     },
   );
 
+  testWidgets(
+    'the bars down, a touch on a word only puts them away; the next opens it',
+    (t) async {
+      await show(t, const Size(412, 900), reader: true);
+      bool sheet() => find.byType(BottomSheet).evaluate().isNotEmpty;
+      final similar = find.byKey(const ValueKey('mutashabihat-toggle'));
+      await bars(t);
+      expect(similar.hitTestable(), findsOneWidget);
+      // A word in the middle of the text.
+      final at = t.getCenter(find.byType(MushafLines).last);
+      await t.tapAt(at);
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pumpAndSettle();
+      expect(similar.hitTestable(), findsNothing);
+      expect(sheet(), isFalse);
+      // A moment later, the word opens.
+      await t.pump(const Duration(seconds: 1));
+      await t.tapAt(at);
+      await t.pump(const Duration(milliseconds: 400));
+      await t.pump(const Duration(milliseconds: 500));
+      expect(sheet(), isTrue);
+      expect(t.takeException(), isNull);
+    },
+  );
+
   testWidgets('«الرواة» in the top bar lets the panel down and up', (t) async {
     final settings = ReaderSettings.memory(selected: {'warsh'})
       ..page = 3

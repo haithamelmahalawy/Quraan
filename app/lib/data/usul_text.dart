@@ -47,6 +47,14 @@ bool showYaqubYaIdafaExample(Variant reading, String reference) {
       )) {
     return true;
   }
+  // Al-Susi's «فَبَشِّرۡ عِبَادِ» (الزمر ١٧), drawn as Hafs's by its first face,
+  // told by its three (the user, 2026-12-07).
+  if (reading.riwayaId == 'susi' &&
+      reading.surah == 39 &&
+      reading.ayah == 17 &&
+      reading.word == 11) {
+    return true;
+  }
   final own = lettersOf(reading.text), other = lettersOf(reference);
   if (own.isEmpty || other.isEmpty) return false;
   return own.last.contains('َ') != other.last.contains('َ');

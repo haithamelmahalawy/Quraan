@@ -204,6 +204,7 @@ class MushafPage extends StatefulWidget {
     this.onZoomChanged,
     this.onEdgeTurn,
     this.onDoubleTap,
+    this.tapTaken,
     this.onShowRiwaya,
     this.onPageNumberTap,
     this.qcf = false,
@@ -257,6 +258,10 @@ class MushafPage extends StatefulWidget {
 
   /// Two quick taps on the page (full screen on or off).
   final VoidCallback? onDoubleTap;
+
+  /// Asked before a note of the hamesh or the usul opens: true when the
+  /// touch was the reader's own (its bars put away), nothing opened.
+  final bool Function()? tapTaken;
 
   /// A riwaya's square on the frame touched: the page shown in it (null:
   /// Hafs). Without it, no squares.
@@ -3898,6 +3903,7 @@ class _MushafPageState extends State<MushafPage>
   /// A note of the hamesh tapped: where its readings are stated in the
   /// Shatibiyya and the Durrah.
   void _openReference(Ayah ayah, int w, [Set<String>? only]) {
+    if (widget.tapTaken?.call() ?? false) return;
     final here = _readingsAt(widget.variants, widget.settings, ayah, w).shown;
     // A note over two words (عَادٗا ٱلُّولَىٰ of Abu Ja'far) holds the readings
     // of its second word too (Qalun's ٱلُّؤۡلَىٰ).
@@ -3999,6 +4005,7 @@ class _MushafPageState extends State<MushafPage>
   }
 
   void _openUsulReference(_UsulItem item) {
+    if (widget.tapTaken?.call() ?? false) return;
     ReferenceSheet.show(
       context,
       readings: item.readings,
@@ -4023,6 +4030,7 @@ class _MushafPageState extends State<MushafPage>
   /// A label of the key: the rule explained, for every selected riwaya that
   /// has it, the page's own first.
   void _openUsulGuide(_UsulGroup group) {
+    if (widget.tapTaken?.call() ?? false) return;
     final chapter = usulGuideLabel(group.label);
     UsulGuideSheet.show(
       context,
@@ -5616,12 +5624,16 @@ List<Variant> _abuAmrIskan(List<Variant> rows) {
 }
 
 /// Told after Abu 'Amr's word where al-Susi reads it with his ibdal.
-const _withSusiIbdal = '، مع الإبدال للسوسي';
+// «والإبدال للسوسي» (the user, 2026-12-07).
+const _withSusiIbdal = '، والإبدال للسوسي';
 
 /// Whether al-Susi's [susi] is al-Duri's [duri] with its hamza changed
 /// (نُوتِهۡ، نُؤۡتِهۡ).
 bool _bySusiIbdal(Variant duri, Variant susi) {
   String seatless(String t) => t
+      // al-Susi's alif for the hamza, the dagger one where Hafs has none
+      // (يَٰلِتۡكُمۡ).
+      .replaceAll('ٰ', 'ا')
       .replaceAll(RegExp('[ً-ٰٓ-ٕۖ-ۭ]'), '')
       .replaceAll('ؤ', 'و')
       .replaceAll('ئ', 'ي')
@@ -5638,7 +5650,7 @@ const _ibdalReaders = {'susi', 'ibn_wardan', 'ibn_jammaz'};
 
 /// A farsh read alike, al-Susi's or Abu Ja'far's word with the hamza
 /// changed (نُؤۡتِهۡ، نُوتِهۡ؛ دَأۡبٗا، دَابٗا): one line, the hamza's word,
-/// «بإسكان الهمزة، مع الإبدال لأبي جعفر والسوسي»; the ibdal kept under its asl
+/// «بإسكان الهمزة، والإبدال لأبي جعفر والسوسي»; the ibdal kept under its asl
 /// below (the user, 2026-11-27, 2026-11-28).
 List<Variant> _abuAmrIbdal(List<Variant> rows) {
   for (final changed in rows.where(
@@ -5675,7 +5687,8 @@ List<Variant> _abuAmrIbdal(List<Variant> rows) {
         ? 'لابن جماز'
         : null;
     final names = [?abuJafar, if (who.contains('susi')) 'للسوسي'];
-    final told = '${base.description}، مع الإبدال ${names.join(' و')}';
+    // «والإبدال للسوسي» (the user, 2026-12-07).
+    final told = '${base.description}، والإبدال ${names.join(' و')}';
     Variant as(Variant v) => Variant(
       riwayaId: v.riwayaId,
       surah: v.surah,
@@ -5691,7 +5704,7 @@ List<Variant> _abuAmrIbdal(List<Variant> rows) {
       hamesh: v.hamesh,
     );
     // Those who read it as the hamza's word told with them in one line
-    // (أبو عمرو وحمزة وخلف «يُؤۡتِيهِ بالياء، مع الإبدال للسوسي»).
+    // (أبو عمرو وحمزة وخلف «يُؤۡتِيهِ بالياء، والإبدال للسوسي»).
     bool alike(Variant v) =>
         isChanged(v) ||
         !_ibdalReaders.contains(v.riwayaId) &&
@@ -8105,7 +8118,14 @@ class _UsulBox extends StatelessWidget {
         // How the ya is read (يَدِي: بإسكان ياء الإضافة).
         // With more told of the word, its own wording (تَأۡمُرُوٓنِّيَ: بفتح الياء
         // وتشديد النون مع المد المشبع).
-        if (i.readings.any((v) => v.rule == 'ya_idafa'))
+        // Not of a ya told by three faces, its row telling them (al-Susi's
+        // «فَبَشِّرۡ عِبَادِ», الزمر ١٧, the user, 2026-12-07).
+        if (i.readings.any((v) => v.rule == 'ya_idafa') &&
+            !i.readings.any(
+              (v) =>
+                  v.rule == 'ya_idafa' &&
+                  v.description.startsWith('بثلاثة أوجه'),
+            ))
           Text(
             ' (${i.readings.where((v) => v.rule == 'ya_idafa' && RegExp('^بفتح الياء و').hasMatch(v.description)).firstOrNull?.description ?? (i.readings.any((v) => v.rule == 'ya_idafa' && v.description.contains('فتح'))
                     ? 'بفتح ياء الإضافة'
@@ -8939,6 +8959,11 @@ class _EntryView extends StatelessWidget {
                     g.font == font &&
                     g.text != text &&
                     withoutHaSilah(g.text) == bare &&
+                    // Two faces of one riwaya, the silah one of them, apart
+                    // from Hafs's (al-Duri's «يَرۡضَهُۥ», الزمر ٧, the user,
+                    // 2026-12-07).
+                    !g.description.startsWith('بوجهين') &&
+                    !_brief(v).startsWith('بوجهين') &&
                     (g.description.isEmpty ||
                         _brief(v).isEmpty ||
                         g.description == _brief(v)),
@@ -9349,7 +9374,13 @@ HameshEntry withAlike(
 }) {
   if (e.readings.isEmpty) return e;
   final shownId = settings.displayed ?? hafsId;
-  final told = {for (final v in e.readings) v.riwayaId};
+  // A note of the word alone (the faces of beginning with ٱلۡأُولَىٰ) does not
+  // tell its reader's reading: still told, «كالرواية المعروضة» (the user,
+  // 2026-12-07).
+  final told = {
+    for (final v in e.readings)
+      if (v.rule != 'note') v.riwayaId,
+  };
   final end = e.readings
       .map((v) => v.word + v.count)
       .reduce((a, b) => a > b ? a : b);

@@ -447,8 +447,35 @@ class _ReaderScreenState extends State<ReaderScreen>
 
   static const _doubleTapWait = Duration(milliseconds: 250);
 
+  /// The bars down, a touch on the page, on a word or an ayah too, only
+  /// puts them away; a later one opens the word (the user, 2026-12-07).
+  bool _barsClosing = false;
+
+  void _closeBars() {
+    _pendingWord?.cancel();
+    _pendingWord = null;
+    _pendingChrome?.cancel();
+    _pendingChrome = null;
+    setState(() {
+      _chrome = false;
+      _sliderOpen = false;
+      _stylesOpen = false;
+    });
+    // The same touch told again by the page under the bars.
+    _barsClosing = true;
+    scheduleMicrotask(() => _barsClosing = false);
+  }
+
+  /// True when this touch only put the bars away.
+  bool _barsAway() {
+    if (_barsClosing) return true;
+    if (!_chrome) return false;
+    _closeBars();
+    return true;
+  }
+
   void _wordTapped(Ayah ayah, int word) {
-    if (_swallowWord) return;
+    if (_swallowWord || _barsAway()) return;
     _pendingWord?.cancel();
     _pendingWord = Timer(_doubleTapWait, () {
       _pendingWord = null;
@@ -460,7 +487,7 @@ class _ReaderScreenState extends State<ReaderScreen>
   /// of the surahs and pages come with «الفهرس» alone (the user,
   /// 2026-11-15).
   void _emptyTapped() {
-    if (_swallowWord) return;
+    if (_swallowWord || _barsClosing) return;
     _pendingWord?.cancel();
     _pendingWord = null;
     // The bars let down or put away, unless a second touch makes it a
@@ -588,17 +615,25 @@ class _ReaderScreenState extends State<ReaderScreen>
       mutashabihat: widget.mutashabihat,
       settings: widget.settings,
       onWordTap: _wordTapped,
-      onAyahTap: _openAyah,
-      onAyahWordTap: (ayah, word) => _openAyah(ayah, word: word),
+      onAyahTap: (ayah) {
+        if (!_barsAway()) _openAyah(ayah);
+      },
+      onAyahWordTap: (ayah, word) {
+        if (!_barsAway()) _openAyah(ayah, word: word);
+      },
       showHamesh: hamesh,
       onZoomChanged: (z) => setState(() => _zoomed = z),
       // Zoomed in on a word, the page still turns from its side.
       onEdgeTurn: (direction) => _pager.currentState?.turn(direction),
       // Two quick taps: «ملء الشاشة» of the top panel, on or off.
       onDoubleTap: _doubleTapped,
+      // The bars down, a note touched only puts them away.
+      tapTaken: _barsAway,
       // The riwayat chosen, on the frame: gone between without their panel.
       onShowRiwaya: (id) => widget.settings.displayed = id,
-      onPageNumberTap: _pickPage,
+      onPageNumberTap: () {
+        if (!_barsAway()) _pickPage();
+      },
       // The arrow of the riwayat over the middle of the header in sight.
       onHeaderMiddle: (x) {
         _middles[number] = x;
@@ -953,10 +988,9 @@ class _ReaderScreenState extends State<ReaderScreen>
                 child: GestureDetector(
                   key: const ValueKey('reader-bars-outside'),
                   behavior: HitTestBehavior.translucent,
-                  onTap: () => setState(() {
-                    _chrome = false;
-                    _sliderOpen = false;
-                  }),
+                  onTap: () {
+                    if (!_barsClosing) _closeBars();
+                  },
                 ),
               ),
             // Let down from the top.

@@ -13,7 +13,7 @@ import 'package:qiraat_mushaf/data/waqf_hamza.dart';
 
 import 'apply_dagger_alif.dart';
 import 'apply_first_sakin.dart';
-import 'correct_false_farsh.dart' show moveYaIdafa, huzuwanFarsh, kufuwanFarsh, istifhamWays, tahsibuhum, durriyyunFarsh, arjihi, tanaush, kiltaWays;
+import 'correct_false_farsh.dart' show moveYaIdafa, huzuwanFarsh, kufuwanFarsh, istifhamWays, tahsibuhum, durriyyunFarsh, arjihi, tanaush, kiltaWays, falHaqq, tashtahi, laTara;
 import 'correct_reviewed_farsh.dart'
     show
         dropsAlif,
@@ -1270,6 +1270,9 @@ Map<String, int> buildAshabUsul(
       return order[x]!.compareTo(order[y]!);
     });
   _finishRows(id, quran, data, index, words, sources, book, counts);
+  // Last: «تَشۡتَهِي» without its ha (the user, 2026-12-07).
+  tashtahi(data['variants'] as List);
+  laTara(data['variants'] as List, id);
   return counts;
 }
 
@@ -4229,6 +4232,7 @@ void _finishRows(
   _raaaKawkab(id, data['variants'] as List);
   _taraaa(id, data['variants'] as List);
   _kilta(data['variants'] as List);
+  falHaqq(data['variants'] as List);
   // «ءَاتَىٰنِيَ ٱلۡكِتَٰبَ» (مريم ٣٠) leaned by al-Kisa'i alone, not by Hamza nor
   // Khalaf al-'Ashir (the user, 2026-12-06).
   if (_hamza.contains(id) || _khalafAshir.contains(id)) {

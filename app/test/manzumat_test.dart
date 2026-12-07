@@ -5891,7 +5891,8 @@ void main() {
         {230, 231, 232, 233},
       ),
       ('bazzi', 54, 6, 7, 'نُّكۡرٍ', '', Poem.shatibiyya, {616, 619}),
-      ('bazzi', 55, 35, 5, 'وَنُحَاسٖ', '', Poem.shatibiyya, {1054, 1055}),
+      // «وَرَفْعَ نُحَاسٌ جَرَّ حَقٌّ» alone (the user, 2026-12-07).
+      ('bazzi', 55, 35, 5, 'وَنُحَاسٖ', '', Poem.shatibiyya, {1055}),
       ('qalun', 58, 10, 4, 'لِيُحۡزِنَ', '', Poem.shatibiyya, {578}),
       ('bazzi', 58, 10, 4, 'لِيَحۡزُنَ', 'comparison', Poem.shatibiyya, {578}),
       ('hafs', 59, 2, 33, 'بُيُوتَهُم', 'comparison', Poem.shatibiyya, {503}),
@@ -5909,16 +5910,7 @@ void main() {
       ),
       ('qalun', 65, 11, 20, 'نُدۡخِلۡهُ', '', Poem.shatibiyya, {592}),
       ('bazzi', 66, 4, 14, 'وَجَبۡرِيلُ', '', Poem.shatibiyya, {471, 472}),
-      (
-        'qalun',
-        55,
-        35,
-        5,
-        'وَنُحَاسٞ',
-        'comparison',
-        Poem.shatibiyya,
-        {1054, 1055},
-      ),
+      ('qalun', 55, 35, 5, 'وَنُحَاسٞ', 'comparison', Poem.shatibiyya, {1055}),
       (
         'bazzi',
         52,
@@ -8636,7 +8628,8 @@ void main() {
     expect(mention('duri_kisai', 36, 82, 9), {476, 478});
     expect(mention('duri_kisai', 16, 40, 9), {476, 478});
     for (final id in ids) {
-      expect(mention(id, 37, 102, 5), {757, 758}, reason: id);
+      // 757 alone (the user, 2026-12-07).
+      expect(mention(id, 37, 102, 5), {757}, reason: id);
     }
   });
 
@@ -9145,7 +9138,7 @@ void main() {
       'ibn_wardan',
       'idris',
       'ishaq',
-      'duri_abuamr',
+      // Not al-Duri: his two faces told in the farsh (the user, 2026-12-07).
     ];
     await variants.ensureLoaded(ids);
     for (final id in ids) {

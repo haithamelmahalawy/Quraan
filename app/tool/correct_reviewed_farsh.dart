@@ -39,8 +39,8 @@ const luluDescription = 'بتنوين الهمزة بالكسر';
 /// (the user, 2026-11-25).
 const luluText = 'وَلُؤۡلُؤٖاْ';
 
-/// «تَشۡتَهِيهْ» (الزخرف ٧١), its ha dropped under the round sukun.
-const tashtahihText = 'تَشۡتَهِيهْ';
+/// «تَشۡتَهِي» (الزخرف ٧١), its ha dropped from the rasm (the user, 2026-12-07).
+const tashtahihText = 'تَشۡتَهِي';
 
 /// «ءَأَن كَانَ» (القلم ١٤), the question's hamza added (the user,
 /// 2026-11-25): in the hamesh «بزيادة همزة استفهام», with each riwaya's way

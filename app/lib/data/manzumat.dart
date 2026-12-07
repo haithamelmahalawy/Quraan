@@ -95,7 +95,88 @@ class Manzumat {
       ? const [(keys: ['*'], span: (5, 9))]
       : _warshOpenWaw(poem, v, hafs) && n == 215
       ? const [(keys: ['*'], span: (3, 11))]
+      // «يُوعَدُونَ» of ص ٥٣ alone: «وَفي يُوعَدُونَ دمُ حُلاً», not «وَبِقَافَ دُمْ»
+      // of ق ٣٢ (the user, 2026-12-07).
+      : poem == Poem.shatibiyya && n == 1002 && v.surah == 38 && v.ayah == 53
+      ? const [(keys: ['*'], span: (0, 4))]
+      // Ibn Kathir's of ق ٣٢: «وَبِقَافَ دُمْ» alone (the user, 2026-12-07).
+      : poem == Poem.shatibiyya && n == 1002 && v.surah == 50 && v.ayah == 32
+      ? const [(keys: ['*'], span: (4, 6))]
+      : poem == Poem.shatibiyya &&
+            n == 1011 &&
+            !v.isUsul &&
+            v.surah == 40 &&
+            v.ayah == 26 &&
+            v.word == 12
+      ? const [(keys: ['*'], span: (8, 11))]
+      // «يُدۡخَلُونَ» of غافر ٤٠: «وَالطَّوْلِ الاَوَّلِ عَنْهُمُ» (the user,
+      // 2026-12-07).
+      : poem == Poem.shatibiyya &&
+            n == 607 &&
+            v.surah == 40 &&
+            v.ayah == 40 &&
+            v.word == 17
+      ? const [(keys: ['*'], span: (2, 5))]
+      // «يَنفَطِرۡنَ» of الشورى ٥: on to «وَفِي الشُّورى حَلاَ صَفْوُهُ وِلَا» (the
+      // user, 2026-12-07).
+      : poem == Poem.shatibiyya &&
+            n == 869 &&
+            !v.isUsul &&
+            v.surah == 42 &&
+            v.ayah == 5
+      ? const [(keys: ['*'], span: (0, 13))]
+      : poem == Poem.shatibiyya &&
+            n == 768 &&
+            !v.isUsul &&
+            v.surah == 43 &&
+            v.ayah == 35
+      ? const [(keys: ['*'], span: (0, 6))]
+      : _susiIbad(poem, v) && n == 439
+      ? const [(keys: ['*'], span: (0, 6))]
+      : _repeatedQuestion(v) && _repeatedQuestionSpans[(poem, n)] != null
+      ? [(keys: const ['*'], span: _repeatedQuestionSpans[(poem, n)]!)]
       : evidence(poem, n);
+
+  /// The repeated question's boxes: 789 whole, 790's «سِوَى نَافِعٍ فِي النَّمْلِ
+  /// وَالشَّامِ مُخْبِرٌ», 791's «وَهْوَ في الثَّانِي أَتَى رَاشِدًا وَلاَ», 793's «وَهُمْ
+  /// عَلَى أُصُولِهِمْ وَامْدُدْ لِوَى حَافِظٍ بَلَا»; the Durrah's 25 whole, 26's
+  /// «وَفِي الثَّانِ أَخْبِرْ حُطْ» (the user, 2026-12-07).
+  static const _repeatedQuestionSpans = <(Poem, int), (int, int)>{
+    (Poem.shatibiyya, 789): (0, 99),
+    (Poem.shatibiyya, 790): (0, 6),
+    (Poem.shatibiyya, 791): (7, 13),
+    (Poem.shatibiyya, 793): (4, 11),
+    (Poem.durrah, 25): (0, 99),
+    (Poem.durrah, 26): (0, 4),
+  };
+
+  /// A reading of the repeated question's two words (أَءِذَا ... أَءِنَّا) in its
+  /// eleven places: asked, told, eased or with the alif between (the user,
+  /// 2026-12-07: الصافات ٥٣ first, then all of them).
+  static bool _repeatedQuestion(Variant v) =>
+      !v.stopOnly &&
+      _repeatedQuestionWords.contains('${v.surah}:${v.ayah}:${v.word}') &&
+      RegExp('همز|استفهام|إخبار|إدخال').hasMatch(v.description) &&
+      !v.description.contains('نقل');
+
+  static const _repeatedQuestionWords = {
+    '13:5:4', '13:5:7', // الرعد
+    '17:49:1', '17:49:5', '17:98:6', '17:98:10', // الإسراء
+    '23:82:1', '23:82:6', // المؤمنون
+    '27:67:3', '27:67:7', // النمل
+    '29:28:4', '29:29:0', // العنكبوت
+    '32:10:1', '32:10:5', // السجدة
+    '37:16:0', '37:16:5', '37:53:0', '37:53:5', // الصافات
+    '56:47:2', '56:47:7', // الواقعة
+    '79:10:1', '79:11:0', // النازعات
+  };
+
+  static bool _susiIbad(Poem poem, Variant v) =>
+      poem == Poem.shatibiyya &&
+      v.riwayaId == 'susi' &&
+      v.surah == 39 &&
+      v.ayah == 17 &&
+      v.word == 11;
 
   static bool _warshOpenWaw(Poem poem, Variant v, String hafs) =>
       poem == Poem.shatibiyya &&
@@ -123,6 +204,7 @@ class Manzumat {
   ]) =>
       n == 262 && _warshQad(poem, v) ||
       n == 214 && _warshOpenWaw(poem, v, hafs) ||
+      n == 792 && poem == Poem.shatibiyya && _repeatedQuestion(v) ||
       poem == Poem.shatibiyya &&
       (n == 343 && mention.contains(344) ||
           n == 461 &&
@@ -493,6 +575,25 @@ class Manzumat {
               if (beside.contains(b.n)) b,
           ]
         : durrahAsl;
+    // Ya'qub's «كَٰشِفَٰتٌ ضُرَّهُۥ، مُمۡسِكَٰتٌ رَحۡمَتَهُۥ» (الزمر ٣٨), the Durrah
+    // silent: Abu 'Amr's bayt in the Shatibiyya, «وَقُلْ كَاشِفاَتٌ مُمْسِكَاتٌ
+    // مُنَوِّناً» (1006) (the user, 2026-12-07).
+    if (poem == Poem.durrah &&
+        const {'ruways', 'rawh'}.contains(reading.riwayaId) &&
+        reading.surah == 39 &&
+        reading.ayah == 38 &&
+        (reading.word == 21 || reading.word == 28)) {
+      final abuAmr = _referenceOf(
+        _as(reading, 'susi'),
+        hafs,
+        surah,
+        surahNames,
+        entries: entries,
+      );
+      if (abuAmr.poem == Poem.shatibiyya && abuAmr.mention.isNotEmpty) {
+        return abuAmr;
+      }
+    }
     // Abu Ja'far's, the Durrah silent: Nafi''s bayt in the Shatibiyya, as
     // Qalun's reading of it, after the Durrah's two.
     final silent =
@@ -1748,6 +1849,15 @@ class Manzumat {
         (v.word == 3 || v.word == 4)) {
       return {774, 775};
     }
+    // Abu 'Amr's «ٱلۡمُنَادِ» (ق ٤١): «وَبِالْيَا يُنَادِيْ قِفْ دَلِيلاَ
+    // بِخُلْفِهِ» (1045) (the user, 2026-12-07).
+    if (poem == Poem.shatibiyya &&
+        const {'duri_abuamr', 'susi'}.contains(v.riwayaId) &&
+        v.surah == 50 &&
+        v.ayah == 41 &&
+        v.word == 3) {
+      return {1045};
+    }
     // A farsh whose bayt names it otherwise than Hafs's word (the user,
     // 2026-12-01).
     if (poem == Poem.shatibiyya && !v.isUsul) {
@@ -1851,6 +1961,17 @@ class Manzumat {
         v.ayah == 236 &&
         (v.word == 16 || v.word == 19)) {
       return {513};
+    }
+    // The repeated question of «أَءِذَا ... أَءِنَّا» (الصافات ٥٣), its first or
+    // its second, every reader's: «وَمَا كُرِّرَ اسْتِفْهَامُهُ نَحْوُ آئِذَا» to
+    // «وَهُمْ عَلَى / أُصُولِهِمْ وَامْدُدْ لِوَى حَافِظٍ بَلَا» (789-793, boxed
+    // by [evidenceFor], 792 faint); the Durrah's «وَأَخْبِرْ فِي الاُوْلَى» and
+    // «وَفِي الثَّانِ أَخْبِرْ حُطْ» (25، 26) (the user, 2026-12-07).
+    // Al-Susi's «فَبَشِّرۡ عِبَادِ» (الزمر ١٧): «فَبَشِّرْ عِبَادِي افْتَحْ وَقِفْ
+    // سَاكِناً يَدا» (439) (the user, 2026-12-07).
+    if (_susiIbad(poem, v)) return {439};
+    if (_repeatedQuestion(v)) {
+      return poem == Poem.durrah ? {25, 26} : {789, 790, 791, 792, 793};
     }
     // Warsh's open hamza after a damma made a waw (يُؤَاخِذُكُمُ، مُّؤَجَّلٗا،
     // يُؤَيِّدُ، فَلۡيُؤَدِّ): 214 beside, 215 boxed, in every place; the silah of
@@ -2929,8 +3050,10 @@ class Manzumat {
     // وَفَتحُ الضَّمِّ حَقٌّ».
     // In مريم ٦٠ for all its readers, on to «وَفي مَرْيَمٍ» of the next
     // (the user, 2026-12-03).
+    // And غافر ٤٠ alike, on to «وَالطَّوْلِ الاَوَّلِ عَنْهُمُ» (the user,
+    // 2026-12-07).
     if (poem == Poem.shatibiyya &&
-        at == '19:60:7' &&
+        (at == '19:60:7' || at == '40:40:17') &&
         const {
           'bazzi',
           'qunbul',
@@ -3127,9 +3250,10 @@ class Manzumat {
       return {476, 478};
     }
     // «يَٰبُنَيِّ» (الصافات ١٠٢) broken as Luqman's: «وَفَتْحُ يَا / بُنَيِّ هُنَا
-    // نَصٌّ وَفِي الْكُلِّ عُوِّلَا» (757، 758) (the user, 2026-11-16).
+    // نَصٌّ وَفِي الْكُلِّ عُوِّلَا» (757) alone, not Luqman's 758 (the user,
+    // 2026-11-16, 2026-12-07).
     if (poem == Poem.shatibiyya && !v.isUsul && at == '37:102:5') {
-      return {757, 758};
+      return {757};
     }
     // Khalaf al-'Ashir's «ضُعۡفٖ» (الروم ٥٤): the Durrah's «وَضَعْفًا بِضَمٍّ ...
     // فُزْ» (180).
@@ -3550,10 +3674,12 @@ class Manzumat {
     }
     // «شُوَاظٞ … وَنُحَاسٞ» (الرحمن ٣٥): «شُوَاظٌ بِكَسْرِ الضَّمِّ مَكِّيُّهُمْ جَلَا /
     // وَرَفْعَ نُحَاسٌ جَرَّ حَقٌّ».
-    if (poem == Poem.shatibiyya &&
-        (at == '55:35:2' || at == '55:35:5') &&
-        !v.isUsul) {
+    if (poem == Poem.shatibiyya && at == '55:35:2' && !v.isUsul) {
       return {1054, 1055};
+    }
+    // «وَنُحَاسٖ» alone: «وَرَفْعَ نُحَاسٌ جَرَّ حَقٌّ» (the user, 2026-12-07).
+    if (poem == Poem.shatibiyya && at == '55:35:5' && !v.isUsul) {
+      return {1055};
     }
     // «لِيُحۡزِنَ» (المجادلة ١٠): «وَيَحْزُنُ غَيْرَ اْلاَنْـ / ـبِيَاءِ بِضَمٍّ وَاكْسِرِ
     // الضَّمَّ أَحْفَلَا».
@@ -4651,6 +4777,34 @@ const _farshBayts = <String, (String, Set<int>)>{
   '6:96:3': ('اليل', {655, 656}),
   '7:176:19': ('يلهث', {284}), // يَلْهَثْ لَهُ دَارِ جُهَّلَا
   '9:61:8': ('اذن', {617}), // وَكَيْفَ أَتى أُذْنٌ بِهِ نَافِعٌ تَلَا
+  // يَسَّمَّعُونَ شَذاً عَلَا / بِثِقْلَيْهِ: the next bayt's first word with it
+  // (the user, 2026-12-07).
+  '37:8:1': ('يسمعون', {995, 996}),
+  // فُتِّحَتْ خَفِّفْ وَفِي النَّبإ الْعُلَا / لِكُوفٍ: the next bayt's first word
+  // with it (الزمر ٧١، ٧٣; the user, 2026-12-07).
+  '39:71:9': ('فتحت', {1008, 1009}),
+  // «وَأَن» (غافر ٢٦): «أَوْ أَنْ زِدِ الْهَمْزَ ثُمَّلَا» with «إِلَى عَاقِلٍ حَلَا» of the
+  // next bayt (the user, 2026-12-07).
+  '40:26:12': ('او', {1010, 1011}),
+  // وَيَنْشَأُ فِي ضَمٍّ وَثِقْلٍ صِحاَبُهُ alone, not the ha's nor the hamza's
+  // usul (الزخرف ١٨; the user, 2026-12-07).
+  '43:18:1': ('ينشؤا', {1021}),
+  // «لَمَّا» of الزخرف ٣٥: «يُشَدِّدُ لَمَّا كَامِلٌ نَصَّ فَاعْتَلا» with «وَفي زُخْرُفٍ
+  // فِي نَصِّ لُسْنٍ بِخُلْفِهِ» (the user, 2026-12-07).
+  '43:35:4': ('لما', {767, 768}),
+  // «وَٱتَّبَعَتۡهُمۡ ذُرِّيَّتُهُم ... ذُرِّيَّتَهُمۡ» (الطور ٢١): «وَبَصْرٍ وَأَتْبَعنَا
+  // بِوَاتَّبَعَتْ» (1047); both «ذُرِّيَّٰتِهِم» 706 and 707's «وَيُكْسَرُ رَفْعُ أَوَّلِ
+  // الطُّورِ لِلْبَصْرِيْ وَبِالْمَدِّ كَمْ حَلَا» (the user, 2026-12-07).
+  '52:21:2': ('وات', {1047}),
+  '52:21:3': ('ذري', {706, 707}),
+  // «أُخِذَ مِيثَٰقُكُمۡ» (الحديد ٨): «وَقَدْ أَخَذَ اضْمُمْ وَاكْسِرِ الْخَاءَ حُوَّلَا»
+  // with «ومِيثَاقُكُمْ عَنْهُ» (the user, 2026-12-07).
+  '57:8:10': ('اخذ', {1061, 1062}),
+  // «ٱلسُّوٓءِ» (الفتح ٦): «وَحَقٌّ بِضَمِّ السَّوْءِ مَعْ ثَانِ فَتْحِهَا» alone, not
+  // the stop on the hamza (the user, 2026-12-07).
+  '48:6:11': ('السوء', {732}),
+  '9:98:12': ('السوء', {732}),
+  '39:73:10': ('وفتحت', {1008, 1009}),
   '10:2:24': ('لسحر', {742}), // سَاحِرٌ ظُبَى، not 751 of «آلسِّحْرُ»
   '11:27:18': (
     'بادي',

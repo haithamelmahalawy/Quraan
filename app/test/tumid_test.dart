@@ -559,10 +559,10 @@ void yulhidun() {
   });
 }
 
-/// «تَشۡتَهِيهْ» (الزخرف ٧١): its ha under the round sukun for every reader
-/// who drops it (the user, 2026-11-25).
+/// «تَشۡتَهِي» (الزخرف ٧١): its ha dropped from the rasm for every reader
+/// who drops it (the user, 2026-11-25; drawn without it, 2026-12-07).
 void tashtahih() {
-  test('«تَشۡتَهِيهْ» drawn with the dropped ha', () {
+  test('«تَشۡتَهِي» drawn without the dropped ha', () {
     for (final id in [
       'bazzi',
       'qunbul',
@@ -585,7 +585,7 @@ void tashtahih() {
               .singleWhere(
                 (r) => r[0] == 43 && r[1] == 71 && r[2] == 8 && r[5] == 'f',
               );
-      expect(r[4], 'تَشۡتَهِيهْ', reason: id);
+      expect(r[4], 'تَشۡتَهِي', reason: id);
     }
   });
 }
