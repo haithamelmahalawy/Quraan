@@ -404,6 +404,21 @@ class _ReadingReferenceState extends State<_ReadingReference> {
       for (final b in r.verses)
         if (r.mention.contains(b.n)) b,
     ];
+    // A farsh none of whose bayts names the reader: «من الضد».
+    final contrary =
+        !v.isUsul &&
+        !named.any(
+          (b) => evidenceNames(
+            b,
+            widget.word,
+            v.riwayaId,
+            poem: r.poem,
+            rumuz: widget.manzumat.rumuz(r.poem, b.n),
+            after: widget.after,
+            evidence: widget.manzumat.evidenceFor(r.poem, v, b.n, widget.word),
+            description: v.shownDescription,
+          ),
+        );
     final preview = named.isEmpty ? r.verses.take(5).toList() : named;
     final canExpand = preview.length < r.verses.length;
     final shown = named.isEmpty && !_chapter
@@ -541,6 +556,10 @@ class _ReadingReferenceState extends State<_ReadingReference> {
               description: v.shownDescription,
               explanation: widget.manzumat.explanation(r.poem, b.n),
               bookExplanation: r.bookExplanation[b.n] ?? '',
+              reader: v.riwayaId,
+              poem: r.poem,
+              rumuz: widget.manzumat.rumuz(r.poem, b.n),
+              contrary: contrary,
             ),
           if (canExpand && (named.isNotEmpty || _chapter))
             TextButton.icon(

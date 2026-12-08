@@ -94,7 +94,8 @@ void main() {
       hafs: 'يُوقِدُونَ',
       surah: 13,
     );
-    expect(find.text('الدليل'), findsWidgets);
+    // «يُوقِدُونَ صُحْبَةٌ» names not Qalun: he reads «من الضد» (2026-12-08).
+    expect(find.text('الدليل (من الضد)'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
@@ -134,25 +135,28 @@ void main() {
       ),
       'بالآخرة',
     );
+    // «الوافي» explains 171-175 together (the user, 2026-12-08): the one
+    // text under each bayt opened, each opened and shut alone.
     final a = poems.explanation(Poem.shatibiyya, 171)!;
-    final b = poems.explanation(Poem.shatibiyya, 172)!;
-    expect(a.text, isNot(b.text));
+    expect(a.group, containsAll([171, 172]));
+    Finder under(int n) => find.descendant(
+      of: find.byKey(ValueKey('shatibiyya-$n')),
+      matching: find.text(a.text),
+    );
     expect(find.text(a.text), findsNothing);
-    expect(find.text(b.text), findsNothing);
-    await tester.tap(find.byTooltip('شرح البيت 171'));
-    await tester.pumpAndSettle();
-    expect(find.text(a.text), findsOneWidget);
-    expect(find.text(b.text), findsNothing);
     await tester.ensureVisible(find.byTooltip('شرح البيت 172'));
     await tester.tap(find.byTooltip('شرح البيت 172'));
     await tester.pumpAndSettle();
-    expect(find.text(a.text), findsOneWidget);
-    expect(find.text(b.text), findsOneWidget);
+    expect(under(172), findsOneWidget);
+    expect(under(171), findsNothing);
+    await tester.ensureVisible(find.byTooltip('شرح البيت 171'));
+    await tester.tap(find.byTooltip('شرح البيت 171'));
+    await tester.pumpAndSettle();
+    expect(under(171), findsOneWidget);
     await tester.ensureVisible(find.text(bayt(171).sadr));
     await tester.tap(find.text(bayt(171).sadr));
     await tester.pumpAndSettle();
-    expect(find.text(a.text), findsNothing);
-    expect(find.text(b.text), findsOneWidget);
+    expect(under(171), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

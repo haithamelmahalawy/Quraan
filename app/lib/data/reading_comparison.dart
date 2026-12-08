@@ -435,16 +435,17 @@ List<Variant> displayedRulesNotReadBy({
 /// alone, every reader's, not for the usul in it (يَضِرۡكُمُۥ: not its silah;
 /// يُجۡبَىٰٓ: not Ibn Kathir's qasr).
 List<Variant> citedReadings(List<Variant> readings) {
-  bool farsh(Variant v) => !v.isUsul && v.rule != 'comparison';
   final withFarsh = {
     for (final v in readings)
-      if (farsh(v)) v.word,
+      if (!v.isUsul) (v.riwayaId, v.word),
   };
   // An asl over two words, one of them a farsh (Khalaf's «مِّن وِّلَٰيَتِهِم»
   // with «بكسر الواو»): the farsh's witness alone (the user, 2026-11-20).
-  bool overFarsh(Variant v) =>
-      [for (var w = v.word; w < v.word + v.count; w++) w]
-          .any(withFarsh.contains);
+  // Another reader's farsh leaves it (الفاتحة ٦ «ٱلصِّرَٰطَ»: Khalaf's and
+  // Khallad's ishmam beside Qunbul's and Ruways's sin; the user, 2026-12-08).
+  bool overFarsh(Variant v) => [
+    for (var w = v.word; w < v.word + v.count; w++) w,
+  ].any((w) => withFarsh.contains((v.riwayaId, w)));
   // The naql's witness after the word's other usul (نَصِيرًا، نَقِيرًا: the
   // ra's tarqiq first), each reader's in his place (the user, 2026-12-06).
   bool naql(Variant v) => v.rule == 'naql' || v.rule == 'naql_source';

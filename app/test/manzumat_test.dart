@@ -2695,10 +2695,10 @@ void main() {
         reason: wrong,
       );
     }
-    // The Shatibiyya's, Abu Shama's, as it was.
+    // The Shatibiyya's, al-Qadi's «الوافي» (the user, 2026-12-08).
     expect(
       manzumat.explanation(Poem.shatibiyya, 1)!.source,
-      contains('أبو شامة'),
+      contains('الوافي'),
     );
   });
 
@@ -4752,7 +4752,7 @@ void main() {
         final e = manzumat.explanation(Poem.shatibiyya, b.n);
         expect(e, isNotNull, reason: 'Bayt ${b.n}');
         expect(e!.text.length, greaterThan(20));
-        expect(e.source, contains('أبو شامة'));
+        expect(e.source, contains('الوافي'));
         expect(e.url, startsWith('https://'));
         expect(e.group, contains(b.n));
       }
@@ -4760,10 +4760,10 @@ void main() {
         manzumat.explanation(Poem.shatibiyya, 183)!.text,
         isNot(manzumat.explanation(Poem.shatibiyya, 226)!.text),
       );
-      // The Durrah's bayts have a sharh of their own, not Abu Shama's.
+      // The Durrah's bayts have a sharh of their own, not al-Qadi's.
       expect(
         manzumat.explanation(Poem.durrah, 183)?.source,
-        isNot(contains('أبو شامة')),
+        isNot(contains('الوافي')),
       );
     },
   );

@@ -1,0 +1,55 @@
+// The rumuz and names in each bayt of the Shatibiyya and the Durrah:
+// assets/data/rumuz.json, {"poem:n": [word indices]}, the words counted over
+// the sadr then the ajz as the evidence spans count them. Run:
+//   dart run tool/build_rumuz.dart
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:qiraat_mushaf/data/rumuz.dart';
+
+/// Bayts reviewed by hand: their rumuz as the user and the books read them,
+/// over what the rule finds.
+const _reviewed = <String, List<int>>{
+  // «وَعَنْدَ سِرَاطٍ وَالسِّرَاطَ لِ قُنْبُلَا»: «سراط» is the Quran's word.
+  'shatibiyya:108': [3, 4, 9],
+};
+
+void main() {
+  final poems =
+      jsonDecode(File('assets/data/manzumat.json').readAsStringSync()) as Map;
+  final quranJson =
+      jsonDecode(File('assets/data/quran.json').readAsStringSync()) as Map;
+  final quran = {
+    for (final a in quranJson['ayahs'] as List)
+      for (final w in (a[4] as String).split(' '))
+        if (quranBare(w).length > 1) quranBare(w),
+  };
+  final spans = jsonDecode(
+    File('assets/data/evidence_spans.json').readAsStringSync(),
+  ) as Map;
+  final out = <String, List<int>>{};
+  for (final poem in ['shatibiyya', 'durrah']) {
+    for (final b in poems[poem] as List) {
+      final words = [
+        for (final half in [b[2] as String, b[3] as String])
+          for (final w in half.split(' '))
+            if (w.isNotEmpty) w,
+      ];
+      final key = '$poem:${b[0]}';
+      final found =
+          _reviewed[key] ??
+          (findRumuz(
+            words,
+            durrah: poem == 'durrah',
+            quran: quran,
+            bounds: {
+              for (final e in spans[key] as List? ?? const [])
+                if ((e as Map)['s'] case [final int a, final int b]) ...[a, b],
+            },
+          ).toList()..sort());
+      if (found.isNotEmpty) out[key] = found;
+    }
+  }
+  File('assets/data/rumuz.json').writeAsStringSync(jsonEncode(out));
+  stdout.writeln('${out.length} bayts with rumuz');
+}

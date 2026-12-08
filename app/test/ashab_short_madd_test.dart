@@ -239,8 +239,11 @@ void main() {
     final usulOnly = row('ibn_wardan', VariantKind.usul, 'بصلة ميم الجمع');
     final compared = row('bazzi', VariantKind.farsh, '', rule: 'comparison');
     final silahOfCompared = row('bazzi', VariantKind.usul, 'بصلة ميم الجمع');
+    // Another reader's asl stays (الفاتحة ٦ «ٱلصِّرَٰطَ»: Khalaf's and
+    // Khallad's ishmam beside Qunbul's sin; the user, 2026-12-08).
     expect(citedReadings([silah, farsh, usulOnly, compared, silahOfCompared]), [
       farsh,
+      usulOnly,
       compared,
     ]);
     // Khalaf's idgham over the farsh's word (مِّن وِّلَٰيَتِهِم، الأنفال ٧٢): the

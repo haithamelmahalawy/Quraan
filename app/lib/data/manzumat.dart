@@ -71,7 +71,15 @@ class Manzumat {
     this._explanations,
     this._durrahExplanations, [
     this._evidence = const {},
+    this._rumuz = const {},
   ]);
+
+  /// The rumuz and names in each bayt, by word index over its sadr then its
+  /// ajz (assets/data/rumuz.json, built by tool/build_rumuz.dart).
+  final Map<String, Set<int>> _rumuz;
+
+  /// The words of bayt [n] that name readers, by ramz or name.
+  Set<int> rumuz(Poem poem, int n) => _rumuz['${poem.name}:$n'] ?? const {};
 
   /// The evidence of each cited bayt, reviewed by hand (the user,
   /// 2026-12-01): its words named by key, or by «~» a fragment of the
@@ -275,11 +283,21 @@ class Manzumat {
             (e[4] as List).cast<int>(),
           ),
     };
+    // The Shatibiyya's sharh: al-Qadi's «الوافي», short and plain, over Abu
+    // Shama's «إبراز المعاني» (the user, 2026-12-08); Abu Shama's where it
+    // is not bundled.
+    Map<String, dynamic>? wafi;
+    try {
+      wafi = await decodeJsonApart(
+        await bundle.loadString('assets/data/poem_explanations_wafi.json'),
+      ) as Map<String, dynamic>;
+    } catch (_) {}
+    final sharh = wafi ?? explanations;
     final shatibiyya = {
-      for (final e in explanations['shatibiyya'] as List)
+      for (final e in sharh['shatibiyya'] as List)
         e[0] as int: BaytExplanation(
           e[1] as String,
-          (e.length > 5 ? e[5] : explanations['source']) as String,
+          (e.length > 5 ? e[5] : sharh['source']) as String,
           e[2] as String,
           e[3] as String,
           (e[4] as List).cast<int>(),
@@ -305,11 +323,24 @@ class Manzumat {
     } catch (_) {
       // Not bundled: the rule finds the evidence.
     }
+    var rumuz = <String, Set<int>>{};
+    try {
+      final found = await decodeJsonApart(
+        await bundle.loadString('assets/data/rumuz.json'),
+      ) as Map<String, dynamic>;
+      rumuz = {
+        for (final MapEntry(:key, :value) in found.entries)
+          key: (value as List).cast<int>().toSet(),
+      };
+    } catch (_) {
+      // Not bundled: the evidence drawn without its rumuz.
+    }
     return Manzumat._(
       {Poem.shatibiyya: verses('shatibiyya'), Poem.durrah: verses('durrah')},
       shatibiyya,
       explained('durrah', explanations['durrahSource']),
       evidence,
+      rumuz,
     );
   }
 
