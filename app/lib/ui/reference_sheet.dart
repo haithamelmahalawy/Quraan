@@ -332,13 +332,9 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
       ];
       const red = Color(0xFFC62828);
       final size = widget.fontSize;
-      Widget row((Poem, Bayt, CitedEvidence, List<Variant>) c) {
-        final (poem, bayt, ev, readings) = c;
-        final key = '${poem.name}:${bayt.n}';
-        final explanation = manzumat.explanation(poem, bayt.n);
-        final open = _expanded.contains(key);
-        final contrary =
-            readings.every((v) => !v.isUsul) &&
+      bool contraryOf((Poem, Bayt, CitedEvidence, List<Variant>) c) {
+        final (poem, bayt, _, readings) = c;
+        return readings.every((v) => !v.isUsul) &&
             !readings.any(
               (v) => evidenceNames(
                 bayt,
@@ -351,6 +347,17 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
                 description: v.shownDescription,
               ),
             );
+      }
+
+      // A bayt going on from the one before it («حَلَا» of 453 into 454 for
+      // «بَارِئِكُمۡ»): its «من الضد» that one's (the user, 2026-12-09).
+      final contraryOver = <String, bool>{};
+      Widget row((Poem, Bayt, CitedEvidence, List<Variant>) c) {
+        final (poem, bayt, ev, readings) = c;
+        final key = '${poem.name}:${bayt.n}';
+        final explanation = manzumat.explanation(poem, bayt.n);
+        final open = _expanded.contains(key);
+        final contrary = contraryOver[key] ?? contraryOf(c);
         return Column(
           key: ValueKey('lamp-evidence:${poem.name}:${bayt.n}'),
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -489,8 +496,15 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
               bayt.n == last.n + 1 &&
               !lastEv.whole &&
               lastEv.from + lastEv.words.length >= words &&
-              ev.from == 0 &&
-              !ev.whole;
+              ev.from == 0;
+        }
+
+        for (final (i, c) in ordered.indexed) {
+          if (!goesOn(i)) continue;
+          final (poem, bayt, _, _) = ordered[i - 1];
+          contraryOver['${c.$1.name}:${c.$2.n}'] =
+              contraryOver['${poem.name}:${bayt.n}'] ??
+              contraryOf(ordered[i - 1]);
         }
 
         final first = <(Poem, Bayt, CitedEvidence, List<Variant>)>[];

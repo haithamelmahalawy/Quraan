@@ -20,6 +20,11 @@ const _reviewed = <String, List<int>>{
   // «وَفي الرُّومِ صِفْ عَنْ خُلْفِ فَصْلٍ»: Shu'ba, Hafs by khulf, Hamza; «خلف»
   // the khulf, not Khalaf (the user, 2026-12-09).
   'shatibiyya:723': [2, 3, 5, 12, 13],
+  // «وَتَأْمُرُهُمْ تَلَا»: «له» Abu 'Amr's of 453's «حَلَا», «تلا» no ramz; the
+  // Durrah's «اتْلُ ... أَتِمَّ حُمْ ... فِدًا»: «بارئ» and «باب» the words, not
+  // rumuz (the user, 2026-12-09).
+  'shatibiyya:454': [],
+  'durrah:66': [1, 5, 6, 8],
 };
 
 void main() {
