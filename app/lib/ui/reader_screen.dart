@@ -293,6 +293,7 @@ class _ReaderScreenState extends State<ReaderScreen>
     _settle?.cancel();
     _pendingWord?.cancel();
     _pendingChrome?.cancel();
+    _barsClosingTimer?.cancel();
     _readAhead?.cancel();
     _gestureLabelTimer?.cancel();
     _hint.dispose();
@@ -461,14 +462,25 @@ class _ReaderScreenState extends State<ReaderScreen>
       _sliderOpen = false;
       _stylesOpen = false;
     });
-    // The same touch told again by the page under the bars.
+    // The same touch told again by the page under the bars, its word's tap
+    // held back a moment by the page's double tap: swallowed too (the user,
+    // 2026-12-08: on the phone the word still opened).
     _barsClosing = true;
-    scheduleMicrotask(() => _barsClosing = false);
+    _barsClosingTimer?.cancel();
+    _barsClosingTimer = Timer(const Duration(milliseconds: 400), () {
+      _barsClosing = false;
+    });
   }
+
+  Timer? _barsClosingTimer;
 
   /// True when this touch only put the bars away.
   bool _barsAway() {
-    if (_barsClosing) return true;
+    if (_barsClosing) {
+      // The word's own handler told first: the bars put away by it.
+      if (_chrome) _closeBars();
+      return true;
+    }
     if (!_chrome) return false;
     _closeBars();
     return true;
@@ -916,23 +928,8 @@ class _ReaderScreenState extends State<ReaderScreen>
             if (_stylesOpen) _chrome = false;
           }),
         ),
-        // How the changed words move when another riwaya is chosen (the
-        // user, 2026-11-25).
-        PopupMenuButton<WordSwap>(
-          key: const ValueKey('word-swap-menu'),
-          tooltip: 'حركة الكلمات عند تغيير الرواية',
-          initialValue: widget.settings.wordSwap,
-          icon: const Icon(Icons.animation_rounded),
-          onSelected: (value) => widget.settings.wordSwap = value,
-          itemBuilder: (_) => [
-            for (final style in WordSwap.values)
-              CheckedPopupMenuItem(
-                value: style,
-                checked: widget.settings.wordSwap == style,
-                child: Text(style.labelAr),
-              ),
-          ],
-        ),
+        // How the changed words move: «انقلاب» always, its menu taken out of
+        // the bottom bar (the user, 2026-12-08).
         // The double blink: turns the front camera on or off.
         RaisedIcon(
           icon: widget.settings.blinkToOpen
@@ -985,12 +982,29 @@ class _ReaderScreenState extends State<ReaderScreen>
             // 2026-12-07: in full screen no hamesh is left to touch).
             if (_chrome)
               Positioned.fill(
-                child: GestureDetector(
-                  key: const ValueKey('reader-bars-outside'),
+                // The finger down with the bars open, whoever is told of the
+                // touch afterwards: no word, ayah or note opens from it (the
+                // user, 2026-12-08).
+                child: Listener(
                   behavior: HitTestBehavior.translucent,
-                  onTap: () {
-                    if (!_barsClosing) _closeBars();
+                  onPointerDown: (_) {
+                    _barsClosingTimer?.cancel();
+                    _barsClosing = true;
                   },
+                  onPointerUp: (_) {
+                    _barsClosingTimer?.cancel();
+                    _barsClosingTimer = Timer(
+                      const Duration(milliseconds: 400),
+                      () => _barsClosing = false,
+                    );
+                  },
+                  child: GestureDetector(
+                    key: const ValueKey('reader-bars-outside'),
+                    behavior: HitTestBehavior.translucent,
+                    onTap: () {
+                      if (_chrome) _closeBars();
+                    },
+                  ),
                 ),
               ),
             // Let down from the top.

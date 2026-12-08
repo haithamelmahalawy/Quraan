@@ -152,9 +152,11 @@ class ReaderSettings extends ChangeNotifier {
   /// How the words that change move when another riwaya is chosen from the
   /// frame: turned over at first in the app (the user, 2026-11-25); still
   /// in tests' settings.
-  WordSwap get wordSwap =>
-      WordSwap.values.asNameMap()[_get('wordSwap')] ??
-      (_prefs != null ? WordSwap.flip : WordSwap.none);
+  // «انقلاب» on the phone whatever was chosen before, its menu gone from
+  // the bottom bar (the user, 2026-12-08).
+  WordSwap get wordSwap => _prefs != null
+      ? WordSwap.flip
+      : WordSwap.values.asNameMap()[_get('wordSwap')] ?? WordSwap.none;
   set wordSwap(WordSwap style) => _set('wordSwap', style.name);
 
   /// What the camera reads of a printed page: its number (the fastest), a

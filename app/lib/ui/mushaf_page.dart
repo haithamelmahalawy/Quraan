@@ -303,9 +303,8 @@ class HameshEntry {
 /// A word's letters, its alifs aside: «ٱلرِّيَاحَ» and «ٱلرِّيَٰحَ» one word; an
 /// added question's hamza aside too, «إِنَّكُمۡ» (العنكبوت ٢٨) one with
 /// «أَئِنَّكُمۡ» (٢٩), which readers read alike (the user, 2026-12-06).
-String _bareOf(String word) => _lettersOf(
-  word,
-).replaceAll('ا', '').replaceFirst(RegExp('^أ[ءئإ]'), 'إ');
+String _bareOf(String word) =>
+    _lettersOf(word).replaceAll('ا', '').replaceFirst(RegExp('^أ[ءئإ]'), 'إ');
 
 /// Of [words] on the page, the ayat each word is in, by [_bareOf].
 Map<String, Set<String>> _ayahsOfWords(Iterable<(Ayah, int)> words) {
@@ -1845,12 +1844,7 @@ class _MushafPageState extends State<MushafPage>
     // Read without Hafs's sakt (مَّرۡقَدِنَاۜ): its small sin is not written.
     final noSakt =
         widget.settings.displayed != null &&
-        _baseAt(
-          widget.variants,
-          widget.settings,
-          ayah,
-          w,
-        ).any(
+        _baseAt(widget.variants, widget.settings, ayah, w).any(
           (v) =>
               v.word == w &&
               v.rule == 'no_sakt' &&
@@ -7016,6 +7010,9 @@ class _UsulBox extends StatelessWidget {
   /// those told beside them with theirs.
   static const _gridFlex = _tellRest ? [25, 15, 28, 13, 19] : [25, 15, 40];
 
+  /// The column of the asl's name, before its rows (the user, 2026-12-08).
+  static const _nameFlex = 14;
+
   /// The columns of «بقية القراء» and their face, put away for now (the
   /// user, 2026-12-01): true brings them back.
   static const _tellRest = false;
@@ -7032,18 +7029,6 @@ class _UsulBox extends StatelessWidget {
         ),
         MushafColors.paper,
       );
-
-  /// A short word on an asl under its name: its definition's first sentence.
-  static String _shortDefinition(String chapter) {
-    var d = usulDefinition(chapter);
-    final stop = d.indexOf('.');
-    if (stop > 0) d = d.substring(0, stop + 1);
-    if (d.length > 110) {
-      final cut = d.lastIndexOf('،', 110);
-      d = '${d.substring(0, cut > 40 ? cut : 110)}…';
-    }
-    return d;
-  }
 
   Widget _gridCell(
     int flex,
@@ -7116,31 +7101,13 @@ class _UsulBox extends StatelessWidget {
         labels.sort((a, b) => rank(a).compareTo(rank(b)));
       }
       final alone = labels.length == 1 && labels.single == chapter;
-      lines.add(
-        _gridLine(_tint(color, head: true), [
-          _gridCell(
-            _gridFlex.first,
-            InkWell(
-              key: ValueKey(
-                alone ? 'usul-guide:$chapter' : 'usul-chapter:$chapter',
-              ),
-              onTap: onGuide == null ? null : () => onGuide!(of.first),
-              child: _gridName(context, width, chapter, color),
-            ),
-            first: true,
-          ),
-          _gridCell(
-            all - _gridFlex.first,
-            Text(
-              _shortDefinition(chapter),
-              style: TextStyle(
-                fontSize: 8 * scale,
-                height: 1.4,
-                color: MushafColors.ink.withValues(alpha: .8),
-              ),
-            ),
-          ),
-        ]),
+      // The asl's name in a first column of its own, one cell down all its
+      // rows; no head line of its name and definition over them (the user,
+      // 2026-12-08).
+      final nameCell = InkWell(
+        key: ValueKey(alone ? 'usul-guide:$chapter' : 'usul-chapter:$chapter'),
+        onTap: onGuide == null ? null : () => onGuide!(of.first),
+        child: _gridName(chapter, color),
       );
       for (final label in labels) {
         final kinds = [
@@ -7161,14 +7128,16 @@ class _UsulBox extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(Icons.arrow_left, size: 12 * scale, color: color),
-                      Text(
-                        '${label.substring(chapter.length + 2, label.length - 1)}:',
-                        style: TextStyle(
-                          fontSize: 8.5 * scale,
-                          fontWeight: FontWeight.bold,
-                          color: color,
-                          decoration: TextDecoration.underline,
-                          decorationColor: color.withAlpha(140),
+                      Flexible(
+                        child: Text(
+                          '${label.substring(chapter.length + 2, label.length - 1)}:',
+                          style: TextStyle(
+                            fontSize: 8.5 * scale,
+                            fontWeight: FontWeight.bold,
+                            color: color,
+                            decoration: TextDecoration.underline,
+                            decorationColor: color.withAlpha(140),
+                          ),
                         ),
                       ),
                     ],
@@ -7246,9 +7215,39 @@ class _UsulBox extends StatelessWidget {
           decoration: BoxDecoration(
             border: Border.all(color: MushafColors.gold, width: 1),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: lines,
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  flex: _nameFlex,
+                  child: ColoredBox(
+                    color: _tint(color, head: true),
+                    child: Padding(
+                      padding: _cellPadding,
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: nameCell,
+                      ),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  flex: all,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      border: BorderDirectional(
+                        start: BorderSide(color: MushafColors.gold, width: 1),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: lines,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       );
@@ -7276,12 +7275,7 @@ class _UsulBox extends StatelessWidget {
   /// An asl's name in its cell, and beside it a hand pointing at it, as on
   /// social media, with what a touch gives; under it, the hand pointing up,
   /// where the cell is too narrow for both (the user, 2026-12-01).
-  Widget _gridName(
-    BuildContext context,
-    double width,
-    String chapter,
-    Color color,
-  ) {
+  Widget _gridName(String chapter, Color color) {
     final titleStyle = TextStyle(
       fontSize: 10 * scale,
       fontWeight: FontWeight.bold,
@@ -7297,46 +7291,25 @@ class _UsulBox extends StatelessWidget {
       fontWeight: FontWeight.bold,
       color: color,
     );
-    final title = '${_chapterTitle(chapter)}:';
     final name = _underlined(
       onGuide != null,
       color,
-      Text(title, style: titleStyle),
+      Text('${_chapterTitle(chapter)}:', style: titleStyle),
     );
     if (onGuide == null) return name;
-    const hint = 'اضغط هنا للمزيد';
-    double measure(String text, TextStyle style) {
-      final painter = TextPainter(
-        text: TextSpan(text: text, style: style),
-        textDirection: TextDirection.rtl,
-        textScaler: MediaQuery.textScalerOf(context),
-      )..layout();
-      final w = painter.width;
-      painter.dispose();
-      return w;
-    }
-
-    final cell =
-        width * _gridFlex.first / _gridFlex.reduce((a, b) => a + b) -
-        _cellPadding.horizontal -
-        4;
-    final beside =
-        measure(title, titleStyle) + 6 + measure('👉 $hint', hintStyle) <= cell;
-    final more = Text(
-      '${beside ? '👉' : '👆'} $hint',
-      key: ValueKey('usul-more:$chapter'),
-      style: hintStyle,
+    // Under the name, the hand pointing up at it with what a touch gives.
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        name,
+        Text(
+          '👆 اضغط هنا للمزيد',
+          key: ValueKey('usul-more:$chapter'),
+          style: hintStyle,
+        ),
+      ],
     );
-    return beside
-        ? Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [name, const SizedBox(width: 6), more],
-          )
-        : Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [name, more],
-          );
   }
 
   Widget _gridWords(_UsulGroup g, List<_UsulItem> items) => Wrap(
