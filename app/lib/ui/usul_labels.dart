@@ -199,7 +199,7 @@ List<String> usulOf(Variant v) {
         !v.isQasr &&
         !d.contains('البدل') &&
         !RegExp('المتصل|المنفصل').hasMatch(d) &&
-        // The madd of a merged letter (أَتُمِدُّوٓننِّۦ) told with its idgham
+        // The madd of a merged letter (أَتُمِدُّوٓنِّۦ) told with its idgham
         // alone (the user, 2026-11-24).
         !d.startsWith('بإدغام'))
       'المدود',

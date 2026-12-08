@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 
+import 'mim_before_hamza.dart';
 import 'ya_idafa_hamza.dart';
 
 import '../models/qiraat_catalog.dart';
@@ -813,6 +814,8 @@ class Manzumat {
   }
 
   static const _durrahBesideSevenAt = {
+    // «فَأَزَلَّهُمَا»: «أَزَلَّ فَشَا» (the user, 2026-12-08).
+    '2:36:0': {65},
     '3:39:7': {86},
     '4:11:40': {94},
     '4:11:46': {94},
@@ -4495,7 +4498,9 @@ class Manzumat {
         case 'ibdal_ya':
           return {209, 210, 211};
       }
-      if (d.contains('ميم الجمع')) return {112};
+      // Warsh's silah before the hamza with the others' 111 above it: «وَمِنْ
+      // قَبْلِ هَمْزِ الْقَطْعِ صِلْهَا لِوَرْشِهِمْ» (the user, 2026-12-08).
+      if (d.contains('ميم الجمع')) return {111, 112};
       if (d.contains('نقل') && v.isUsul) return {226};
     }
     if (v.rule == 'sakt') return {227, 228, 229};
@@ -4558,7 +4563,17 @@ class Manzumat {
       final farsh = _ibnAmirFarsh(v);
       if (farsh.isNotEmpty) return farsh;
     }
-    if (d.contains('ميم الجمع')) return {111, 112};
+    // The silah of the mim before a moving letter: «وَصِلْ ضَمَّ مِيمِ الْجَمْعِ
+    // قَبْلَ مُحَرَّكٍ دِرَاكًا» (111) alone; before a hamza al-qat', where Warsh
+    // joins them, with «وَمِنْ قَبْلِ هَمْزِ الْقَطْعِ صِلْهَا لِوَرْشِهِمْ» (112)
+    // (the user, 2026-12-08).
+    if (d.contains('ميم الجمع')) {
+      return mimBeforeHamza.contains(
+            '${v.surah}:${v.ayah}:${v.word + v.count - 1}',
+          )
+          ? {111, 112}
+          : {111};
+    }
     return {};
   }
 
@@ -5145,7 +5160,7 @@ Set<int> _tasin(Variant v) {
   return const {};
 }
 
-/// Hamza's «أَتُمِدُّوٓننِّۦ» (النمل ٣٦), the nuns merged and the ya kept in both
+/// Hamza's «أَتُمِدُّوٓنِّۦ» (النمل ٣٦), the nuns merged and the ya kept in both
 /// states: «تُمِدُّونَنِي الْإِدْغَامُ فَازَ فَثَقِّلَا» (937), «وَتَثْبُتُ فِي
 /// الْحَالَيْنِ … وَأُولَى النَّمْلِ حَمْزَةُ كَمَّلَا» (421), «وَإِنْ تَرَنِ عَنْهُمْ
 /// تُمِدُّونَنِي سَمَا فَرِيقًا» (426) (the user, 2026-11-24).

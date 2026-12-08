@@ -198,7 +198,18 @@ bool _ibnAmirIdgham(Variant v) =>
 /// Hafs's words read two ways, told in his hamesh where another riwaya is
 /// shown: «ٱلۡمُصَۣيۡطِرُونَ» (الطور ٣٧), the sin under the sad (the user,
 /// 2026-11-17).
-const _hafsWays = {(52, 37, 6): 'بالسين وبالصاد بخلف عنه'};
+/// «ضَعۡفٖ، ضَعۡفٗا» (الروم ٥٤): the fath and the damm, apart from Hamza's and
+/// Shu'ba's fath alone though written alike (the user, 2026-12-09).
+const _hafsWays = {
+  (52, 37, 6): 'بالسين وبالصاد بخلف عنه',
+  (30, 54, 4): 'بوجهين: بفتح الضاد وضم الضاد',
+  (30, 54, 9): 'بوجهين: بفتح الضاد وضم الضاد',
+  (30, 54, 16): 'بوجهين: بفتح الضاد وضم الضاد',
+};
+
+/// Hafs's own two ways of word [word] of [surah]:[ayah], if he has two.
+String? hafsWaysAt(int surah, int ayah, int word) =>
+    _hafsWays[(surah, ayah, word)];
 
 List<Variant> _rows(
   VariantRepository repository,

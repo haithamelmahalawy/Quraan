@@ -205,6 +205,8 @@ class MushafPage extends StatefulWidget {
     this.onEdgeTurn,
     this.onDoubleTap,
     this.tapTaken,
+    this.onAyahEndTap,
+    this.onHameshTap,
     this.onShowRiwaya,
     this.onPageNumberTap,
     this.qcf = false,
@@ -262,6 +264,13 @@ class MushafPage extends StatefulWidget {
   /// Asked before a note of the hamesh or the usul opens: true when the
   /// touch was the reader's own (its bars put away), nothing opened.
   final bool Function()? tapTaken;
+
+  /// An ayah's end, its circle, touched.
+  final ValueChanged<Ayah>? onAyahEndTap;
+
+  /// A note of the hamesh or the usul touched: in its place, nothing of its
+  /// own opened (the user, 2026-12-09).
+  final VoidCallback? onHameshTap;
 
   /// A riwaya's square on the frame touched: the page shown in it (null:
   /// Hafs). Without it, no squares.
@@ -698,6 +707,7 @@ class _MushafPageState extends State<MushafPage>
                   quran: widget.quran,
                   wordBuilder: _word,
                   onTapNearest: widget.onWordTap,
+                  onEndTap: widget.onAyahEndTap,
                   display: _display,
                   marker: _marker,
                   basmala: _basmala,
@@ -996,6 +1006,7 @@ class _MushafPageState extends State<MushafPage>
       quran: widget.quran,
       wordBuilder: _word,
       onTapNearest: widget.onWordTap,
+      onEndTap: widget.onAyahEndTap,
       display: _display,
       marker: _marker,
       basmala: _basmala,
@@ -1064,6 +1075,7 @@ class _MushafPageState extends State<MushafPage>
                       quran: widget.quran,
                       wordBuilder: _word,
                       onTapNearest: widget.onWordTap,
+                      onEndTap: widget.onAyahEndTap,
                       display: _display,
                       marker: _marker,
                       basmala: _basmala,
@@ -1341,6 +1353,7 @@ class _MushafPageState extends State<MushafPage>
       quran: widget.quran,
       wordBuilder: _word,
       onTapNearest: widget.onWordTap,
+      onEndTap: widget.onAyahEndTap,
       display: _display,
       marker: _marker,
       basmala: _basmala,
@@ -3967,6 +3980,7 @@ class _MushafPageState extends State<MushafPage>
   /// A note of the hamesh tapped: where its readings are stated in the
   /// Shatibiyya and the Durrah.
   void _openReference(Ayah ayah, int w, [Set<String>? only]) {
+    if (widget.onHameshTap case final tap?) return tap();
     if (widget.tapTaken?.call() ?? false) return;
     final here = _readingsAt(widget.variants, widget.settings, ayah, w).shown;
     // A note over two words (عَادٗا ٱلُّولَىٰ of Abu Ja'far) holds the readings
@@ -4069,6 +4083,7 @@ class _MushafPageState extends State<MushafPage>
   }
 
   void _openUsulReference(_UsulItem item) {
+    if (widget.onHameshTap case final tap?) return tap();
     if (widget.tapTaken?.call() ?? false) return;
     ReferenceSheet.show(
       context,
@@ -4094,6 +4109,7 @@ class _MushafPageState extends State<MushafPage>
   /// A label of the key: the rule explained, for every selected riwaya that
   /// has it, the page's own first.
   void _openUsulGuide(_UsulGroup group) {
+    if (widget.onHameshTap case final tap?) return tap();
     if (widget.tapTaken?.call() ?? false) return;
     final chapter = usulGuideLabel(group.label);
     UsulGuideSheet.show(
@@ -8591,7 +8607,11 @@ class _EntryView extends StatelessWidget {
     if (names == null) return null;
     final readings = [
       for (final v in g.variants)
-        if (v.riwayaId != hafsId) v,
+        // Hafs's own where he has two ways: «وَفي الرُّومِ صِفْ عَنْ خُلْفِ فَصْلٍ»
+        // (الروم ٥٤; the user, 2026-12-09).
+        if (v.riwayaId != hafsId ||
+            v.count == 1 && hafsWaysAt(v.surah, v.ayah, v.word) != null)
+          v,
     ];
     if (readings.isEmpty) return null;
     final word = e.ayah.words
@@ -9323,13 +9343,36 @@ Widget? flashlightPanel({
           quran.ayah(ayah.surah, ayah.number - 1).words.length - 1,
         )
       : null;
+  // The riwayat told by the flashlight's mode (the user, 2026-11-26).
+  final shownId = settings.displayed ?? hafsId;
+  // The words the shown riwaya writes as one there (سَمَٰوَٰتٖ وَّهُوَ merged
+  // for Khalaf), each told: the farsh of وَهُوَ and its ha of the sakt beside
+  // the idgham (the user, 2026-12-09).
+  final shownIn = settings.displayed == null
+      ? const <Variant>[]
+      : [
+          for (final v in variants.at(
+            [settings.displayed!],
+            ayah.surah,
+            ayah.number,
+            word,
+          ))
+            if (v.count > 1 && !v.stopOnly && v.word <= word) v,
+        ];
+  final last = [
+    word,
+    for (final v in shownIn) v.word + v.count - 1,
+  ].reduce((a, b) => a > b ? a : b);
+  final first = [
+    word,
+    for (final v in shownIn) v.word,
+  ].reduce((a, b) => a < b ? a : b);
+  final lastWord = last.clamp(0, ayah.words.length - 1);
   bool covers(Variant v) =>
       v.surah == ayah.surah &&
       v.ayah == ayah.number &&
-      v.word <= word &&
-      word < v.word + v.count;
-  // The riwayat told by the flashlight's mode (the user, 2026-11-26).
-  final shownId = settings.displayed ?? hafsId;
+      v.word <= lastWord &&
+      first < v.word + v.count;
   bool wanted(String id) => switch (settings.flashMode) {
     FlashMode.all => true,
     FlashMode.shown => id == shownId,
@@ -9351,7 +9394,7 @@ Widget? flashlightPanel({
 
   final groups = <_UsulGroup>[];
   for (final g in _usulNotes(
-    [?before, (ayah, word)],
+    [?before, for (var w = first; w <= lastWord; w++) (ayah, w)],
     variants,
     settings,
     quran,
@@ -9373,7 +9416,7 @@ Widget? flashlightPanel({
   var entries = _togetherEntries([
     for (final e in _entriesOf([ayah], variants, settings))
       if (e.ayah.number == ayah.number &&
-          (e.word == word || e.readings.any(covers)) &&
+          (e.word >= first && e.word <= lastWord || e.readings.any(covers)) &&
           e.readings.any((v) => wanted(v.riwayaId)))
         HameshEntry(e.ayah, e.word, e.hafs, e.color, [
           for (final v in e.readings)
@@ -9433,7 +9476,9 @@ Widget? flashlightPanel({
               word: words[v.word],
               after: words.skip(v.word + 1).toList(),
               surahNames: [for (final s in quran.surahs) s.nameAr],
-              hidden: entries.isNotEmpty,
+              // Shown beside a farsh too, two bayts at most (the user,
+              // 2026-12-09).
+              hidden: false,
               width: width,
             );
           },
@@ -9521,6 +9566,12 @@ HameshEntry withAlike(
               // «كقراءة حفص» (the user, 2026-12-08).
               description:
                   ishmamOf(r.id) ??
+                  // Hafs's two ways a row of his own, apart from those who
+                  // read one of them though written alike (ضَعۡفٖ، الروم ٥٤;
+                  // the user, 2026-12-09).
+                  (r.id == hafsId && end - e.word == 1
+                      ? hafsWaysAt(e.ayah.surah, e.ayah.number, e.word)
+                      : null) ??
                   (own != shown
                       // Read as Hafs, the shown riwaya otherwise: told so.
                       ? (own == readingText(variants, null, e.ayah, e.word, end)

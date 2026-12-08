@@ -12,6 +12,14 @@ import 'package:qiraat_mushaf/data/rumuz.dart';
 const _reviewed = <String, List<int>>{
   // «وَعَنْدَ سِرَاطٍ وَالسِّرَاطَ لِ قُنْبُلَا»: «سراط» is the Quran's word.
   'shatibiyya:108': [3, 4, 9],
+  // «بِقِيْلَ»'s ba the preposition, not Ibn Wardan's (the user, 2026-12-08).
+  'durrah:63': [9, 10, 11],
+  // «وَلِلْمَكِّيِّ عَكْسٌ تَحَوَّلَا»: the Makki named, «عكس» and «تحولا» no ramz
+  // (the user, 2026-12-08).
+  'shatibiyya:452': [5],
+  // «وَفي الرُّومِ صِفْ عَنْ خُلْفِ فَصْلٍ»: Shu'ba, Hafs by khulf, Hamza; «خلف»
+  // the khulf, not Khalaf (the user, 2026-12-09).
+  'shatibiyya:723': [2, 3, 5, 12, 13],
 };
 
 void main() {

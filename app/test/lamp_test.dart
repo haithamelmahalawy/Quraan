@@ -9,6 +9,7 @@ import 'package:qiraat_mushaf/ui/lamp.dart';
 import 'package:qiraat_mushaf/ui/mushaf_page.dart';
 import 'package:qiraat_mushaf/ui/reader_screen.dart';
 import 'package:qiraat_mushaf/ui/theme.dart';
+import 'package:qiraat_mushaf/ui/variant_sheet.dart';
 
 /// The lamp, dragged over a word read otherwise as «الكشاف» was, shows its
 /// panel of every chosen riwaya's difference (the user, 2026-11-26, 27).
@@ -123,6 +124,25 @@ void main() {
     await t.pump();
     await t.pump(const Duration(seconds: 1));
     expect(find.byKey(const ValueKey('report-text')), findsNothing);
+    // A touch on the panel, its words too, opens no screen; one on the page
+    // outside it only puts it away (the user, 2026-12-08).
+    final panelWord = find.descendant(
+      of: find.byKey(const ValueKey('lamp-panel-words')),
+      matching: find.byType(RichText),
+    );
+    await t.tap(panelWord.first, warnIfMissed: false);
+    await t.tap(find.byKey(const ValueKey('lamp-panel')));
+    await t.pump(const Duration(seconds: 1));
+    expect(find.byType(VariantSheet), findsNothing);
+    expect(find.byKey(const ValueKey('lamp-panel')), findsOneWidget);
+    final panelBox = t.getRect(find.byKey(const ValueKey('lamp-panel')));
+    final outside = panelBox.top > 450
+        ? Offset(206, panelBox.top - 40)
+        : Offset(206, panelBox.bottom + 40);
+    await t.tapAt(outside);
+    await t.pump(const Duration(seconds: 1));
+    expect(find.byType(VariantSheet), findsNothing);
+    expect(find.byKey(const ValueKey('lamp-panel')), findsNothing);
     // Off the word, to the page's top: put away at once (the user,
     // 2026-11-26).
     final off = await t.startGesture(t.getCenter(lamp));

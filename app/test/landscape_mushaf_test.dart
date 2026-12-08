@@ -241,19 +241,24 @@ void main() {
       expect(full(), isTrue);
       // Neither the witnesses nor the ayah's sheet opened.
       expect(sheet(), isFalse);
-      // Once: a moment later, the word opens.
+      // Once: a moment later, the bars let down, no screen opened (the user,
+      // 2026-12-09).
       await tap(const Duration(seconds: 20));
       await t.pump(const Duration(milliseconds: 100));
       expect(sheet(), isFalse);
       await t.pump(const Duration(milliseconds: 300));
       await t.pump(const Duration(milliseconds: 500));
-      expect(sheet(), isTrue);
+      expect(sheet(), isFalse);
+      expect(
+        find.byKey(const ValueKey('listen-tafsir')).hitTestable(),
+        findsOneWidget,
+      );
       expect(t.takeException(), isNull);
     },
   );
 
   testWidgets(
-    'the bars down, a touch on a word only puts them away; the next opens it',
+    'the bars down, a touch on a word puts them away; the next lets them down',
     (t) async {
       await show(t, const Size(412, 900), reader: true);
       bool sheet() => find.byType(BottomSheet).evaluate().isNotEmpty;
@@ -267,12 +272,14 @@ void main() {
       await t.pumpAndSettle();
       expect(similar.hitTestable(), findsNothing);
       expect(sheet(), isFalse);
-      // A moment later, the word opens.
+      // A moment later, the bars let down again, no screen opened (the user,
+      // 2026-12-09).
       await t.pump(const Duration(seconds: 1));
       await t.tapAt(at);
       await t.pump(const Duration(milliseconds: 400));
       await t.pump(const Duration(milliseconds: 500));
-      expect(sheet(), isTrue);
+      expect(sheet(), isFalse);
+      expect(similar.hitTestable(), findsOneWidget);
       expect(t.takeException(), isNull);
     },
   );

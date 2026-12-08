@@ -23,7 +23,6 @@ import 'lamp_settings_screen.dart';
 import 'jam_screen.dart';
 import 'mushaf_page.dart';
 import 'page_side_hint.dart';
-import 'mutashabihat_sheet.dart';
 import 'raised.dart';
 import 'mushaf_style_sheet.dart';
 import 'page_navigator.dart';
@@ -34,7 +33,6 @@ import 'page_slider.dart';
 import 'theme.dart';
 import 'lamp.dart';
 import 'word_swap.dart';
-import 'variant_sheet.dart';
 import '../services/pdf_export.dart';
 
 /// «الرواة» in the top bar: lets the riwayat's panel down beneath it, or
@@ -154,7 +152,6 @@ class _ReaderScreenState extends State<ReaderScreen>
   Timer? _settle;
 
   bool _landscape = false;
-
 
   /// The wheels of the surahs and the pages, let down by «الفهرس» in the
   /// bottom bar, put away with it (the user, 2026-11-15, 2026-12-06).
@@ -284,6 +281,7 @@ class _ReaderScreenState extends State<ReaderScreen>
 
   @override
   void dispose() {
+    _lampShowing.dispose();
     WidgetsBinding.instance.removeObserver(this);
     AyahPlayer.instance.removeListener(_onRecitation);
     widget.settings.removeListener(_onSettings);
@@ -486,20 +484,66 @@ class _ReaderScreenState extends State<ReaderScreen>
     return true;
   }
 
+  /// The lamp's panel shown: a touch anywhere on the page opens no screen,
+  /// only puts the panel away (the user, 2026-12-08).
+  final _lampShowing = ValueNotifier(false);
+
+  bool _lampAway() {
+    if (!_lampShowing.value) return false;
+    _lampShowing.value = false;
+    return true;
+  }
+
+  /// The word last touched, its ayah opened by «الاستماع والتفسير».
+  (Ayah, int)? _touched;
+
+  /// A word touched: the two bars let down or put away, as a touch where no
+  /// word is; its ayah, the recitation and the tafsir, by «الاستماع
+  /// والتفسير» (the user, 2026-12-09).
   void _wordTapped(Ayah ayah, int word) {
-    if (_swallowWord || _barsAway()) return;
-    _pendingWord?.cancel();
-    _pendingWord = Timer(_doubleTapWait, () {
-      _pendingWord = null;
-      if (mounted) _openWord(ayah, word);
-    });
+    if (_swallowWord || _lampAway()) return;
+    _touched = (ayah, word);
+    _emptyTapped();
+  }
+
+  /// A touch on the hamesh or where no word is: the bars, and the
+  /// recitation from the page's first ayah then (the user, 2026-12-09).
+  void _plainTapped() {
+    if (_lampAway()) return;
+    _touched = null;
+    _emptyTapped();
+  }
+
+  /// An ayah's circle touched: the ayah after it opened, its recitation.
+  void _endTapped(Ayah ayah) {
+    if (_swallowWord || _lampAway() || _barsAway()) return;
+    final count = _quran.surah(ayah.surah).ayahCount;
+    final next = ayah.number < count
+        ? _quran.ayah(ayah.surah, ayah.number + 1)
+        : ayah.surah < 114
+        ? _quran.ayah(ayah.surah + 1, 1)
+        : ayah;
+    _touched = (next, 0);
+    _openAyah(next);
+  }
+
+  /// «الاستماع والتفسير»: the ayah of the word last touched on this page,
+  /// else the page's first.
+  void _openListening() {
+    final touched = _touched;
+    if (touched != null &&
+        _quran.pageOf(touched.$1.surah, touched.$1.number) == _page) {
+      _openAyah(touched.$1, word: touched.$2);
+      return;
+    }
+    _openAyah(_quran.page(_page).first);
   }
 
   /// A touch on the page where no word is: nothing of its own; the wheels
   /// of the surahs and pages come with «الفهرس» alone (the user,
   /// 2026-11-15).
   void _emptyTapped() {
-    if (_swallowWord || _barsClosing) return;
+    if (_swallowWord || _barsClosing || _lampAway()) return;
     _pendingWord?.cancel();
     _pendingWord = null;
     // The bars let down or put away, unless a second touch makes it a
@@ -525,6 +569,7 @@ class _ReaderScreenState extends State<ReaderScreen>
       PageNavigator(quran: _quran, page: _page, onGo: _goToPage);
 
   void _doubleTapped() {
+    if (_lampAway()) return;
     _pendingWord?.cancel();
     _pendingWord = null;
     _pendingChrome?.cancel();
@@ -535,53 +580,7 @@ class _ReaderScreenState extends State<ReaderScreen>
     _setFullScreen(!_fullScreen);
   }
 
-  void _openWord(Ayah ayah, int word) {
-    final places = widget.settings.showMutashabihat
-        ? widget.mutashabihat.placesFor(ayah.surah, ayah.number, word)
-        : const <MutashabihPlace>[];
-    final hasReadings = widget.variants
-        .at(widget.settings.selected, ayah.surah, ayah.number, word)
-        .isNotEmpty;
-    if (!hasReadings && places.length > 1) {
-      _openMutashabihat(places);
-      return;
-    }
-    // A word with nothing to compare opens its ayah: tafsir, recitation.
-    if (!hasReadings) {
-      _openAyah(ayah, word: word);
-      return;
-    }
-    VariantSheet.show(
-      context,
-      VariantSheet(
-        ayah: ayah,
-        word: word,
-        surahName: _quran.surah(ayah.surah).nameAr,
-        settings: widget.settings,
-        variants: widget.variants,
-        surahNames: [for (final s in _quran.surahs) s.nameAr],
-        nextWords: [
-          for (
-            var n = ayah.number + 1;
-            n <= _quran.surah(ayah.surah).ayahCount && n <= ayah.number + 3;
-            n++
-          )
-            ..._quran.ayah(ayah.surah, n).words,
-        ],
-        onAyah: () {
-          Navigator.of(context).pop();
-          _openAyah(ayah, word: word);
-        },
-        onMutashabihat: places.length > 1
-            ? () {
-                Navigator.of(context).pop();
-                _openMutashabihat(places);
-              }
-            : null,
-      ),
-    );
-  }
-
+  /// The ayah's screen: its recitation and tafsir.
   void _openAyah(Ayah ayah, {int word = 0}) => AyahSheet.show(
     context,
     ayah: ayah,
@@ -590,14 +589,6 @@ class _ReaderScreenState extends State<ReaderScreen>
     word: word,
     variants: widget.variants,
   );
-
-  Future<void> _openMutashabihat(List<MutashabihPlace> places) =>
-      MutashabihatSheet.show(
-        context,
-        places: places,
-        quran: _quran,
-        onGo: _goToPage,
-      );
 
   void _goToPage(int page) => _pager.currentState?.jumpTo(_indexOf(page));
 
@@ -627,12 +618,13 @@ class _ReaderScreenState extends State<ReaderScreen>
       mutashabihat: widget.mutashabihat,
       settings: widget.settings,
       onWordTap: _wordTapped,
-      onAyahTap: (ayah) {
-        if (!_barsAway()) _openAyah(ayah);
-      },
-      onAyahWordTap: (ayah, word) {
-        if (!_barsAway()) _openAyah(ayah, word: word);
-      },
+      onAyahTap: (ayah) => _wordTapped(ayah, 0),
+      onAyahWordTap: _wordTapped,
+      // The circle of ayah 25: the recitation of 26 at once, no bars (the
+      // user, 2026-12-09).
+      onAyahEndTap: _endTapped,
+      // The hamesh opens nothing of its own: the bars, as anywhere.
+      onHameshTap: _plainTapped,
       showHamesh: hamesh,
       onZoomChanged: (z) => setState(() => _zoomed = z),
       // Zoomed in on a word, the page still turns from its side.
@@ -742,7 +734,7 @@ class _ReaderScreenState extends State<ReaderScreen>
       child: GestureDetector(
         key: const ValueKey('page-empty-tap'),
         behavior: HitTestBehavior.translucent,
-        onTap: _emptyTapped,
+        onTap: _plainTapped,
         child: _withHint(book),
       ),
     );
@@ -765,8 +757,7 @@ class _ReaderScreenState extends State<ReaderScreen>
         RaisedIcon(
           icon: Icons.home_rounded,
           tooltip: 'الصفحة الرئيسية',
-          onTap: () =>
-              Navigator.of(context).popUntil((route) => route.isFirst),
+          onTap: () => Navigator.of(context).popUntil((route) => route.isFirst),
         ),
 
         // Madinah or Shamarly, at the place read.
@@ -885,6 +876,14 @@ class _ReaderScreenState extends State<ReaderScreen>
             ),
           ),
         ),
+        // «الاستماع والتفسير»: the ayah's screen, a word touched only lets
+        // the bars down now (the user, 2026-12-09).
+        RaisedIcon(
+          key: const ValueKey('listen-tafsir'),
+          icon: Icons.play_circle_outline_rounded,
+          tooltip: 'الاستماع والتفسير',
+          onTap: _openListening,
+        ),
         RaisedIcon(
           icon: Icons.format_list_bulleted_rounded,
           tooltip: 'فهرس السور',
@@ -905,7 +904,9 @@ class _ReaderScreenState extends State<ReaderScreen>
         ),
         if (!_landscape)
           RaisedIcon(
-            icon: two ? Icons.crop_portrait_rounded : Icons.auto_stories_rounded,
+            icon: two
+                ? Icons.crop_portrait_rounded
+                : Icons.auto_stories_rounded,
             tooltip: two ? 'صفحة واحدة' : 'صفحتان متقابلتان',
             onTap: () {
               setState(() {
@@ -1198,6 +1199,7 @@ class _ReaderScreenState extends State<ReaderScreen>
       Positioned.fill(
         child: Lamp(
           settings: widget.settings,
+          showing: _lampShowing,
           onTap: _toggleGlow,
           onLongPress: () => LampSettingsScreen.open(
             context,
@@ -1211,7 +1213,8 @@ class _ReaderScreenState extends State<ReaderScreen>
             quran: _quran,
             variants: widget.variants,
             settings: widget.settings,
-            onWordTap: _wordTapped,
+            // A word in the panel opens no screen (the user, 2026-12-08).
+            onWordTap: (_, _) {},
           ),
         ),
       ),

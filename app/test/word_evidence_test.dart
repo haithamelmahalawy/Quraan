@@ -12,6 +12,7 @@ import 'package:qiraat_mushaf/state/reader_settings.dart';
 import 'package:qiraat_mushaf/ui/poem_verse.dart';
 import 'package:qiraat_mushaf/ui/reader_screen.dart';
 import 'package:qiraat_mushaf/ui/reference_sheet.dart';
+import 'package:qiraat_mushaf/ui/ayah_sheet.dart';
 import 'package:qiraat_mushaf/ui/theme.dart';
 import 'package:qiraat_mushaf/ui/variant_sheet.dart';
 
@@ -21,6 +22,7 @@ void main() {
   late VariantRepository variants;
   late MutashabihatRepository mutashabihat;
   late Manzumat poems;
+  late ReaderSettings shown;
 
   setUpAll(() async {
     await (FontLoader(
@@ -49,6 +51,7 @@ void main() {
       ..displayed = displayed
       ..compareHafs = compareHafs
       ..qcfFont = false;
+    shown = settings;
     await t.pumpWidget(
       MaterialApp(
         theme: buildTheme(MushafPalette.light).copyWith(
@@ -66,6 +69,25 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
+  }
+
+  /// A word's readings, its sheet opened as the scan screen opens it: a word
+  /// touched on the page opens its ayah now, the lamp telling its readings
+  /// (the user, 2026-12-09).
+  Future<void> openWord(WidgetTester t, int surah, int ayah, int word) async {
+    final quran = mushafs.of(MushafEdition.madani);
+    VariantSheet.show(
+      t.element(find.byType(ReaderScreen)),
+      VariantSheet(
+        ayah: quran.ayah(surah, ayah),
+        word: word,
+        surahName: quran.surah(surah).nameAr,
+        settings: shown,
+        variants: variants,
+        surahNames: [for (final x in quran.surahs) x.nameAr],
+      ),
+    );
+    await t.pump();
   }
 
   Future<void> settleSources(WidgetTester t) async {
@@ -96,7 +118,7 @@ void main() {
       v.key,
   };
 
-  testWidgets('own usul examples open their own rule for every base reading', (
+  testWidgets('own usul examples open nothing, whatever the base reading', (
     t,
   ) async {
     for (final displayed in [null, 'warsh', 'ibn_wardan']) {
@@ -119,25 +141,61 @@ void main() {
         // A second tap awaited first.
         await t.pump(kDoubleTapTimeout);
         await settleSources(t);
-        final sheet = t.widget<ReferenceSheet>(find.byType(ReferenceSheet));
-        expect(sheet.readings, isNotEmpty);
-        expect(sheet.readings.every((v) => v.riwayaId == 'warsh'), isTrue);
-        expect(sheet.readings.every((v) => v.rule == rule), isTrue);
-        expect(verseKeys(t, find.byType(ReferenceSheet)), {
-          for (final n in verses) ValueKey('shatibiyya-$n'),
-        });
-        Navigator.of(t.element(find.byType(ReferenceSheet))).pop();
-        await t.pumpAndSettle();
+        // The hamesh opens nothing of its own now (the user, 2026-12-09).
+        expect(
+          find.byType(ReferenceSheet),
+          findsNothing,
+          reason: '$rule $verses',
+        );
       }
       expect(t.takeException(), isNull);
     }
+  });
+
+  // A word touched lets the two bars down, no screen opened; «الاستماع
+  // والتفسير» opens its ayah (the user, 2026-12-09).
+  testWidgets('a word touched lets the bars down; the button opens its ayah', (
+    t,
+  ) async {
+    await showReader(t);
+    final listen = find.byKey(const ValueKey('listen-tafsir'));
+    expect(listen.hitTestable(), findsNothing);
+    await t.tap(find.byKey(const ValueKey('word:2:9:5')));
+    await t.pump(kDoubleTapTimeout);
+    for (var i = 0; i < 5; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(VariantSheet), findsNothing);
+    expect(find.byType(AyahSheet), findsNothing);
+    expect(listen.hitTestable(), findsOneWidget);
+    await t.tap(listen);
+    for (var i = 0; i < 5; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(AyahSheet), findsOneWidget);
+    expect(t.widget<AyahSheet>(find.byType(AyahSheet)).ayah.number, 9);
+  });
+
+  testWidgets('the circle of ayah 9 opens the recitation of 10', (t) async {
+    await showReader(t);
+    final end = find.byKey(const ValueKey('ayah-end:2:9'));
+    expect(end, findsOneWidget);
+    await t.tap(end);
+    for (var i = 0; i < 5; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(t.widget<AyahSheet>(find.byType(AyahSheet)).ayah.number, 10);
+    expect(
+      find.byKey(const ValueKey('listen-tafsir')).hitTestable(),
+      findsNothing,
+    );
   });
 
   testWidgets(
     'one tap on a Quran word shows its Shatibiyya proof and commentary',
     (t) async {
       await showReader(t);
-      await t.tap(find.byKey(const ValueKey('word:2:9:5')));
+      await openWord(t, 2, 9, 5);
       // A second tap awaited first.
       await t.pump(kDoubleTapTimeout);
       await t.pump();
@@ -166,11 +224,11 @@ void main() {
     },
   );
 
-  testWidgets('ana uhyii opens bayt 521 from both word and usul margin', (
+  testWidgets('ana uhyii: bayt 521 for the word, nothing from the margin', (
     t,
   ) async {
     await showReader(t, page: 43);
-    await t.tap(find.byKey(const ValueKey('word:2:258:20')));
+    await openWord(t, 2, 258, 20);
     // A second tap awaited first.
     await t.pump(kDoubleTapTimeout);
     await settleSources(t);
@@ -188,17 +246,16 @@ void main() {
     // A second tap awaited first.
     await t.pump(kDoubleTapTimeout);
     await settleSources(t);
-    expect(verseKeys(t, find.byType(ReferenceSheet)), {
-      const ValueKey('shatibiyya-521'),
-    });
+    // The hamesh opens nothing of its own now (the user, 2026-12-09).
+    expect(find.byType(ReferenceSheet), findsNothing);
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('word and margin expose the same Shatibiyya and Durrah verses', (
+  testWidgets('the word shows the Shatibiyya and Durrah; the margin nothing', (
     t,
   ) async {
     await showReader(t, page: 1, selected: {'warsh', 'ibn_wardan'});
-    await t.tap(find.byKey(const ValueKey('word:1:4:0')));
+    await openWord(t, 1, 4, 0);
     // A second tap awaited first.
     await t.pump(kDoubleTapTimeout);
     await t.pump();
@@ -222,8 +279,8 @@ void main() {
     // A second tap awaited first.
     await t.pump(kDoubleTapTimeout);
     await settleSources(t);
-    expect(find.byType(ReferenceSheet), findsOneWidget);
-    expect(verseKeys(t, find.byType(ReferenceSheet)), direct);
+    // The hamesh opens nothing of its own now (the user, 2026-12-09).
+    expect(find.byType(ReferenceSheet), findsNothing);
     expect(t.takeException(), isNull);
   });
 
@@ -231,7 +288,7 @@ void main() {
     'a word with two rules shows both proofs without another reading tap',
     (t) async {
       await showReader(t, page: 2);
-      await t.tap(find.byKey(const ValueKey('word:2:4:9')));
+      await openWord(t, 2, 4, 9);
       // A second tap awaited first.
       await t.pump(kDoubleTapTimeout);
       await t.pump();
@@ -256,7 +313,7 @@ void main() {
     tags: 'golden',
     (t) async {
       await showReader(t, page: 1, selected: {'warsh', 'ibn_wardan'});
-      await t.tap(find.byKey(const ValueKey('word:1:4:0')));
+      await openWord(t, 1, 4, 0);
       // A second tap awaited first.
       await t.pump(kDoubleTapTimeout);
       await settleSources(t);

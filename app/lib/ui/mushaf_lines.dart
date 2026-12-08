@@ -47,12 +47,16 @@ class MushafLines extends StatelessWidget {
     this.partitionRight = true,
     this.height,
     this.onTapNearest,
+    this.onEndTap,
   });
 
   /// A tap on a line that falls on no word (the gap of a justified line,
   /// an ayah's ornament, a letter drawn past its word's box): told for the
   /// nearest word of the line, so no tap of a small screen is lost.
   final void Function(Ayah ayah, int word)? onTapNearest;
+
+  /// An ayah's end, its circle, touched (the user, 2026-12-09).
+  final void Function(Ayah ayah)? onEndTap;
 
   final List<MushafLine> lines;
   final bool centered;
@@ -404,7 +408,16 @@ class MushafLines extends StatelessWidget {
     final markerFont = end?.font ?? 'Hafs';
     final drawnEnd = endText(end?.text ?? '', _style(fontSize, markerFont));
     // On the print's pages, on the words' one baseline.
-    final marker = hafsScale == 1 ? drawnEnd : onLine(drawnEnd, fontSize);
+    final drawn = hafsScale == 1 ? drawnEnd : onLine(drawnEnd, fontSize);
+    final endTap = onEndTap;
+    final marker = endTap == null || !closes
+        ? drawn
+        : GestureDetector(
+            key: ValueKey('ayah-end:${ayah.surah}:${ayah.number}'),
+            behavior: HitTestBehavior.opaque,
+            onTap: () => endTap(ayah),
+            child: drawn,
+          );
     if (!shown) return marker;
     Widget word = wordBuilder(ayah, w, fontSize, kashida);
     // The print's word carries its own ۞: told, not drawn again.
@@ -550,7 +563,8 @@ class _NearestTapState extends State<_NearestTap> {
   void _tapped(TapUpDetails d) {
     // The row, within the box that draws a long line smaller.
     var flex = _row.currentContext?.findRenderObject();
-    while (flex is RenderObjectWithChildMixin<RenderBox> && flex is! RenderFlex) {
+    while (flex is RenderObjectWithChildMixin<RenderBox> &&
+        flex is! RenderFlex) {
       flex = flex.child;
     }
     if (flex is! RenderFlex) return;
@@ -713,8 +727,7 @@ String? _unligatedEnd(String text) {
 }
 
 /// [text] as measured: an empty circle for a number drawn in one by hand.
-String endMeasured(String text) =>
-    _unligatedEnd(text) == null ? text : ' ۝';
+String endMeasured(String text) => _unligatedEnd(text) == null ? text : ' ۝';
 
 /// An ayah's end, its number in one circle (٢٨٧ in one, not ٢٨ and ٧) (the
 /// user, 2026-11-27).

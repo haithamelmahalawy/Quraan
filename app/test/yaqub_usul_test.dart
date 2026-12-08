@@ -447,7 +447,7 @@ void main() {
     expect(jsonEncode(d), before);
   });
   test(
-    // «أَتُمِدُّوٓننِّۦ» told under the idgham alone, not the big idgham (the
+    // «أَتُمِدُّوٓنِّۦ» told under the idgham alone, not the big idgham (the
     // user, 2026-11-24).
     'all 23 Ruways kabir examples have their own assimilated spelling',
     () async {

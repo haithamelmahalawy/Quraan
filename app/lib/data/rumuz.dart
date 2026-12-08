@@ -184,7 +184,19 @@ String quranBare(String w) {
 
 bool _hasName(String bare, String name) {
   if (bare.startsWith(name)) return true;
-  for (final p in ['وال', 'فال', 'بال', 'لل', 'ال', 'و', 'ف', 'ل', 'ب']) {
+  for (final p in [
+    'ولل',
+    'فلل',
+    'وال',
+    'فال',
+    'بال',
+    'لل',
+    'ال',
+    'و',
+    'ف',
+    'ل',
+    'ب',
+  ]) {
     if (bare.startsWith(p) &&
         bare.length > p.length + 1 &&
         bare.substring(p.length).startsWith(name)) {

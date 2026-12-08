@@ -38,7 +38,7 @@ void main() {
     for (final id in ['khalaf_hamzah', 'khallad', 'ruways', 'rawh']) {
       final r = rows(id);
       expect(r, hasLength(1), reason: id);
-      expect(r.single[4], 'أَتُمِدُّوٓننِّۦ');
+      expect(r.single[4], 'أَتُمِدُّوٓنِّۦ');
       expect(r.single[6], 'بإدغام النون مع المد المشبع');
       expect(r.single[7], '');
       expect((r.single[8] as Map)['bandNote'], 'بإدغام النون مع المد المشبع');
@@ -52,7 +52,7 @@ void main() {
       ayah: 36,
       word: 4,
       count: 1,
-      text: 'أَتُمِدُّوٓننِّۦ',
+      text: 'أَتُمِدُّوٓنِّۦ',
       kind: VariantKind.usul,
       description: 'بإدغام النون مع المد المشبع',
     );
@@ -71,7 +71,7 @@ void main() {
           ayah: 36,
           word: 4,
           count: 1,
-          text: 'أَتُمِدُّوٓننِّۦ',
+          text: 'أَتُمِدُّوٓنِّۦ',
           kind: VariantKind.usul,
           description: 'بإدغام النون مع المد المشبع',
         ),

@@ -40,6 +40,7 @@ class Lamp extends StatefulWidget {
     required this.panelFor,
     required this.onTap,
     required this.onLongPress,
+    this.showing,
   });
 
   final ReaderSettings settings;
@@ -52,6 +53,9 @@ class Lamp extends StatefulWidget {
 
   /// The panel of word [word] of [ayah]; null where nothing is told of it.
   final Widget? Function(Ayah ayah, int word) panelFor;
+
+  /// True while its panel is shown; set false from outside, it is put away.
+  final ValueNotifier<bool>? showing;
 
   /// The lamp's body and its light above it: twice its first area, the
   /// same shape (the user, 2026-12-01), and a third more again (√(8/3)).
@@ -214,16 +218,34 @@ class _LampState extends State<Lamp> {
     });
   }
 
+  /// Put away from outside: a touch on the page while it is shown.
+  void _showingChanged() {
+    if (widget.showing?.value != false || _panel == null || !mounted) return;
+    setState(() {
+      _tag = null;
+      _panel = null;
+      _wordRect = null;
+    });
+  }
+
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    widget.showing?.value = _panel != null;
+  }
+
   @override
   void initState() {
     super.initState();
     _mode = widget.settings.flashMode;
     widget.settings.addListener(_settingsChanged);
+    widget.showing?.addListener(_showingChanged);
   }
 
   @override
   void dispose() {
     widget.settings.removeListener(_settingsChanged);
+    widget.showing?.removeListener(_showingChanged);
     super.dispose();
   }
 
@@ -342,100 +364,109 @@ class _LampState extends State<Lamp> {
         child: IgnorePointer(
           key: const ValueKey('lamp-panel'),
           ignoring: _dragging,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: MushafColors.paper,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: MushafColors.gold, width: 1.2),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x33000000),
-                  blurRadius: 10,
-                  offset: Offset(0, 3),
-                ),
-              ],
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // On the left: the screen taken and sent with the
-                  // reader's words (the user, 2026-12-01); the words larger
-                  // or smaller beside it.
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 4, top: 2),
-                    child: Row(
-                      children: [
-                        IconButton(
-                          key: const ValueKey('lamp-zoom-in'),
-                          tooltip: 'تكبير الكلام',
-                          visualDensity: VisualDensity.compact,
-                          color: MushafColors.green,
-                          onPressed: _zoom < _maxZoom
-                              ? () => _setZoom(_zoom + .25)
-                              : null,
-                          icon: const Icon(Icons.zoom_in),
-                        ),
-                        IconButton(
-                          key: const ValueKey('lamp-zoom-out'),
-                          tooltip: 'تصغير الكلام',
-                          visualDensity: VisualDensity.compact,
-                          color: MushafColors.green,
-                          onPressed: _zoom > _minZoom
-                              ? () => _setZoom(_zoom - .25)
-                              : null,
-                          icon: const Icon(Icons.zoom_out),
-                        ),
-                        const Spacer(),
-                        TextButton.icon(
-                          key: const ValueKey('report-error'),
-                          style: TextButton.styleFrom(
-                            foregroundColor: MushafColors.rose,
-                            visualDensity: VisualDensity.compact,
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                          ),
-                          onPressed: () {
-                            final tag = _tag;
-                            ErrorReport.report(
-                              context,
-                              where: tag == null
-                                  ? null
-                                  : 'سورة ${tag.ayah.surah}، آية '
-                                        '${tag.ayah.number}، الكلمة '
-                                        '«${tag.ayah.words[tag.word]}»',
-                            );
-                          },
-                          icon: const Icon(Icons.flag_outlined, size: 18),
-                          label: const Text('الإبلاغ عن خطأ'),
-                        ),
-                      ],
-                    ),
+          // A touch on the panel kept from the page beneath: no screen of a
+          // word opened through it (the user, 2026-12-08); its own buttons
+          // still take theirs.
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {},
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: MushafColors.paper,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: MushafColors.gold, width: 1.2),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x33000000),
+                    blurRadius: 10,
+                    offset: Offset(0, 3),
                   ),
-                  // Two fingers spread or pinched: the words larger or
-                  // smaller, laid out again to the panel's width.
-                  Flexible(
-                    child: Listener(
-                      onPointerDown: _pinch,
-                      onPointerMove: _pinch,
-                      onPointerUp: _pinch,
-                      onPointerCancel: _pinch,
-                      child: MediaQuery(
-                        data: MediaQuery.of(context).copyWith(
-                          textScaler: TextScaler.linear(
-                            MediaQuery.textScalerOf(context).scale(1) * _zoom,
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // On the left: the screen taken and sent with the
+                    // reader's words (the user, 2026-12-01); the words larger
+                    // or smaller beside it.
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 4, top: 2),
+                      child: Row(
+                        children: [
+                          IconButton(
+                            key: const ValueKey('lamp-zoom-in'),
+                            tooltip: 'تكبير الكلام',
+                            visualDensity: VisualDensity.compact,
+                            color: MushafColors.green,
+                            onPressed: _zoom < _maxZoom
+                                ? () => _setZoom(_zoom + .25)
+                                : null,
+                            icon: const Icon(Icons.zoom_in),
                           ),
-                        ),
-                        child: SingleChildScrollView(
-                          key: const ValueKey('lamp-panel-words'),
-                          padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-                          child: _panel,
+                          IconButton(
+                            key: const ValueKey('lamp-zoom-out'),
+                            tooltip: 'تصغير الكلام',
+                            visualDensity: VisualDensity.compact,
+                            color: MushafColors.green,
+                            onPressed: _zoom > _minZoom
+                                ? () => _setZoom(_zoom - .25)
+                                : null,
+                            icon: const Icon(Icons.zoom_out),
+                          ),
+                          const Spacer(),
+                          TextButton.icon(
+                            key: const ValueKey('report-error'),
+                            style: TextButton.styleFrom(
+                              foregroundColor: MushafColors.rose,
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                            ),
+                            onPressed: () {
+                              final tag = _tag;
+                              ErrorReport.report(
+                                context,
+                                where: tag == null
+                                    ? null
+                                    : 'سورة ${tag.ayah.surah}، آية '
+                                          '${tag.ayah.number}، الكلمة '
+                                          '«${tag.ayah.words[tag.word]}»',
+                              );
+                            },
+                            icon: const Icon(Icons.flag_outlined, size: 18),
+                            label: const Text('الإبلاغ عن خطأ'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    // Two fingers spread or pinched: the words larger or
+                    // smaller, laid out again to the panel's width.
+                    Flexible(
+                      child: Listener(
+                        onPointerDown: _pinch,
+                        onPointerMove: _pinch,
+                        onPointerUp: _pinch,
+                        onPointerCancel: _pinch,
+                        child: MediaQuery(
+                          data: MediaQuery.of(context).copyWith(
+                            textScaler: TextScaler.linear(
+                              MediaQuery.textScalerOf(context).scale(1) * _zoom,
+                            ),
+                          ),
+                          child: SingleChildScrollView(
+                            key: const ValueKey('lamp-panel-words'),
+                            padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                            child: _panel,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

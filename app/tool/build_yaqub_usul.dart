@@ -922,4 +922,5 @@ void main() {
 }
 
 /// «أَتُمِدُّونَنِ» (النمل ٣٦) as Hamza and Ya'qub read it, the nuns merged.
-const tumidText = 'أَتُمِدُّوٓننِّۦ';
+// One nun, doubled (the user, 2026-12-09).
+const tumidText = 'أَتُمِدُّوٓنِّۦ';

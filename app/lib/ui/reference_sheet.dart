@@ -316,6 +316,7 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
                 if (r.mention.contains(b.n)) evidence(poem, b),
           ];
           for (final (_, bayt, ev) in of) {
+            if (poem == Poem.durrah && _durrahAsl(bayt)) continue;
             final key = '${poem.name}:${bayt.n}';
             final had = cited[key];
             cited[key] = (poem, bayt, had?.$3 ?? ev, [...?had?.$4, v]);
@@ -471,46 +472,33 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
         );
       }
 
-      // Of each poem its first bayt, and the next one beside it where the
-      // line has room; the rest behind «عرض المزيد» (the user, 2026-12-08).
+      // Two bayts at most, the Shatibiyya's first; the rest behind «عرض
+      // المزيد» (the user, 2026-12-08).
       {
-        double widthOf((Poem, Bayt, CitedEvidence, List<Variant>) c) {
-          TextPainter paint(String text, double fontSize) => TextPainter(
-            text: TextSpan(
-              text: text,
-              style: TextStyle(fontSize: fontSize, fontWeight: FontWeight.bold),
-            ),
-            textDirection: TextDirection.rtl,
-          )..layout();
-          return paint(
-                '${c.$1.nameAr} ${c.$2.n}: (من الضد) ',
-                size * .8,
-              ).width +
-              paint(c.$3.words.join(' '), size).width +
-              40;
+        // An evidence going on into the next bayt (الدرة ٦٢-٦٣: «وَاشْمِمًا
+        // طِلَا بِقِيْلَ») one with it, not counted.
+        bool goesOn(int i) {
+          if (i == 0) return false;
+          final (poem, bayt, ev, _) = ordered[i];
+          final (before, last, lastEv, _) = ordered[i - 1];
+          final words = '${last.sadr} ${last.ajz}'
+              .split(' ')
+              .where((w) => w.isNotEmpty)
+              .length;
+          return poem == before &&
+              bayt.n == last.n + 1 &&
+              !lastEv.whole &&
+              lastEv.from + lastEv.words.length >= words &&
+              ev.from == 0 &&
+              !ev.whole;
         }
 
-        // The line's room: given, else the screen's less the lamp's sides
-        // (no LayoutBuilder: the usul table measures its lines).
-        final room =
-            (widget.width ?? MediaQuery.sizeOf(context).width - 140) - 14;
         final first = <(Poem, Bayt, CitedEvidence, List<Variant>)>[];
-        for (final poem in [Poem.shatibiyya, Poem.durrah]) {
-          final of = [
-            for (final c in ordered)
-              if (c.$1 == poem) c,
-          ];
-          if (of.isEmpty) continue;
-          first.add(of.first);
-          var line = widthOf(of.first);
-          for (var k = 1; k < of.length; k++) {
-            final w = widthOf(of[k]);
-            if (of[k].$2.n != of[k - 1].$2.n + 1 || line + 10 + w > room) {
-              break;
-            }
-            first.add(of[k]);
-            line += 10 + w;
-          }
+        var counted = 0;
+        for (final (i, c) in ordered.indexed) {
+          if (!goesOn(i)) counted++;
+          if (counted > 2) break;
+          first.add(c);
         }
         final rows = _all ? ordered : first;
         final more = ordered.length - first.length;
@@ -604,7 +592,13 @@ class _ReadingReferenceState extends State<_ReadingReference> {
     final q = qiraaOf(v.riwayaId);
     final named = [
       for (final b in r.verses)
-        if (r.mention.contains(b.n)) b,
+        if (r.mention.contains(b.n) &&
+            !(r.poem == Poem.durrah && _durrahAsl(b)))
+          b,
+    ];
+    final asl = [
+      for (final b in r.asl)
+        if (!_durrahAsl(b)) b,
     ];
     final readers = [v, ...widget.together];
     // A farsh none of whose bayts names the readers: «من الضد».
@@ -668,26 +662,15 @@ class _ReadingReferenceState extends State<_ReadingReference> {
           const Divider(height: 18),
           // The Durrah silent: Abu Ja'far as his asl, Nafi', then the
           // Shatibiyya's bayt of Nafi''s reading.
-          if (r.asl.isNotEmpty) ...[
+          if (asl.isNotEmpty) ...[
             Text(
-              '${Poem.durrah.nameAr} • ${r.asl.first.chapter}',
+              '${Poem.durrah.nameAr} • ${asl.first.chapter}',
               style: TextStyle(
                 color: MushafColors.green,
                 fontWeight: FontWeight.bold,
               ),
             ),
-            // The Durrah's asl (7، 8) told as such; a bayt of its own not.
-            if (r.asl.first.n == 7)
-              Text(
-                'سكتت الدرة عن الكلمة، فيقرأ ${q.shortAr} كأصله ${q.id == 'khalaf'
-                    ? 'حمزة'
-                    : q.id == 'yaqub'
-                    ? 'أبي عمرو'
-                    : 'نافع'}:',
-                key: const ValueKey('reference-asl'),
-                style: TextStyle(color: MushafColors.frame, fontSize: 12),
-              ),
-            for (final b in r.asl)
+            for (final b in asl)
               PoemVerse(
                 key: ValueKey('asl-${b.n}'),
                 bayt: b,
@@ -835,3 +818,7 @@ List<List<(Poem, Bayt, CitedEvidence, List<Variant>)>> _consecutive(
   }
   return runs;
 }
+
+/// The Durrah's 7 and 8, its readers as their asl: not evidence of a word,
+/// never cited; the Shatibiyya's bayt alone then (the user, 2026-12-08).
+bool _durrahAsl(Bayt b) => b.n == 7 || b.n == 8;
