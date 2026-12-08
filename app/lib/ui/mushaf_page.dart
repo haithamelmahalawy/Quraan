@@ -4546,7 +4546,7 @@ List<_UsulGroup> _usulNotes(
           (v.ayah == 1 || v.ayah == 2) &&
           v.word == 0 &&
           v.rule == 'idgham_saghir';
-      final word = kafDhikr
+      final text = kafDhikr
           ? 'كٓهيعٓصٓ ذِّكۡرُ'
           : usulReadingText(
               v,
@@ -4560,6 +4560,12 @@ List<_UsulGroup> _usulNotes(
                   : null,
             );
       for (final (label, _) in kinds) {
+        // The silah of the mim told with it alone, the rest as Hafs's: not
+        // Warsh's nor Abu Ja'far's «يَامُرُكُمُۥ» (البقرة ٦٧) (the user,
+        // 2026-12-09).
+        final word = label == 'صلة ميم الجمع' && !kafDhikr
+            ? _silahAlone(ayah.words[w], text)
+            : text;
         final faces =
             ReadingColors.labelForRule(v.rule) != null ||
                 v.isLinHamz ||
@@ -5507,11 +5513,24 @@ class _UsulItem {
   final readings = <Variant>[];
   final ways = <String>{};
 
+  /// The readings of the items joined to its row in a table ([_tableData]).
+  final joined = <Variant>{};
+
   /// Its word on the page again in another ayah ([_usulNotes]).
   bool againOnPage = false;
 
   /// The places it stands for, read alike (معًا، جميعًا).
   late final spots = {VariantRepository.key(ayah.surah, ayah.number, word)};
+}
+
+/// Hafs's [hafs] with its last mim joined (يَأۡمُرُكُمُۥ), where [reading]
+/// joins it; else [reading].
+String _silahAlone(String hafs, String reading) {
+  final m = RegExp(r'مۡ([ۖ-ۜ]?)$').firstMatch(hafs);
+  if (m == null || !RegExp('مُ[ۥو]').hasMatch(reading)) return reading;
+  // Its madd before a hamza kept (عَلَيۡهِمُۥٓ, the user, 2026-12-01).
+  final madd = RegExp('[ۥو]ٓ').hasMatch(reading) ? 'ٓ' : '';
+  return '${hafs.substring(0, m.start)}مُۥ$madd';
 }
 
 /// A word's letters and hamzas alone, its vowels, madd and signs aside.
@@ -7215,7 +7234,7 @@ class _UsulBox extends StatelessWidget {
           );
           if (evidence?.call([
                 for (final i in items)
-                  for (final v in i.readings)
+                  for (final v in [...i.readings, ...i.joined])
                     if (readers.contains(v.riwayaId)) v,
               ], width * all / (all + _nameFlex) - 12)
               case final ev?) {
@@ -7586,15 +7605,26 @@ class _UsulBox extends StatelessWidget {
           '${g.label == 'هاء الكناية' ? _letterKey(i.text) : ''}:'
           // Told by its wording: each wording a row of its own (\u0647\u064e\u0670\u0653\u0623\u064e\u0646\u062a\u064f\u0645\u06e1).
           '${g.ways.isEmpty || _khalladSakt(g) ? _ownPart(i.readings.first.description, g.label) : ''}',
-          () => (i, {}),
+          () => (i..joined.clear(), {}),
         );
         place.$2.addAll(i.riwayat);
+        // The readings of those joined to its row, their evidence under it
+        // (Abu Ja'far's «يَامُرُكُمُۥ» with al-Susi's; the user, 2026-12-09).
+        if (!identical(place.$1, i)) place.$1.joined.addAll(i.readings);
         // Its word as written with the madd, where one reader's has it.
         if (i.text.endsWith('ٓ') && !place.$1.text.endsWith('ٓ')) {
           final key = places.entries
               .firstWhere((e) => identical(e.value, place))
               .key;
-          places[key] = (i, place.$2);
+          places[key] = (
+            i
+              ..joined.clear()
+              ..joined.addAll([
+                for (final v in [...place.$1.readings, ...place.$1.joined])
+                  if (!i.readings.contains(v)) v,
+              ]),
+            place.$2,
+          );
         }
       }
       final byRow = <String, (List<_UsulItem>, List<String>, String)>{};
@@ -8602,11 +8632,22 @@ class _EntryView extends StatelessWidget {
 
   /// The bayts of [g]'s readings, those who read as Hafs too (مَٰلِكِ: عاصم
   /// والكسائي ويعقوب وخلف; the user, 2026-12-08), or nothing.
-  Widget? _evidence(_Reading g, HameshEntry e, double size) {
+  Widget? _evidence(_Reading g, HameshEntry e, double size) =>
+      _evidenceOf(g.variants, e, size, EvidenceRows.named);
+
+  /// The bayts of [variants] shown as [rows]: each under the readers it names
+  /// alone, by a ramz or a name, none with «من الضد» under the rest; those
+  /// naming none once under all the farsh (the user, 2026-12-09).
+  Widget? _evidenceOf(
+    Iterable<Variant> variants,
+    HameshEntry e,
+    double size,
+    EvidenceRows rows,
+  ) {
     final names = surahNames;
     if (names == null) return null;
     final readings = [
-      for (final v in g.variants)
+      for (final v in variants)
         // Hafs's own where he has two ways: «وَفي الرُّومِ صِفْ عَنْ خُلْفِ فَصْلٍ»
         // (الروم ٥٤; the user, 2026-12-09).
         if (v.riwayaId != hafsId ||
@@ -8623,11 +8664,33 @@ class _EntryView extends StatelessWidget {
       surahNames: names,
       after: e.ayah.words.skip(e.word + e.readings.first.count).toList(),
       fontSize: size,
+      rows: rows,
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final shared = _evidenceOf(
+      entry.readings,
+      entry,
+      (compact ? 7.5 : 10) * scale,
+      EvidenceRows.unnamed,
+    );
+    if (shared == null) return _body(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _body(context),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: shared,
+        ),
+      ],
+    );
+  }
+
+  Widget _body(BuildContext context) {
     final e = entry;
     final label = TextStyle(
       fontSize: (compact ? 7.5 : 10) * scale,
@@ -9348,17 +9411,27 @@ Widget? flashlightPanel({
   // The words the shown riwaya writes as one there (سَمَٰوَٰتٖ وَّهُوَ merged
   // for Khalaf), each told: the farsh of وَهُوَ and its ha of the sakt beside
   // the idgham (the user, 2026-12-09).
-  final shownIn = settings.displayed == null
-      ? const <Variant>[]
-      : [
-          for (final v in variants.at(
-            [settings.displayed!],
-            ayah.surah,
-            ayah.number,
-            word,
-          ))
-            if (v.count > 1 && !v.stopOnly && v.word <= word) v,
-        ];
+  final shownIn = [
+    if (settings.displayed != null)
+      for (final v in variants.at(
+        [settings.displayed!],
+        ayah.surah,
+        ayah.number,
+        word,
+      ))
+        if (v.count > 1 && !v.stopOnly && v.word <= word) v,
+    // A farsh of two words told of any reader (Ya'qub's «خَوۡفَ عَلَيۡهُمۡ»):
+    // the usul of both beside it, the silah of «عَلَيۡهِمُۥ» and its ha
+    // (the user, 2026-12-09).
+    if (settings.flashMode != FlashMode.shown)
+      for (final v in variants.at(
+        settings.selected.toList(),
+        ayah.surah,
+        ayah.number,
+        word,
+      ))
+        if (v.count > 1 && !v.isUsul && !v.stopOnly && v.word <= word) v,
+  ];
   final last = [
     word,
     for (final v in shownIn) v.word + v.count - 1,

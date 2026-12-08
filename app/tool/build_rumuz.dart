@@ -25,6 +25,9 @@ const _reviewed = <String, List<int>>{
   // rumuz (the user, 2026-12-09).
   'shatibiyya:454': [],
   'durrah:66': [1, 5, 6, 8],
+  // «عَنِ الْدُّورِيِّ مُخْتَلِساً جَلَا»: al-Duri named, «جلا» no ramz (the
+  // user, 2026-12-09).
+  'shatibiyya:455': [6],
 };
 
 void main() {

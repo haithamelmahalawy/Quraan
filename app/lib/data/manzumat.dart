@@ -156,6 +156,20 @@ class Manzumat {
       ? const [
           (keys: ['*'], span: (0, 6)),
         ]
+      // «عَمَّا تَعۡمَلُونَ» of البقرة ٧٤: «وَبِالْغَيْبِ عَمَّا تَعْمَلُونَ هُنَا
+      // دَنَا» alone (the user, 2026-12-09).
+      : poem == Poem.shatibiyya && n == 462 && v.surah == 2 && v.ayah == 74
+      ? const [
+          (keys: ['*'], span: (0, 5)),
+        ]
+      // Abu Ja'far's of 13 its silah alone: «وَصِلْ ضَمَّ مِيْمِ الْجَمْعِ أَصْلٌ»
+      // (the user, 2026-12-09).
+      : poem == Poem.durrah &&
+            n == 13 &&
+            const {'ibn_wardan', 'ibn_jammaz'}.contains(v.riwayaId)
+      ? const [
+          (keys: ['*'], span: (0, 5)),
+        ]
       : _susiIbad(poem, v) && n == 439
       ? const [
           (keys: ['*'], span: (0, 6)),
@@ -393,6 +407,40 @@ class Manzumat {
       surahNames,
       entries: entries,
     );
+    // Not where the word's own farsh is cited for its silah (Abu Ja'far's
+    // «يَضُرُّكُمُۥ» with the Durrah's 88).
+    final fixed = _yaqubHa(reading, hafs);
+    if (fixed != null &&
+        !(reading.shownDescription.contains('صلة') &&
+            found.verses.any(
+              (b) =>
+                  found.mention.contains(b.n) &&
+                  b.chapter.contains('سُوْرَ') &&
+                  !b.chapter.startsWith('بَابُ'),
+            ))) {
+      found = fixed;
+    }
+    // Nafi''s «ٱلنَّبِيٓـِٔينَ، ٱلنُّبُوٓءَةَ»: Abu Ja'far apart from him, the Durrah's
+    // «أَجِدْ بَابَ النُّبُوَّةِ وَالنَّبِيْ يِّ أَبْدِلْ لَهُ» (35) beside 458 (the
+    // user, 2026-12-09).
+    if (const {'qalun', 'warsh'}.contains(reading.riwayaId) &&
+        found.poem == Poem.shatibiyya &&
+        found.mention.contains(458) &&
+        !found.asl.any((b) => b.n == 35)) {
+      found = (
+        poem: found.poem,
+        chapter: found.chapter,
+        verses: found.verses,
+        mention: found.mention,
+        fromBook: found.fromBook,
+        bookExplanation: found.bookExplanation,
+        asl: [
+          ...found.asl,
+          for (final b in verses(Poem.durrah))
+            if (b.n == 35) b,
+        ],
+      );
+    }
     // A Durrah reader's word of the seven's farsh: the Durrah's bayt of it
     // too, where not already cited (the user, 2026-11-18).
     if (Poem.of(reading.riwayaId) == Poem.durrah &&
@@ -428,6 +476,90 @@ class Manzumat {
       _references.remove(_references.keys.first);
     }
     return found;
+  }
+
+  /// Ya'qub's «عَلَيۡهُمۡ» and «لَا خَوۡفَ», whatever the book's entry there:
+  /// the ha before a sakin, its mim joined to it, «وَقَبْلَ سَاكِنٍ أَتْبِعًا حُزْ
+  /// غَيْرُهُ أَصْلَهُ تَلَا» (13) (عَلَيۡهُمُ ٱلذِّلَّةُ); else «وَاكْسِرْ عَلَيْهِمْ ...
+  /// سِوَى الْفَرْدِ» (11-12); «لَا خَوۡفَ» «لاَ خَوْفَ بِالْفَتْحِ حُوِّلَا» (65) (the
+  /// user, 2026-12-09).
+  Reference? _yaqubHa(Variant v, String hafs) {
+    // The silah of the mim wherever the book's entry stands (فَلَا خَوۡفٌ
+    // عَلَيۡهِمُۥ، البقرة ٦٢): 111, with 112 before a hamza al-qat'; Abu
+    // Ja'far's «وَصِلْ ضَمَّ مِيْمِ الْجَمْعِ أَصْلٌ» (الدرة ١٣) (the user,
+    // 2026-12-09).
+    final sakinHamza = RegExp('[أؤئ]ۡ').hasMatch(hafs);
+    // Abu Ja'far's quiet hamza made a madd: «وَسَاكِنَهُ حَقِّقْ حِمَاهُ
+    // وَأَبْدِلَنْ» (الدرة ٢٨) (يَأۡمُرُكُمۡ، the user, 2026-12-09).
+    if (v.isUsul &&
+        const {'ibn_wardan', 'ibn_jammaz'}.contains(v.riwayaId) &&
+        hafs.contains('أۡ') &&
+        v.shownDescription == 'بإبدال الهمزة ألفًا') {
+      return _reference(Poem.durrah, {28});
+    }
+    final d = v.shownDescription;
+    if (v.isUsul &&
+        (d == 'بصلة ميم الجمع' ||
+            d == 'بإبدال الهمزة الساكنة ألفًا، بصلة ميم الجمع')) {
+      if (const {'ibn_wardan', 'ibn_jammaz'}.contains(v.riwayaId)) {
+        return _reference(Poem.durrah, {13});
+      }
+      // Warsh's quiet hamza made a madd with the silah (يَامُرُكُمُۥٓ): «إِذَا
+      // سَكَنَتْ فَاءً مِنَ الْفِعْلِ هَمْزَةٌ فَوَرْشٌ يُرِيهَا حَرْفَ مَدٍّ مُبَدِّلَا»
+      // (214); its silah told with Qalun in the silah's row.
+      if (v.riwayaId == 'warsh' &&
+          sakinHamza &&
+          v.shownDescription.contains('إبدال الهمزة')) {
+        return _reference(Poem.shatibiyya, {214});
+      }
+      if (Poem.of(v.riwayaId) == Poem.shatibiyya) {
+        return _reference(
+          Poem.shatibiyya,
+          mimBeforeHamza.contains(
+                '${v.surah}:${v.ayah}:${v.word + v.count - 1}',
+              )
+              ? {111, 112}
+              : {111},
+        );
+      }
+    }
+    if (!const {'ruways', 'rawh'}.contains(v.riwayaId)) return null;
+    final Set<int> mention;
+    var asl = const <int>{};
+    if (v.rule == 'ha_damir') {
+      mention = RegExp(r'هُمُ$').hasMatch(v.text) ? {13} : {11, 12};
+    } else if (v.rule == 'mim_jam' ||
+        v.isUsul && v.shownDescription.contains('ميم الجمع إتباعًا')) {
+      mention = {13};
+    } else if (!v.isUsul && _letters(v.text).contains('خوف')) {
+      // «لَا خَوۡفَ عَلَيۡهُمۡ»: «وَاكْسِرْ عَلَيْهِمْ ... سِوَى الْفَرْدِ» (11-12)
+      // first.
+      mention = {65};
+      if (v.text.contains('يۡهُمۡ')) asl = {11, 12};
+    } else {
+      return null;
+    }
+    return _reference(Poem.durrah, mention, asl);
+  }
+
+  Reference _reference(Poem poem, Set<int> mention, [Set<int> asl = const {}]) {
+    final all = verses(poem);
+    final first = all.firstWhere((b) => b.n == mention.first);
+    return (
+      poem: poem,
+      chapter: first.chapter,
+      verses: [
+        for (final b in all)
+          if (b.chapter == first.chapter || mention.contains(b.n)) b,
+      ],
+      mention: mention,
+      fromBook: false,
+      bookExplanation: const {},
+      asl: [
+        for (final b in verses(Poem.durrah))
+          if (asl.contains(b.n)) b,
+      ],
+    );
   }
 
   /// The words whose witnesses are kept, the last opened.
@@ -1961,6 +2093,15 @@ class Manzumat {
         !v.isUsul &&
         RegExp('^بار[ئي]كم').hasMatch(_letters(hafs))) {
       return {453, 454};
+    }
+    // «يَأۡمُرُكُمۡ، يَأۡمُرُهُمۡ، تَأۡمُرُهُمۡ، يُشۡعِرُكُمۡ»: «حَلَا» of 453 on into
+    // 454 to «تَلَا» and «وَيَنْصُرُكُمْ أَيْضاً ... جَلَا» (455), for every reader
+    // (the user, 2026-12-09).
+    if (poem == Poem.shatibiyya &&
+        !v.isUsul &&
+        RegExp(r'^[وف]?([يت]ا?مر(كم|هم)|يشعركم)$')
+            .hasMatch(_letters(hafs.split(' ').first))) {
+      return {453, 454, 455};
     }
     // Abu 'Amr's «يَنصُرۡكُمۡ» (آل عمران ١٦٠، الملك ٢٠): «وَإِسْكَانُ بَارِئْكُمْ ...»
     // and «وَيَنْصُرُكُمْ أَيْضاً ... مُخْتَلِساً جَلَا» (454، 455) (the user,
@@ -4578,6 +4719,10 @@ class Manzumat {
     // قَبْلَ مُحَرَّكٍ دِرَاكًا» (111) alone; before a hamza al-qat', where Warsh
     // joins them, with «وَمِنْ قَبْلِ هَمْزِ الْقَطْعِ صِلْهَا لِوَرْشِهِمْ» (112)
     // (the user, 2026-12-08).
+    // Abu 'Amr's kasr of the mim after a kasr ha before a sakin (عَلَيۡهِمِ
+    // ٱلذِّلَّةُ): «وَبَعْدَ الْهَاءِ كَسْرٌ فَتَى الْعَلَا مَعَ الْكَسْرِ قَبْلَ الْهَا أَوِ
+    // الْيَاءِ سَاكِنًا» (113-114), not the silah's 111.
+    if (d.contains('بكسر ميم الجمع')) return {113, 114};
     if (d.contains('ميم الجمع')) {
       return mimBeforeHamza.contains(
             '${v.surah}:${v.ayah}:${v.word + v.count - 1}',

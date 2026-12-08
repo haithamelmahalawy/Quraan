@@ -241,6 +241,11 @@ class _ReadingReferencesState extends State<ReadingReferences> {
 /// Durrah's under it; «(من الضد)» before a farsh's bayt that names none of
 /// them; the bayt's explanation behind a button, the panel growing with it
 /// (the user, 2026-12-01, 2026-12-08).
+/// Which of the bayts cited are shown: all; those naming the readings, by a
+/// ramz or a name; or those naming none of them, told once under all the
+/// farsh (the user, 2026-12-09).
+enum EvidenceRows { all, named, unnamed }
+
 class ReadingEvidence extends StatefulWidget {
   const ReadingEvidence({
     super.key,
@@ -250,7 +255,11 @@ class ReadingEvidence extends StatefulWidget {
     this.after = const [],
     this.fontSize = 13,
     this.width,
+    this.rows = EvidenceRows.all,
   });
+
+  /// The bayts shown.
+  final EvidenceRows rows;
 
   /// The width it is shown in, where known.
   final double? width;
@@ -357,7 +366,9 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
         final key = '${poem.name}:${bayt.n}';
         final explanation = manzumat.explanation(poem, bayt.n);
         final open = _expanded.contains(key);
-        final contrary = contraryOver[key] ?? contraryOf(c);
+        final contrary =
+            widget.rows == EvidenceRows.all &&
+            (contraryOver[key] ?? contraryOf(c));
         return Column(
           key: ValueKey('lamp-evidence:${poem.name}:${bayt.n}'),
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -484,10 +495,13 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
       {
         // An evidence going on into the next bayt (الدرة ٦٢-٦٣: «وَاشْمِمًا
         // طِلَا بِقِيْلَ») one with it, not counted.
-        bool goesOn(int i) {
+        bool goesOnIn(
+          List<(Poem, Bayt, CitedEvidence, List<Variant>)> list,
+          int i,
+        ) {
           if (i == 0) return false;
-          final (poem, bayt, ev, _) = ordered[i];
-          final (before, last, lastEv, _) = ordered[i - 1];
+          final (poem, bayt, ev, _) = list[i];
+          final (before, last, lastEv, _) = list[i - 1];
           final words = '${last.sadr} ${last.ajz}'
               .split(' ')
               .where((w) => w.isNotEmpty)
@@ -500,22 +514,57 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
         }
 
         for (final (i, c) in ordered.indexed) {
-          if (!goesOn(i)) continue;
+          if (!goesOnIn(ordered, i)) continue;
           final (poem, bayt, _, _) = ordered[i - 1];
           contraryOver['${c.$1.name}:${c.$2.n}'] =
               contraryOver['${poem.name}:${bayt.n}'] ??
               contraryOf(ordered[i - 1]);
         }
+        bool contrary((Poem, Bayt, CitedEvidence, List<Variant>) c) =>
+            contraryOver['${c.$1.name}:${c.$2.n}'] ?? contraryOf(c);
+        final kept = [
+          for (final c in ordered)
+            if (switch (widget.rows) {
+              EvidenceRows.all => true,
+              EvidenceRows.named => !contrary(c),
+              EvidenceRows.unnamed => contrary(c),
+            })
+              c,
+        ];
+        if (kept.isEmpty) return const SizedBox.shrink();
+        bool goesOn(int i) => goesOnIn(kept, i);
 
-        final first = <(Poem, Bayt, CitedEvidence, List<Variant>)>[];
-        var counted = 0;
-        for (final (i, c) in ordered.indexed) {
-          if (!goesOn(i)) counted++;
-          if (counted > 2) break;
-          first.add(c);
+        // Each poem's first bayt shown (Ya'qub's Durrah 13 beside Hamza's
+        // two, عَلَيۡهُمُ ٱلذِّلَّةُ; the user, 2026-12-09), then the rest to two.
+        final firstOf = <Poem, int>{};
+        for (final (i, c) in kept.indexed) {
+          firstOf.putIfAbsent(c.$1, () => i);
         }
-        final rows = _all ? ordered : first;
-        final more = ordered.length - first.length;
+        final shown = <int>{};
+        void take(int i) {
+          shown.add(i);
+          for (var j = i + 1; j < kept.length && goesOn(j); j++) {
+            shown.add(j);
+          }
+        }
+
+        for (final i in firstOf.values) {
+          take(i);
+        }
+        for (var i = 0; i < kept.length; i++) {
+          final heads = {
+            for (final j in shown)
+              if (!goesOn(j)) j,
+          };
+          if (heads.length >= 2) break;
+          if (!shown.contains(i) && !goesOn(i)) take(i);
+        }
+        final first = [
+          for (final (i, c) in kept.indexed)
+            if (shown.contains(i)) c,
+        ];
+        final rows = _all ? kept : first;
+        final more = kept.length - first.length;
         return Container(
           margin: const EdgeInsets.only(top: 3),
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
