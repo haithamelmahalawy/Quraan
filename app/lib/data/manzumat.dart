@@ -440,6 +440,36 @@ class Manzumat {
     List<String> surahNames, {
     Iterable<KharoufEntry> entries = const [],
   }) {
+    // Rawh's «صراط، الصراط» with the sad, as his asl Abu 'Amr: Qunbul's bayt
+    // in the Shatibiyya, «وَمَالِكِ يَوْمِ الدِّينِ رَاوِيهِ نَاصِرٌ وَعِنْدَ سِرَاطٍ
+    // وَالسِّرَاطَ لِ قُنْبُلَا» (108), with the Durrah's two, Ruways alone with
+    // the sin (the user, 2026-12-08). Khalaf al-'Ashir's with the sad, no
+    // ishmam: the same 108 with the Durrah's 10, not Hamza's «وَالصَّادُ زَاياً اشِمَّهَا» (109).
+    final khalafAshir = const {'ishaq', 'idris'}.contains(reading.riwayaId);
+    if ((reading.riwayaId == 'rawh' || khalafAshir) &&
+        !reading.isUsul &&
+        RegExp(
+          r'^[وف]?(ال)?صرط',
+        ).hasMatch(_letters('${reading.text} $hafs'.trim().split(' ').first))) {
+      final b108 = verses(Poem.shatibiyya).firstWhere((b) => b.n == 108);
+      return (
+        poem: Poem.shatibiyya,
+        chapter: b108.chapter,
+        verses: [
+          for (final b in verses(Poem.shatibiyya))
+            if (b.chapter == b108.chapter) b,
+        ],
+        mention: const {108},
+        fromBook: false,
+        bookExplanation: const {},
+        asl: [
+          // Khalaf al-'Ashir named by «فَأَسْجِلَا»'s fa (the user,
+          // 2026-12-08).
+          for (final b in verses(Poem.durrah))
+            if (b.n == 10 || b.n == 11 && !khalafAshir) b,
+        ],
+      );
+    }
     final poem =
         _istuhiqqa(reading) ||
             _kharraqu(reading) ||

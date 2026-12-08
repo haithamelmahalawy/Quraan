@@ -27,15 +27,19 @@ class PoemVerse extends StatefulWidget {
     this.description = '',
     this.faded = false,
     this.reader,
+    this.together = const [],
     this.poem = Poem.shatibiyya,
     this.rumuz = const {},
     this.contrary = false,
   });
 
   /// The reader the verse is cited for: his ramz or name in the evidence
-  /// red, a hand over it and his name above; the rest of the evidence dark
-  /// blue (the user, 2026-12-08).
+  /// red, the rest of the evidence dark blue (the user, 2026-12-08).
   final String? reader;
+
+  /// The readers cited with [reader] in one card, alike in the reading and
+  /// its evidence: their rumuz his too (the user, 2026-12-08).
+  final List<String> together;
   final Poem poem;
 
   /// The bayt's words that are rumuz or names (assets/data/rumuz.json).
@@ -86,6 +90,7 @@ class _PoemVerseState extends State<PoemVerse> {
     TextStyle style, {
     Poem poem = Poem.shatibiyya,
     String? reader,
+    List<String> together = const [],
     Set<int> rumuz = const {},
     bool contrary = false,
   }) {
@@ -112,9 +117,11 @@ class _PoemVerseState extends State<PoemVerse> {
     bool ramz(int i) =>
         reader != null &&
         rumuz.contains(i) &&
-        namesReader(words[i].$2, reader, durrah: poem == Poem.durrah);
-    // Another reader's ramz: his name over it too, in its own colour
-    // («رَاوِيهِ نَاصِرٌ»: الكسائي، عاصم; the user, 2026-12-08).
+        [
+          reader,
+          ...together,
+        ].any((r) => namesReader(words[i].$2, r, durrah: poem == Poem.durrah));
+    // Another reader's ramz, red too («رَاوِيهِ نَاصِرٌ»).
     bool other(int i) => reader != null && rumuz.contains(i) && !ramz(i);
     final fromContrary =
         contrary &&
@@ -137,60 +144,18 @@ class _PoemVerseState extends State<PoemVerse> {
         for (final (i, w) in own)
           if (inSpan(i)) (i, w),
       ];
-      final labelSize = (style.fontSize ?? 16) * .7;
-      // A hand over the ramz, the rawi's name above it, in the box: the
-      // words a row of their own, right to left (inline widgets came out of
-      // order, «نَاصِرٌ رَاوِيهِ»).
-      Widget word(int i, String w) => ramz(i) || other(i)
-          ? Column(
-              key: ValueKey('evidence-ramz:$i'),
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  ramz(i)
-                      ? rawiNames[reader] ?? ''
-                      : readerNames(namedBy(w, durrah: poem == Poem.durrah)),
-                  style: style.copyWith(
-                    fontSize: labelSize,
-                    height: 1.2,
-                    fontWeight: FontWeight.bold,
-                    color: ramz(i) ? red : otherRamz,
-                  ),
-                ),
-                Transform.rotate(
-                  angle: 3.14159,
-                  child: Icon(
-                    Icons.pan_tool_alt,
-                    size: labelSize * 1.3,
-                    color: ramz(i) ? red : otherRamz,
-                  ),
-                ),
-                // The ramz letter alone red, the rest of its word blue; a
-                // name or a group's word red whole (the user, 2026-12-08).
-                Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: w.substring(
-                          0,
-                          ramzLength(w, durrah: poem == Poem.durrah),
-                        ),
-                        style: ramz(i) ? bold : otherBold,
-                      ),
-                      TextSpan(
-                        text: w.substring(
-                          ramzLength(w, durrah: poem == Poem.durrah),
-                        ),
-                        style: blue,
-                      ),
-                    ],
-                  ),
-                  textDirection: TextDirection.rtl,
-                  style: style,
-                ),
-              ],
-            )
-          : Text(w, textDirection: TextDirection.rtl, style: style.merge(blue));
+      // The ramz letter alone red, the rest of its word blue; a name or a
+      // group's word red whole; no name or hand over it (the user,
+      // 2026-12-08).
+      List<TextSpan> word(int i, String w) {
+        if (!ramz(i) && !other(i)) return [TextSpan(text: w, style: blue)];
+        final n = ramzLength(w, durrah: poem == Poem.durrah);
+        return [
+          TextSpan(text: w.substring(0, n), style: ramz(i) ? bold : otherBold),
+          TextSpan(text: w.substring(n), style: blue),
+        ];
+      }
+
       // The label over the evidence's first box only, where it opens.
       final labelled = own.any((e) => e.$1 == span?.$1);
       InlineSpan box() => WidgetSpan(
@@ -224,21 +189,17 @@ class _PoemVerseState extends State<PoemVerse> {
                 border: Border.all(color: red, width: 1.5),
                 borderRadius: BorderRadius.circular(4),
               ),
-              child: Wrap(
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    for (final (n, (i, w)) in evidence.indexed) ...[
+                      if (n > 0) const TextSpan(text: ' '),
+                      ...word(i, w),
+                    ],
+                  ],
+                ),
                 textDirection: TextDirection.rtl,
-                crossAxisAlignment: WrapCrossAlignment.end,
-                spacing: labelSize * .4,
-                // The words between the rumuz one text, as written.
-                children: [
-                  for (final run in _runs(evidence, (i) => ramz(i) || other(i)))
-                    run.length == 1 && (ramz(run[0].$1) || other(run[0].$1))
-                        ? word(run[0].$1, run[0].$2)
-                        : Text(
-                            [for (final (_, w) in run) w].join(' '),
-                            textDirection: TextDirection.rtl,
-                            style: style.merge(blue),
-                          ),
-                ],
+                style: style,
               ),
             ),
           ],
@@ -336,6 +297,7 @@ class _PoemVerseState extends State<PoemVerse> {
                         style,
                         poem: widget.poem,
                         reader: widget.reader,
+                        together: widget.together,
                         rumuz: widget.rumuz,
                         contrary: widget.contrary,
                       ),
@@ -543,10 +505,14 @@ bool _keyNames(String key, String cue, String description) {
   });
 }
 
+/// A bayt's evidence: its words, from which word of the bayt, whether it
+/// was given for the word itself, and whether it is the whole bayt.
+typedef CitedEvidence = ({List<String> words, int from, bool own, bool whole});
+
 /// The words of [bayt] that are [cue]'s evidence, and whether an entry was
 /// given for the word itself, not the bayt's default: the lamp tells that
 /// alone, of the one bayt that has it (the user, 2026-12-01).
-({List<String> words, bool own, bool whole}) evidenceOf(
+CitedEvidence evidenceOf(
   Bayt bayt,
   String cue, {
   List<String> after = const [],
@@ -570,6 +536,7 @@ bool _keyNames(String key, String cue, String description) {
       citedSpan(words, cue, after);
   return (
     words: span == null ? words : words.sublist(span.$1, span.$2),
+    from: span?.$1 ?? 0,
     own: own,
     whole: span == null || span.$2 - span.$1 >= words.length,
   );
@@ -602,20 +569,4 @@ bool evidenceNames(
         rumuz.contains(i) &&
         namesReader(words[i], reader, durrah: poem == Poem.durrah),
   );
-}
-
-/// [words] cut into runs: each ramz alone, the words between them together.
-List<List<(int, String)>> _runs(
-  List<(int, String)> words,
-  bool Function(int) isRamz,
-) {
-  final runs = <List<(int, String)>>[];
-  for (final e in words) {
-    if (isRamz(e.$1) || runs.isEmpty || isRamz(runs.last.last.$1)) {
-      runs.add([e]);
-    } else {
-      runs.last.add(e);
-    }
-  }
-  return runs;
 }

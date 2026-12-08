@@ -99,7 +99,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('book proof first; remaining chapter opens and collapses', (
+  testWidgets('book proof first; the chapter''s other bayts not offered', (
     tester,
   ) async {
     await show(tester, reading(), 'وما يخدعون');
@@ -109,15 +109,8 @@ void main() {
       find.text('الدليل المقتبس في التسهيل لقراءات التنزيل'),
       findsOneWidget,
     );
-    await tester.tap(find.textContaining('عرض المزيد ('));
-    await tester.pumpAndSettle();
-    expect(find.text(bayt(446).sadr), findsOneWidget);
-    await tester.ensureVisible(find.text('إخفاء المزيد').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('إخفاء المزيد').first);
-    await tester.pumpAndSettle();
-    expect(find.text(bayt(446).sadr), findsNothing);
-    expect(find.text(bayt(445).sadr), findsOneWidget);
+    // No bayt but the evidence (the user, 2026-12-08).
+    expect(find.textContaining('بيتًا من الباب'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

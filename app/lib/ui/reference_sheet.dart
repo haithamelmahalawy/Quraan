@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/reading_comparison.dart';
 import '../data/kharouf.dart';
 import '../data/manzumat.dart';
+import '../data/rumuz.dart';
 import '../models/qiraat_catalog.dart';
 import '../models/quran.dart';
 import 'kharouf_section.dart';
@@ -156,24 +157,35 @@ class _ReadingReferencesState extends State<ReadingReferences> {
                 riwayat: {for (final v in widget.readings) v.riwayaId},
                 showVerses: false,
               ),
-            for (final v in citedReadings(widget.readings)) ...[
+            // The readers alike in the reading and its evidence one card,
+            // their names joined by «و», the evidence told once (the user,
+            // 2026-12-08).
+            for (final g in _alike([
+              for (final v in citedReadings(widget.readings))
+                (
+                  v,
+                  manzumat.referenceOf(
+                    v,
+                    widget.word,
+                    widget.surah,
+                    widget.surahNames,
+                    entries: book.at(v.surah, v.ayah, v.word),
+                  ),
+                ),
+            ])) ...[
               const SizedBox(height: 14),
               _ReadingReference(
                 // Its own state for each reading: the chapter shown or not.
                 key: ValueKey(
-                  'reading-reference:${v.riwayaId}:${v.surah}:${v.ayah}:'
-                  '${v.word}:${v.rule}:${v.text}',
+                  'reading-reference:${g.first.$1.riwayaId}:'
+                  '${g.first.$1.surah}:${g.first.$1.ayah}:'
+                  '${g.first.$1.word}:${g.first.$1.rule}:${g.first.$1.text}',
                 ),
-                reading: v,
+                reading: g.first.$1,
+                together: [for (final (v, _) in g.skip(1)) v],
                 word: widget.word,
                 after: widget.after,
-                reference: manzumat.referenceOf(
-                  v,
-                  widget.word,
-                  widget.surah,
-                  widget.surahNames,
-                  entries: book.at(v.surah, v.ayah, v.word),
-                ),
+                reference: g.first.$2,
                 manzumat: manzumat,
               ),
             ],
@@ -189,6 +201,33 @@ class _ReadingReferencesState extends State<ReadingReferences> {
     );
   }
 
+  /// [cited] grouped: the readings alike in text, description and
+  /// evidence together, in the order of their first.
+  static List<List<(Variant, Reference)>> _alike(
+    List<(Variant, Reference)> cited,
+  ) {
+    String key((Variant, Reference) e) {
+      final (v, r) = e;
+      return [
+        v.isUsul,
+        v.rule,
+        v.text,
+        v.shownDescription,
+        r.poem.name,
+        r.chapter,
+        (r.mention.toList()..sort()).join(','),
+        [for (final b in r.asl) b.n].join(','),
+        r.fromBook,
+      ].join('|');
+    }
+
+    final groups = <String, List<(Variant, Reference)>>{};
+    for (final e in cited) {
+      (groups[key(e)] ??= []).add(e);
+    }
+    return groups.values.toList();
+  }
+
   static Future<(Manzumat, Kharouf)> _loadSources() async {
     final poem = Manzumat.load();
     final book = Kharouf.load();
@@ -196,21 +235,29 @@ class _ReadingReferencesState extends State<ReadingReferences> {
   }
 }
 
-/// A reading's evidence in the lamp's panel, under its description: the
-/// words of the one bayt that are its evidence, boxed, its poem and number
-/// beside, smaller than the sheet's; the bayt's explanation behind a
-/// button, the panel growing with it (the user, 2026-12-01).
+/// Readings' evidence in the lamp's panel, under their description: for
+/// each, the words of its bayt that are its evidence, boxed, its poem and
+/// number beside, smaller than the sheet's; the Shatibiyya's first, the
+/// Durrah's under it; «(من الضد)» before a farsh's bayt that names none of
+/// them; the bayt's explanation behind a button, the panel growing with it
+/// (the user, 2026-12-01, 2026-12-08).
 class ReadingEvidence extends StatefulWidget {
   const ReadingEvidence({
     super.key,
-    required this.reading,
+    required this.readings,
     required this.word,
     required this.surahNames,
     this.after = const [],
     this.fontSize = 13,
+    this.width,
   });
 
-  final Variant reading;
+  /// The width it is shown in, where known.
+  final double? width;
+
+  /// The readings told together, those who read as Hafs among them
+  /// (مَٰلِكِ: عاصم والكسائي ويعقوب وخلف).
+  final List<Variant> readings;
 
   /// The page's word the bayts are cited for.
   final String word;
@@ -226,7 +273,10 @@ class ReadingEvidence extends StatefulWidget {
 }
 
 class _ReadingEvidenceState extends State<ReadingEvidence> {
-  bool _expanded = false;
+  final _expanded = <String>{};
+
+  /// All the bayts shown, not the first alone.
+  bool _all = false;
 
   @override
   Widget build(BuildContext context) => FutureBuilder(
@@ -235,64 +285,78 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
       final data = snapshot.data;
       if (data == null) return const SizedBox.shrink();
       final (manzumat, book) = data;
-      final v = widget.reading;
-      final r = manzumat.referenceOf(
-        v,
-        widget.word,
-        v.surah,
-        widget.surahNames,
-        entries: book.at(v.surah, v.ayah, v.word),
-      );
-      final cited = [
-        for (final b in r.asl)
-          (
-            Poem.durrah,
+      // Each bayt once, with the readings it is cited for.
+      final cited = <String, (Poem, Bayt, CitedEvidence, List<Variant>)>{};
+      for (final v in widget.readings) {
+        final r = manzumat.referenceOf(
+          v,
+          widget.word,
+          v.surah,
+          widget.surahNames,
+          entries: book.at(v.surah, v.ayah, v.word),
+        );
+        (Poem, Bayt, CitedEvidence) evidence(Poem poem, Bayt b) => (
+          poem,
+          b,
+          evidenceOf(
             b,
-            evidenceOf(
-              b,
-              widget.word,
-              after: widget.after,
-              evidence: manzumat.evidence(Poem.durrah, b.n),
-              description: v.shownDescription,
-            ),
+            widget.word,
+            after: widget.after,
+            evidence: manzumat.evidenceFor(poem, v, b.n, widget.word),
+            description: v.shownDescription,
           ),
-        for (final b in r.verses)
-          if (r.mention.contains(b.n))
-            (
-              r.poem,
-              b,
-              evidenceOf(
-                b,
-                widget.word,
-                after: widget.after,
-                evidence: manzumat.evidence(r.poem, b.n),
-                description: v.shownDescription,
-              ),
-            ),
-      ];
+        );
+        // Every bayt the sheet cites, none left out (the user, 2026-12-08).
+        for (final poem in [r.poem, if (r.asl.isNotEmpty) Poem.durrah]) {
+          final of = [
+            if (poem == Poem.durrah)
+              for (final b in r.asl) evidence(poem, b),
+            if (poem == r.poem)
+              for (final b in r.verses)
+                if (r.mention.contains(b.n)) evidence(poem, b),
+          ];
+          for (final (_, bayt, ev) in of) {
+            final key = '${poem.name}:${bayt.n}';
+            final had = cited[key];
+            cited[key] = (poem, bayt, had?.$3 ?? ev, [...?had?.$4, v]);
+          }
+        }
+      }
       if (cited.isEmpty) return const SizedBox.shrink();
-      // The one bayt with the word's own evidence, else one cut from a
-      // bayt, else the first.
-      final (poem, bayt, ev) =
-          cited.where((c) => c.$3.own).firstOrNull ??
-          cited.where((c) => !c.$3.whole).firstOrNull ??
-          cited.first;
-      final explanation = manzumat.explanation(poem, bayt.n);
+      final ordered = [
+        for (final c in cited.values)
+          if (c.$1 == Poem.shatibiyya) c,
+        for (final c in cited.values)
+          if (c.$1 == Poem.durrah) c,
+      ];
       const red = Color(0xFFC62828);
       final size = widget.fontSize;
-      return Container(
-        key: ValueKey('lamp-evidence:${poem.name}:${bayt.n}'),
-        margin: const EdgeInsets.only(top: 3),
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        decoration: BoxDecoration(
-          color: MushafColors.goldLight.withAlpha(70),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+      Widget row((Poem, Bayt, CitedEvidence, List<Variant>) c) {
+        final (poem, bayt, ev, readings) = c;
+        final key = '${poem.name}:${bayt.n}';
+        final explanation = manzumat.explanation(poem, bayt.n);
+        final open = _expanded.contains(key);
+        final contrary =
+            readings.every((v) => !v.isUsul) &&
+            !readings.any(
+              (v) => evidenceNames(
+                bayt,
+                widget.word,
+                v.riwayaId,
+                poem: poem,
+                rumuz: manzumat.rumuz(poem, bayt.n),
+                after: widget.after,
+                evidence: manzumat.evidenceFor(poem, v, bayt.n, widget.word),
+                description: v.shownDescription,
+              ),
+            );
+        return Column(
+          key: ValueKey('lamp-evidence:${poem.name}:${bayt.n}'),
+          crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
             Row(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Text(
@@ -302,6 +366,16 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
                     color: MushafColors.frame,
                   ),
                 ),
+                if (contrary)
+                  Text(
+                    '(من الضد) ',
+                    key: const ValueKey('lamp-evidence-contrary'),
+                    style: TextStyle(
+                      fontSize: size * .8,
+                      fontWeight: FontWeight.bold,
+                      color: red,
+                    ),
+                  ),
                 Flexible(
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -309,34 +383,67 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
                       border: Border.all(color: red, width: 1.3),
                       borderRadius: BorderRadius.circular(4),
                     ),
-                    child: Text(
-                      ev.words.join(' '),
+                    // The evidence dark blue, each ramz's letter or a name
+                    // red (the user, 2026-12-08).
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          for (final (i, w) in ev.words.indexed) ...[
+                            if (i > 0) const TextSpan(text: ' '),
+                            if (manzumat
+                                .rumuz(poem, bayt.n)
+                                .contains(ev.from + i)) ...[
+                              TextSpan(
+                                text: w.substring(
+                                  0,
+                                  ramzLength(w, durrah: poem == Poem.durrah),
+                                ),
+                                style: const TextStyle(color: red),
+                              ),
+                              TextSpan(
+                                text: w.substring(
+                                  ramzLength(w, durrah: poem == Poem.durrah),
+                                ),
+                              ),
+                            ] else
+                              TextSpan(text: w),
+                          ],
+                        ],
+                      ),
+                      textDirection: TextDirection.rtl,
                       style: TextStyle(
                         fontSize: size,
-                        height: 1.6,
+                        height: 1.35,
                         fontWeight: FontWeight.bold,
-                        color: red,
+                        color: evidenceBlue,
                       ),
                     ),
                   ),
                 ),
                 if (explanation != null)
+                  // Small, the rows close together (the user, 2026-12-08).
                   IconButton(
                     key: const ValueKey('lamp-evidence-explain'),
-                    tooltip: _expanded
+                    tooltip: open
                         ? 'إخفاء شرح البيت ${bayt.n}'
                         : 'شرح البيت ${bayt.n}',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () => setState(() => _expanded = !_expanded),
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    constraints: const BoxConstraints(),
+                    style: const ButtonStyle(
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    onPressed: () => setState(
+                      () => open ? _expanded.remove(key) : _expanded.add(key),
+                    ),
                     icon: Icon(
-                      _expanded ? Icons.expand_less : Icons.help_outline,
+                      open ? Icons.expand_less : Icons.help_outline,
                       color: MushafColors.green,
-                      size: 19,
+                      size: 17,
                     ),
                   ),
               ],
             ),
-            if (_expanded && explanation != null) ...[
+            if (open && explanation != null) ...[
               const Divider(height: 8),
               Text(
                 '${bayt.sadr}\n${bayt.ajz}',
@@ -361,8 +468,99 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
               ),
             ],
           ],
-        ),
-      );
+        );
+      }
+
+      // Of each poem its first bayt, and the next one beside it where the
+      // line has room; the rest behind «عرض المزيد» (the user, 2026-12-08).
+      {
+        double widthOf((Poem, Bayt, CitedEvidence, List<Variant>) c) {
+          TextPainter paint(String text, double fontSize) => TextPainter(
+            text: TextSpan(
+              text: text,
+              style: TextStyle(fontSize: fontSize, fontWeight: FontWeight.bold),
+            ),
+            textDirection: TextDirection.rtl,
+          )..layout();
+          return paint(
+                '${c.$1.nameAr} ${c.$2.n}: (من الضد) ',
+                size * .8,
+              ).width +
+              paint(c.$3.words.join(' '), size).width +
+              40;
+        }
+
+        // The line's room: given, else the screen's less the lamp's sides
+        // (no LayoutBuilder: the usul table measures its lines).
+        final room =
+            (widget.width ?? MediaQuery.sizeOf(context).width - 140) - 14;
+        final first = <(Poem, Bayt, CitedEvidence, List<Variant>)>[];
+        for (final poem in [Poem.shatibiyya, Poem.durrah]) {
+          final of = [
+            for (final c in ordered)
+              if (c.$1 == poem) c,
+          ];
+          if (of.isEmpty) continue;
+          first.add(of.first);
+          var line = widthOf(of.first);
+          for (var k = 1; k < of.length; k++) {
+            final w = widthOf(of[k]);
+            if (of[k].$2.n != of[k - 1].$2.n + 1 || line + 10 + w > room) {
+              break;
+            }
+            first.add(of[k]);
+            line += 10 + w;
+          }
+        }
+        final rows = _all ? ordered : first;
+        final more = ordered.length - first.length;
+        return Container(
+          margin: const EdgeInsets.only(top: 3),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          decoration: BoxDecoration(
+            color: MushafColors.goldLight.withAlpha(70),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // A small space after each bayt; two bayts in a row side by
+              // side where there is room (the user, 2026-12-08).
+              for (final (i, run) in _consecutive(rows).indexed) ...[
+                if (i > 0) const SizedBox(height: 3),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 3,
+                  children: [for (final c in run) row(c)],
+                ),
+              ],
+              if (more > 0)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    key: const ValueKey('lamp-evidence-more'),
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    onPressed: () => setState(() => _all = !_all),
+                    icon: Icon(
+                      _all ? Icons.unfold_less : Icons.unfold_more,
+                      size: 16,
+                    ),
+                    label: Text(
+                      _all ? 'إخفاء المزيد' : 'عرض المزيد ($more)',
+                      style: TextStyle(fontSize: size * .85),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      }
     },
   );
 }
@@ -375,9 +573,13 @@ class _ReadingReference extends StatefulWidget {
     required this.reference,
     required this.manzumat,
     this.after = const [],
+    this.together = const [],
   });
 
   final Variant reading;
+
+  /// The readings alike in all with [reading], told in its card.
+  final List<Variant> together;
   final List<String> after;
 
   /// The page's word the verses are cited for.
@@ -404,19 +606,27 @@ class _ReadingReferenceState extends State<_ReadingReference> {
       for (final b in r.verses)
         if (r.mention.contains(b.n)) b,
     ];
-    // A farsh none of whose bayts names the reader: «من الضد».
+    final readers = [v, ...widget.together];
+    // A farsh none of whose bayts names the readers: «من الضد».
     final contrary =
         !v.isUsul &&
-        !named.any(
-          (b) => evidenceNames(
-            b,
-            widget.word,
-            v.riwayaId,
-            poem: r.poem,
-            rumuz: widget.manzumat.rumuz(r.poem, b.n),
-            after: widget.after,
-            evidence: widget.manzumat.evidenceFor(r.poem, v, b.n, widget.word),
-            description: v.shownDescription,
+        !readers.any(
+          (v) => named.any(
+            (b) => evidenceNames(
+              b,
+              widget.word,
+              v.riwayaId,
+              poem: r.poem,
+              rumuz: widget.manzumat.rumuz(r.poem, b.n),
+              after: widget.after,
+              evidence: widget.manzumat.evidenceFor(
+                r.poem,
+                v,
+                b.n,
+                widget.word,
+              ),
+              description: v.shownDescription,
+            ),
           ),
         );
     final preview = named.isEmpty ? r.verses.take(5).toList() : named;
@@ -437,7 +647,8 @@ class _ReadingReferenceState extends State<_ReadingReference> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'رواية ${riwayaById(v.riwayaId).nameAr} عن ${q.shortAr}',
+            _title(readers),
+            key: const ValueKey('reference-readers'),
             style: TextStyle(color: q.color, fontWeight: FontWeight.bold),
           ),
           if (v.text.isNotEmpty)
@@ -487,6 +698,11 @@ class _ReadingReferenceState extends State<_ReadingReference> {
                 description: v.shownDescription,
                 explanation: widget.manzumat.explanation(Poem.durrah, b.n),
                 bookExplanation: '',
+                // Its rumuz red too (روح: «فَأَسْجِلَا»، «طِبْ»).
+                reader: v.riwayaId,
+                together: [for (final t in widget.together) t.riwayaId],
+                poem: Poem.durrah,
+                rumuz: widget.manzumat.rumuz(Poem.durrah, b.n),
               ),
             const SizedBox(height: 10),
           ],
@@ -535,7 +751,8 @@ class _ReadingReferenceState extends State<_ReadingReference> {
             PoemVerse(
               key: ValueKey('${r.poem.name}-${b.n}'),
               bayt: b,
-              named: r.mention.contains(b.n) &&
+              named:
+                  r.mention.contains(b.n) &&
                   !widget.manzumat.shownOnly(
                     r.poem,
                     v,
@@ -552,16 +769,24 @@ class _ReadingReferenceState extends State<_ReadingReference> {
               ),
               cue: widget.word,
               after: widget.after,
-              evidence: widget.manzumat.evidenceFor(r.poem, v, b.n, widget.word),
+              evidence: widget.manzumat.evidenceFor(
+                r.poem,
+                v,
+                b.n,
+                widget.word,
+              ),
               description: v.shownDescription,
               explanation: widget.manzumat.explanation(r.poem, b.n),
               bookExplanation: r.bookExplanation[b.n] ?? '',
               reader: v.riwayaId,
+              together: [for (final t in widget.together) t.riwayaId],
               poem: r.poem,
               rumuz: widget.manzumat.rumuz(r.poem, b.n),
               contrary: contrary,
             ),
-          if (canExpand && (named.isNotEmpty || _chapter))
+          // The chapter's other bayts only where none is evidence: no bayt
+          // but the evidence beside it (the user, 2026-12-08).
+          if (canExpand && named.isEmpty && _chapter)
             TextButton.icon(
               onPressed: () => setState(() => _whole = !_whole),
               icon: Icon(_whole ? Icons.unfold_less : Icons.unfold_more),
@@ -576,4 +801,37 @@ class _ReadingReferenceState extends State<_ReadingReference> {
       ),
     );
   }
+}
+
+/// «رواية خلف وخلاد عن حمزة»: the rawis of one imam together, the imams
+/// joined by «و» («رواية قنبل عن ابن كثير ورواية رويس عن يعقوب»).
+String _title(List<Variant> readers) {
+  final byImam = <String, List<String>>{};
+  for (final v in readers) {
+    (byImam[qiraaOf(v.riwayaId).shortAr] ??= []).add(
+      riwayaById(v.riwayaId).nameAr,
+    );
+  }
+  String names(List<String> n) =>
+      n.length == 1 ? n.first : '${n.take(n.length - 1).join('، ')} و${n.last}';
+  return [
+    for (final MapEntry(key: imam, value: rawis) in byImam.entries)
+      'رواية ${names(rawis)} عن $imam',
+  ].join(' و');
+}
+
+/// [rows] cut into runs of bayts one after the other in one poem.
+List<List<(Poem, Bayt, CitedEvidence, List<Variant>)>> _consecutive(
+  List<(Poem, Bayt, CitedEvidence, List<Variant>)> rows,
+) {
+  final runs = <List<(Poem, Bayt, CitedEvidence, List<Variant>)>>[];
+  for (final c in rows) {
+    final last = runs.lastOrNull?.last;
+    if (last != null && last.$1 == c.$1 && last.$2.n + 1 == c.$2.n) {
+      runs.last.add(c);
+    } else {
+      runs.add([c]);
+    }
+  }
+  return runs;
 }

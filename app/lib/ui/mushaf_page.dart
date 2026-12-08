@@ -6970,11 +6970,16 @@ class _UsulBox extends StatelessWidget {
     this.onGuide,
     this.scale = 1,
     this.compact = false,
+    this.evidence,
   });
 
   final List<_UsulGroup> groups;
   final ValueChanged<_UsulItem> onTap;
   final ValueChanged<_UsulGroup>? onGuide;
+
+  /// In the lamp: a row's evidence, a line of its own under it (the user,
+  /// 2026-12-08).
+  final Widget? Function(List<Variant> readings, double width)? evidence;
   final double scale;
   final bool compact;
 
@@ -7192,6 +7197,14 @@ class _UsulBox extends StatelessWidget {
               ],
             ]),
           );
+          if (evidence?.call([
+                for (final i in items)
+                  for (final v in i.readings)
+                    if (readers.contains(v.riwayaId)) v,
+              ], width * all / (all + _nameFlex) - 12)
+              case final ev?) {
+            lines.add(_gridLine(tint, [_gridCell(all, ev, first: true)]));
+          }
         }
         for (final g in kinds) {
           if (g.note == null) continue;
@@ -7272,9 +7285,8 @@ class _UsulBox extends StatelessWidget {
     );
   }
 
-  /// An asl's name in its cell, and beside it a hand pointing at it, as on
-  /// social media, with what a touch gives; under it, the hand pointing up,
-  /// where the cell is too narrow for both (the user, 2026-12-01).
+  /// An asl's name in its cell, and right beside it a hand pointing at it
+  /// (the user, 2026-12-01, 2026-12-08).
   Widget _gridName(String chapter, Color color) {
     final titleStyle = TextStyle(
       fontSize: 10 * scale,
@@ -7297,17 +7309,13 @@ class _UsulBox extends StatelessWidget {
       Text('${_chapterTitle(chapter)}:', style: titleStyle),
     );
     if (onGuide == null) return name;
-    // Under the name, the hand pointing up at it with what a touch gives.
-    return Column(
+    // Right beside the name, the hand pointing at it, on one line; no «اضغط
+    // هنا للمزيد» (the user, 2026-12-08).
+    return Row(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        name,
-        Text(
-          '👆 اضغط هنا للمزيد',
-          key: ValueKey('usul-more:$chapter'),
-          style: hintStyle,
-        ),
+        Flexible(child: name),
+        Text(' 👉', key: ValueKey('usul-more:$chapter'), style: hintStyle),
       ],
     );
   }
@@ -8576,19 +8584,21 @@ class _EntryView extends StatelessWidget {
   /// description (the user, 2026-12-01).
   final List<String>? surahNames;
 
-  /// The bayts of [g]'s first reading told otherwise than Hafs, or nothing.
+  /// The bayts of [g]'s readings, those who read as Hafs too (مَٰلِكِ: عاصم
+  /// والكسائي ويعقوب وخلف; the user, 2026-12-08), or nothing.
   Widget? _evidence(_Reading g, HameshEntry e, double size) {
     final names = surahNames;
     if (names == null) return null;
-    final v = g.variants
-        .where((v) => v.riwayaId != hafsId && v.rule != 'comparison')
-        .firstOrNull;
-    if (v == null) return null;
+    final readings = [
+      for (final v in g.variants)
+        if (v.riwayaId != hafsId) v,
+    ];
+    if (readings.isEmpty) return null;
     final word = e.ayah.words
         .sublist(e.word, e.word + e.readings.first.count)
         .join(' ');
     return ReadingEvidence(
-      reading: v,
+      readings: readings,
       word: word,
       surahNames: names,
       after: e.ayah.words.skip(e.word + e.readings.first.count).toList(),
@@ -9393,8 +9403,41 @@ Widget? flashlightPanel({
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
+      // Each asl's evidence in its table, under its row; beside a farsh
+      // behind «عرض الدليل», the ishmam a farsh row of its own then (the
+      // user, 2026-12-08).
       if (groups.isNotEmpty)
-        _UsulBox(groups: groups, onTap: (_) {}, scale: 1.4),
+        _UsulBox(
+          groups: groups,
+          onTap: (_) {},
+          scale: 1.4,
+          evidence: (readings, width) {
+            final told = [
+              for (final v in readings)
+                // The ayahs' count is not of the two poems.
+                if (v.riwayaId != hafsId &&
+                    v.rule != 'ayah_count' &&
+                    !(entries.isNotEmpty && v.rule == 'ishmam_sad'))
+                  v,
+            ];
+            if (told.isEmpty) return null;
+            final v = told.first;
+            final words = quran.ayah(v.surah, v.ayah).words;
+            if (v.word >= words.length) return null;
+            return _UsulEvidence(
+              key: ValueKey(
+                'lamp-usul-evidence:${v.surah}:${v.ayah}:${v.word}:'
+                '${v.shownDescription}',
+              ),
+              readers: told,
+              word: words[v.word],
+              after: words.skip(v.word + 1).toList(),
+              surahNames: [for (final s in quran.surahs) s.nameAr],
+              hidden: entries.isNotEmpty,
+              width: width,
+            );
+          },
+        ),
       if (groups.isNotEmpty && entries.isNotEmpty) const SizedBox(height: 6),
       for (final e in entries)
         _EntryView(
@@ -9440,6 +9483,12 @@ HameshEntry withAlike(
       for (final v in variants.at([id], e.ayah.surah, e.ayah.number, k))
         if (!v.isUsul && !v.stopOnly && v.description.isNotEmpty) v.description,
   }.join('، ');
+  String? ishmamOf(String id) => [
+    for (var k = e.word; k < end; k++)
+      for (final v in variants.at([id], e.ayah.surah, e.ayah.number, k))
+        if (v.rule == 'ishmam_sad' && v.description.contains('بإشمام'))
+          v.description,
+  ].firstOrNull;
   final shownWording = settings.displayed == null
       ? ''
       : wordingOf(settings.displayed!);
@@ -9466,19 +9515,24 @@ HameshEntry withAlike(
               count: end - e.word,
               text: own,
               kind: VariantKind.farsh,
-              rule: 'comparison',
-              description: own != shown
-                  // Read as Hafs, the shown riwaya otherwise: told so.
-                  ? (own == readingText(variants, null, e.ayah, e.word, end)
-                        ? 'كقراءة حفص'
-                        // Its own farsh where it has one (لِفِتۡيَتِهِ for
-                        // al-Duri, al-Susi shown; the user, 2026-12-02).
-                        : (r.id == hafsId ? '' : wordingOf(r.id)))
-                  : settings.displayed == null
-                  ? 'كقراءة حفص'
-                  : shownWording.isEmpty
-                  ? 'كالرواية المعروضة'
-                  : '$shownWording، كالرواية المعروضة',
+              // Its evidence the ishmam's (109).
+              rule: ishmamOf(r.id) != null ? 'ishmam_sad' : 'comparison',
+              // Hamza's ishmam of the sad (ٱلصِّرَٰطَ) a row of its own, not
+              // «كقراءة حفص» (the user, 2026-12-08).
+              description:
+                  ishmamOf(r.id) ??
+                  (own != shown
+                      // Read as Hafs, the shown riwaya otherwise: told so.
+                      ? (own == readingText(variants, null, e.ayah, e.word, end)
+                            ? 'كقراءة حفص'
+                            // Its own farsh where it has one (لِفِتۡيَتِهِ for
+                            // al-Duri, al-Susi shown; the user, 2026-12-02).
+                            : (r.id == hafsId ? '' : wordingOf(r.id)))
+                      : settings.displayed == null
+                      ? 'كقراءة حفص'
+                      : shownWording.isEmpty
+                      ? 'كالرواية المعروضة'
+                      : '$shownWording، كالرواية المعروضة'),
             ),
   ];
   // A bare row of one reading as Hafs, the shown riwaya otherwise: told so
@@ -9536,4 +9590,74 @@ List<Variant> _asHafsOnlyWithOthers(List<Variant> rows) {
       else
         v,
   ];
+}
+
+/// An asl's readers and their reading in the lamp, its evidence under it;
+/// where the word has a farsh too, behind «عرض الدليل» (the user,
+/// 2026-12-08).
+class _UsulEvidence extends StatefulWidget {
+  const _UsulEvidence({
+    super.key,
+    required this.readers,
+    required this.word,
+    required this.after,
+    required this.surahNames,
+    required this.hidden,
+    this.width,
+  });
+
+  final double? width;
+
+  final List<Variant> readers;
+  final String word;
+  final List<String> after;
+  final List<String> surahNames;
+  final bool hidden;
+
+  @override
+  State<_UsulEvidence> createState() => _UsulEvidenceState();
+}
+
+class _UsulEvidenceState extends State<_UsulEvidence> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 2),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (widget.hidden)
+          Row(
+            children: [
+              if (widget.hidden)
+                TextButton(
+                  key: const ValueKey('lamp-usul-evidence-show'),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  onPressed: () => setState(() => _open = !_open),
+                  child: Text(
+                    _open ? 'إخفاء الدليل' : 'عرض الدليل',
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                ),
+            ],
+          ),
+        if (!widget.hidden || _open)
+          ReadingEvidence(
+            readings: widget.readers,
+            word: widget.word,
+            surahNames: widget.surahNames,
+            after: widget.after,
+            fontSize: 13,
+            width: widget.width,
+          ),
+      ],
+    ),
+  );
 }
