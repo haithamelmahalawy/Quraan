@@ -1351,10 +1351,11 @@ Map<String, int> buildAshabSilahUsul(
       return hafs.contains('ۢ') && skeleton('${v[4]}') == skeleton(hafs);
     });
   }
-  // «أَنجَيۡتَنَا» (الأنعام ٦٣): one wording for all who read it.
+  // «أَنجَيۡتَنَا» (الأنعام ٦٣): one wording for all who read it, Warsh's too
+  // (the user, 2026-12-09).
   for (final v in rows) {
     if (v[0] == 6 && v[1] == 63 && v[2] == 11 && v[5] == 'f') {
-      v[6] = 'بإبدال الألف ياءً ثم تاء مفتوحة';
+      v[6] = 'بإبدال الألف ياءً خالصة وإضافة تاء الخطاب';
     }
   }
   // Qalun's «نُؤْتِهِ»، «يُؤَدِّهِ»: the ha with its kasra, short; told sakin.

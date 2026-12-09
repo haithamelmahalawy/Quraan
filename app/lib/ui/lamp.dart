@@ -27,6 +27,22 @@ class WordTag {
   int get hashCode => Object.hash(ayah.surah, ayah.number, word);
 }
 
+/// A place on the page told by a panel of its own, not a word's: an asl in
+/// the usul band, its name or its words, its evidence for all the readers
+/// chosen (the user, 2026-12-09).
+class PanelTag {
+  const PanelTag(this.id, this.panel);
+
+  final String id;
+  final Widget? Function() panel;
+
+  @override
+  bool operator ==(Object other) => other is PanelTag && other.id == id;
+
+  @override
+  int get hashCode => id.hashCode;
+}
+
 /// The lamp of «تنبيه الاختلافات» laid on the mushaf, its light pointing up,
 /// dragged over the page as «الكشاف» was, which it took the place of (the
 /// user, 2026-11-27): its light on a word told otherwise shows at once,
@@ -75,8 +91,14 @@ class _LampState extends State<Lamp> {
   late Offset _at = widget.settings.flashlightAt ?? const Offset(.04, 0);
 
   /// The word under the beam's tip, its panel and its box in the area.
-  WordTag? _tag;
+  Object? _tag;
   Widget? _panel;
+
+  Widget? _panelOf(Object tag) => switch (tag) {
+    WordTag(:final ayah, :final word) => widget.panelFor(ayah, word),
+    PanelTag(:final panel) => panel(),
+    _ => null,
+  };
 
   /// Being dragged: the panel lets the beam through to the words beneath.
   bool _dragging = false;
@@ -137,7 +159,7 @@ class _LampState extends State<Lamp> {
   /// 2026-11-26): the whole light down to the lens, across its width as it
   /// narrows, the middle first. The beam lets the touch through to the words
   /// (it took the probe for itself, the words under it unseen).
-  (WordTag, Rect)? _touched(RenderBox box, Size area) {
+  (Object, Rect)? _touched(RenderBox box, Size area) {
     final tip = _tip(area);
     const across = [0.0, -.15, .15, -.3, .3, -.45, .45];
     for (var dy = 0.0; dy <= Lamp.beamHeight; dy += 3) {
@@ -154,9 +176,10 @@ class _LampState extends State<Lamp> {
         );
         for (final entry in result.path) {
           final target = entry.target;
-          if (target is RenderMetaData && target.metaData is WordTag) {
+          if (target is RenderMetaData &&
+              (target.metaData is WordTag || target.metaData is PanelTag)) {
             return (
-              target.metaData as WordTag,
+              target.metaData as Object,
               box.globalToLocal(target.localToGlobal(Offset.zero)) &
                   target.size,
             );
@@ -192,7 +215,7 @@ class _LampState extends State<Lamp> {
       if (rect != _wordRect) setState(() => _wordRect = rect);
       return;
     }
-    final panel = widget.panelFor(tag.ayah, tag.word);
+    final panel = _panelOf(tag);
     setState(() {
       _tag = tag;
       _wordRect = rect;
@@ -210,7 +233,7 @@ class _LampState extends State<Lamp> {
     final tag = _tag;
     if (tag == null || !mounted) return;
     setState(() {
-      _panel = widget.panelFor(tag.ayah, tag.word);
+      _panel = _panelOf(tag);
       if (_panel == null) {
         _tag = null;
         _wordRect = null;
@@ -430,7 +453,7 @@ class _LampState extends State<Lamp> {
                               final tag = _tag;
                               ErrorReport.report(
                                 context,
-                                where: tag == null
+                                where: tag is! WordTag
                                     ? null
                                     : 'سورة ${tag.ayah.surah}، آية '
                                           '${tag.ayah.number}، الكلمة '

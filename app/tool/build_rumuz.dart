@@ -28,6 +28,17 @@ const _reviewed = <String, List<int>>{
   // «عَنِ الْدُّورِيِّ مُخْتَلِساً جَلَا»: al-Duri named, «جلا» no ramz (the
   // user, 2026-12-09).
   'shatibiyya:455': [6],
+  // «وَبَعْدُ كَمْ نَمَا»: Ibn 'Amir's kaf and 'Asim's nun; «صُحْبَةٌ» of
+  // «يَسْتَبِينَ» (the user, 2026-12-09).
+  'shatibiyya:641': [2, 3, 5, 6, 8],
+  // «وَأَنْجَيْتَ لِلْكُوفِيِّ أَنْجَى تَحَوَّلَا»، «يُثَقِّلُ مَعْهُمُ هِشَامٌ وَشَامٍ»: the
+  // Kufis, Hisham and the Shami named; «أنجى»، «تحولا»، «معهم» no rumuz (the
+  // user, 2026-12-09).
+  'shatibiyya:644': [5, 7],
+  'shatibiyya:645': [5, 6],
+  // «مَنْ لَهُ بِخُلْفٍ أَتَى»: Ibn Dhakwan, Hisham by khulf, Nafi'; «بخلف» the
+  // khulf, not Khalaf (the user, 2026-12-09).
+  'shatibiyya:650': [5, 6, 8],
 };
 
 void main() {

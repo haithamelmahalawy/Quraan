@@ -614,6 +614,7 @@ class _MushafPageState extends State<MushafPage>
               groups: of,
               onTap: _openUsulReference,
               onGuide: _openUsulGuide,
+              lampPanel: _usulLampPanel,
               scale: 1.1,
               compact: true,
             ),
@@ -1234,6 +1235,7 @@ class _MushafPageState extends State<MushafPage>
                       groups: groups,
                       onTap: _openUsulReference,
                       onGuide: _openUsulGuide,
+                      lampPanel: _usulLampPanel,
                       scale: 1.5,
                     ),
             ),
@@ -1398,11 +1400,14 @@ class _MushafPageState extends State<MushafPage>
     final usulBox = usul.isEmpty
         ? null
         : Padding(
-            padding: const EdgeInsets.fromLTRB(4, 1, 4, 6),
+            // Room under the last asl for the lamp, its light reaching it
+            // (the user, 2026-12-09).
+            padding: const EdgeInsets.fromLTRB(4, 1, 4, 6 + Lamp.height),
             child: _UsulBox(
               groups: usul,
               onTap: _openUsulReference,
               onGuide: _openUsulGuide,
+              lampPanel: _usulLampPanel,
             ),
           );
     if (!withHamesh) {
@@ -4092,6 +4097,61 @@ class _MushafPageState extends State<MushafPage>
       surah: item.ayah.surah,
       surahNames: [for (final s in widget.quran.surahs) s.nameAr],
       after: _wordsAfter(item.ayah, item.word + 1),
+    );
+  }
+
+  /// The lamp over an asl in the band, its name or its words: its evidence
+  /// for all the readers chosen, each word's own (the user, 2026-12-09).
+  Widget? _usulLampPanel(String chapter, List<_UsulGroup> of) {
+    final readings = <Variant>[];
+    final seen = <String>{};
+    for (final g in of) {
+      for (final i in g.items.values) {
+        for (final v in [...i.readings, ...i.joined]) {
+          if (v.riwayaId == hafsId || v.rule == 'ayah_count') continue;
+          if (!seen.add(
+            '${v.riwayaId}:${v.surah}:${v.ayah}:${v.word}:${v.shownDescription}',
+          )) {
+            continue;
+          }
+          readings.add(v);
+        }
+      }
+    }
+    if (readings.isEmpty) return null;
+    final color = of.first.color;
+    (String, List<String>) placeOf(Variant v) {
+      final ayah = widget.quran.ayah(v.surah, v.ayah);
+      return (
+        v.word < ayah.words.length ? ayah.words[v.word] : '',
+        _wordsAfter(ayah, v.word + 1),
+      );
+    }
+
+    final (word, after) = placeOf(readings.first);
+    return Column(
+      key: ValueKey('lamp-usul-asl:$chapter'),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'دليل ${_chapterTitle(chapter)}',
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.bold,
+            color: color,
+          ),
+        ),
+        const SizedBox(height: 4),
+        ReadingEvidence(
+          readings: readings,
+          word: word,
+          after: after,
+          placeOf: placeOf,
+          surahNames: [for (final s in widget.quran.surahs) s.nameAr],
+          fontSize: 13,
+        ),
+      ],
     );
   }
 
@@ -7006,9 +7066,30 @@ class _UsulBox extends StatelessWidget {
     this.scale = 1,
     this.compact = false,
     this.evidence,
+    this.lampPanel,
   });
 
   final List<_UsulGroup> groups;
+
+  /// On the page: an asl's panel for the lamp, over its name or its words,
+  /// its evidence for all the readers chosen (the user, 2026-12-09).
+  final Widget? Function(String chapter, List<_UsulGroup> of)? lampPanel;
+
+  Widget _lampTagged(String chapter, List<_UsulGroup> of, Widget child) {
+    final panel = lampPanel;
+    if (panel == null) return child;
+    final first = [for (final g in of) ...g.items.values].firstOrNull;
+    if (first == null) return child;
+    return MetaData(
+      metaData: PanelTag(
+        'usul:$chapter:${first.ayah.surah}:${first.ayah.number}:${first.word}',
+        () => panel(chapter, of),
+      ),
+      behavior: HitTestBehavior.translucent,
+      child: child,
+    );
+  }
+
   final ValueChanged<_UsulItem> onTap;
   final ValueChanged<_UsulGroup>? onGuide;
 
@@ -7033,7 +7114,8 @@ class _UsulBox extends StatelessWidget {
       // One table for every asl, its columns alike (the user, 2026-12-01);
       // the rules told one under another where the band is narrow.
       child: LayoutBuilder(
-        builder: (context, box) => compact || box.maxWidth < _gridMinWidth
+        builder: (context, box) =>
+            compact || evidence == null && box.maxWidth < _gridMinWidth
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: _rules(),
@@ -7259,42 +7341,52 @@ class _UsulBox extends StatelessWidget {
         }
       }
       tables.add(
-        DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border.all(color: MushafColors.gold, width: 1),
-          ),
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  flex: _nameFlex,
-                  child: ColoredBox(
-                    color: _tint(color, head: true),
-                    child: Padding(
-                      padding: _cellPadding,
-                      child: Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: nameCell,
+        _lampTagged(
+          chapter,
+          of,
+          DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border.all(color: MushafColors.gold, width: 1),
+            ),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    flex: _nameFlex,
+                    child: ColoredBox(
+                      color: _tint(color, head: true),
+                      child: Padding(
+                        padding: _cellPadding,
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: nameCell,
+                        ),
                       ),
                     ),
                   ),
-                ),
-                Expanded(
-                  flex: all,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      border: BorderDirectional(
-                        start: BorderSide(color: MushafColors.gold, width: 1),
+                  Expanded(
+                    flex: all,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        border: BorderDirectional(
+                          start: BorderSide(color: MushafColors.gold, width: 1),
+                        ),
+                      ),
+                      // The last line down to the bottom of the asl's long
+                      // name, its colour and columns on under it (مد البدل,
+                      // the user, 2026-12-09).
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          ...lines.take(lines.length - 1),
+                          if (lines.isNotEmpty) Expanded(child: lines.last),
+                        ],
                       ),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: lines,
-                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -7433,7 +7525,7 @@ class _UsulBox extends StatelessWidget {
     final told = <String>{};
     for (final g in groups) {
       if (!_isUnifiedGroup(g)) {
-        rules.add(_plain(g, first: rules.isEmpty));
+        rules.add(_lampTagged(g.label, [g], _plain(g, first: rules.isEmpty)));
         continue;
       }
       final chapter = usulGuideLabel(g.label);
@@ -7453,10 +7545,12 @@ class _UsulBox extends StatelessWidget {
       if (!besideHafs &&
           of.every((o) => o.label == chapter && o.ways.isEmpty)) {
         for (final o in of) {
-          rules.add(_plain(o, first: rules.isEmpty));
+          rules.add(_lampTagged(o.label, [o], _plain(o, first: rules.isEmpty)));
         }
       } else {
-        rules.add(_chapter(chapter, of, first: rules.isEmpty));
+        rules.add(
+          _lampTagged(chapter, of, _chapter(chapter, of, first: rules.isEmpty)),
+        );
       }
     }
     return rules;
@@ -9549,9 +9643,9 @@ Widget? flashlightPanel({
               word: words[v.word],
               after: words.skip(v.word + 1).toList(),
               surahNames: [for (final s in quran.surahs) s.nameAr],
-              // Shown beside a farsh too, two bayts at most (the user,
-              // 2026-12-09).
-              hidden: false,
+              // The farsh's evidence alone shown at once, an asl's behind
+              // «عرض الدليل» (the user, 2026-12-09).
+              hidden: true,
               width: width,
             );
           },

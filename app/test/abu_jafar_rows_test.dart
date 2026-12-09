@@ -721,7 +721,7 @@ void main() {
       ]) {
         expect(
           where(id, 6, 63, 11).single[6],
-          'بإبدال الألف ياءً ثم تاء مفتوحة',
+          'بإبدال الألف ياءً خالصة وإضافة تاء الخطاب',
           reason: id,
         );
       }
@@ -1070,7 +1070,7 @@ void main() {
       for (final id in ['ibn_wardan', 'ibn_jammaz']) {
         final hajj = where(id, 6, 80, 3).firstWhere((v) => v[5] == 'f');
         expect('${hajj[4]}', isNot(contains('وٓ')));
-        expect(hajj[6], 'بتخفيف النون');
+        expect(hajj[6], 'بتخفيف النون مع إسقاط المد المشبع فيصبح مدًا طبيعيًا');
         final hadani = where(id, 6, 80, 7).single;
         expect('${hadani[4]}', contains('ىٰ'));
         expect('${hadani[4]}', contains('ۦ'));

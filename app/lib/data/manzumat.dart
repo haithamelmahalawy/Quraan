@@ -2094,6 +2094,41 @@ class Manzumat {
         RegExp('^بار[ئي]كم').hasMatch(_letters(hafs))) {
       return {453, 454};
     }
+    // «لَّئِنۡ أَنجَىٰنَا» (الأنعام ٦٣): «وَأَنْجَيْتَ لِلْكُوفِيِّ أَنْجَى تَحَوَّلَا»
+    // (644) on into «قُلِ اللهُ يُنْجِيكُمْ يُثَقِّلُ مَعْهُمُ هِشَامٌ» (645), not
+    // Shu'ba's «خُفْيَةً» (the user, 2026-12-09).
+    if (poem == Poem.shatibiyya &&
+        !v.isUsul &&
+        v.surah == 6 &&
+        (v.ayah == 63 && _letters(hafs.split(' ').first) == 'انجينا' ||
+            // «قُلِ ٱللَّهُ يُنَجِّيكُم» (٦٤) the same (the user, 2026-12-09).
+            v.ayah == 64 && _letters(hafs.split(' ').first) == 'ينجيكم')) {
+      return {644, 645};
+    }
+    // Shu'ba's «وَخِفۡيَةً» (الأنعام ٦٣، الأعراف ٥٥): «مَعًا خُفْيَةً فِي ضَمِّهِ
+    // كَسْرُ شُعْبَةٍ» (644).
+    if (poem == Poem.shatibiyya &&
+        !v.isUsul &&
+        RegExp(r'^[وف]?خفيه?ة?$').hasMatch(_letters(hafs.split(' ').first))) {
+      return {644};
+    }
+    // «سَبِيلُ ٱلۡمُجۡرِمِينَ» (الأنعام ٥٥): «سَبِيلَ بِرَفْعٍ خُذْ» (642), not 641's
+    // «يَسْتَبِينَ صُحْبَةٌ ذَكَّرُوا» of «وَلِتَسۡتَبِينَ» (the user, 2026-12-09).
+    if (poem == Poem.shatibiyya &&
+        !v.isUsul &&
+        v.surah == 6 &&
+        v.ayah == 55 &&
+        _letters(hafs.split(' ').first) == 'سبيل') {
+      return {642};
+    }
+    // Nafi''s «يُحۡزِنُكَ» (الأنعام ٣٣ and every other): «وَيَحْزُنُ غَيْرَ
+    // الْاَنْبِيَاءِ بِضَمٍّ وَاكْسِرِ الضَّمَّ أَحْفَلَا» (578) alone, not the
+    // book's 906 (the user, 2026-12-09).
+    if (poem == Poem.shatibiyya &&
+        !v.isUsul &&
+        RegExp(r'^[ولف]*[يت]حزن').hasMatch(_letters(hafs.split(' ').first))) {
+      return {578};
+    }
     // «يَأۡمُرُكُمۡ، يَأۡمُرُهُمۡ، تَأۡمُرُهُمۡ، يُشۡعِرُكُمۡ»: «حَلَا» of 453 on into
     // 454 to «تَلَا» and «وَيَنْصُرُكُمْ أَيْضاً ... جَلَا» (455), for every reader
     // (the user, 2026-12-09).

@@ -256,7 +256,13 @@ class ReadingEvidence extends StatefulWidget {
     this.fontSize = 13,
     this.width,
     this.rows = EvidenceRows.all,
+    this.placeOf,
   });
+
+  /// Each reading's own word and the words after it, where the readings are
+  /// of several words (an asl's evidence for all its words on the page, the
+  /// user, 2026-12-09); else [word] and [after].
+  final (String, List<String>) Function(Variant)? placeOf;
 
   /// The bayts shown.
   final EvidenceRows rows;
@@ -287,6 +293,9 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
   /// All the bayts shown, not the first alone.
   bool _all = false;
 
+  (String, List<String>) _place(Variant v) =>
+      widget.placeOf?.call(v) ?? (widget.word, widget.after);
+
   @override
   Widget build(BuildContext context) => FutureBuilder(
     future: ReadingEvidence._sources,
@@ -297,9 +306,10 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
       // Each bayt once, with the readings it is cited for.
       final cited = <String, (Poem, Bayt, CitedEvidence, List<Variant>)>{};
       for (final v in widget.readings) {
+        final (word, after) = _place(v);
         final r = manzumat.referenceOf(
           v,
-          widget.word,
+          word,
           v.surah,
           widget.surahNames,
           entries: book.at(v.surah, v.ayah, v.word),
@@ -309,9 +319,9 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
           b,
           evidenceOf(
             b,
-            widget.word,
-            after: widget.after,
-            evidence: manzumat.evidenceFor(poem, v, b.n, widget.word),
+            word,
+            after: after,
+            evidence: manzumat.evidenceFor(poem, v, b.n, word),
             description: v.shownDescription,
           ),
         );
@@ -347,12 +357,12 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
             !readings.any(
               (v) => evidenceNames(
                 bayt,
-                widget.word,
+                _place(v).$1,
                 v.riwayaId,
                 poem: poem,
                 rumuz: manzumat.rumuz(poem, bayt.n),
-                after: widget.after,
-                evidence: manzumat.evidenceFor(poem, v, bayt.n, widget.word),
+                after: _place(v).$2,
+                evidence: manzumat.evidenceFor(poem, v, bayt.n, _place(v).$1),
                 description: v.shownDescription,
               ),
             );

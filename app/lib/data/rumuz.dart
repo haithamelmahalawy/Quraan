@@ -111,6 +111,8 @@ const _names = <String, Set<String>>{
   'ذكوان': {'ibn_dhakwan'},
   'عامر': _ibnAmir,
   'شام': _ibnAmir,
+  // «لِلْكُوفِيِّ» (644; the user, 2026-12-09).
+  'كوفي': _kufiyun,
   'شعبة': {'shubah'},
   'حفص': {'hafs'},
   'عاصم': _asim,
