@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../data/reading_comparison.dart';
 import '../data/kharouf.dart';
 import '../data/manzumat.dart';
-import '../data/rumuz.dart';
 import '../models/qiraat_catalog.dart';
 import '../models/quran.dart';
 import 'kharouf_section.dart';
@@ -108,6 +107,7 @@ class ReadingReferences extends StatefulWidget {
     required this.surahNames,
     this.showBook = true,
     this.after = const [],
+    this.plain = false,
   });
 
   final List<Variant> readings;
@@ -116,6 +116,10 @@ class ReadingReferences extends StatefulWidget {
   final List<String> surahNames;
   final bool showBook;
   final List<String> after;
+
+  /// The word's screen: no ramz nor reader's name coloured, the evidence
+  /// all blue (the user, 2026-12-10).
+  final bool plain;
 
   @override
   State<ReadingReferences> createState() => _ReadingReferencesState();
@@ -187,6 +191,7 @@ class _ReadingReferencesState extends State<ReadingReferences> {
                 after: widget.after,
                 reference: g.first.$2,
                 manzumat: manzumat,
+                plain: widget.plain,
               ),
             ],
             const SizedBox(height: 14),
@@ -412,33 +417,10 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
                       border: Border.all(color: red, width: 1.3),
                       borderRadius: BorderRadius.circular(4),
                     ),
-                    // The evidence dark blue, each ramz's letter or a name
-                    // red (the user, 2026-12-08).
+                    // The evidence all dark blue, no ramz red (the user,
+                    // 2026-12-10).
                     child: Text.rich(
-                      TextSpan(
-                        children: [
-                          for (final (i, w) in ev.words.indexed) ...[
-                            if (i > 0) const TextSpan(text: ' '),
-                            if (manzumat
-                                .rumuz(poem, bayt.n)
-                                .contains(ev.from + i)) ...[
-                              TextSpan(
-                                text: w.substring(
-                                  0,
-                                  ramzLength(w, durrah: poem == Poem.durrah),
-                                ),
-                                style: const TextStyle(color: red),
-                              ),
-                              TextSpan(
-                                text: w.substring(
-                                  ramzLength(w, durrah: poem == Poem.durrah),
-                                ),
-                              ),
-                            ] else
-                              TextSpan(text: w),
-                          ],
-                        ],
-                      ),
+                      TextSpan(text: ev.words.join(' ')),
                       textDirection: TextDirection.rtl,
                       style: TextStyle(
                         fontSize: size,
@@ -635,9 +617,13 @@ class _ReadingReference extends StatefulWidget {
     required this.manzumat,
     this.after = const [],
     this.together = const [],
+    this.plain = false,
   });
 
   final Variant reading;
+
+  /// No ramz nor reader's name coloured ([ReadingReferences.plain]).
+  final bool plain;
 
   /// The readings alike in all with [reading], told in its card.
   final List<Variant> together;
@@ -708,7 +694,9 @@ class _ReadingReferenceState extends State<_ReadingReference> {
       decoration: BoxDecoration(
         color: MushafColors.page,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: q.color.withAlpha(120)),
+        border: Border.all(
+          color: (widget.plain ? MushafColors.frame : q.color).withAlpha(120),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -716,7 +704,10 @@ class _ReadingReferenceState extends State<_ReadingReference> {
           Text(
             _title(readers),
             key: const ValueKey('reference-readers'),
-            style: TextStyle(color: q.color, fontWeight: FontWeight.bold),
+            style: TextStyle(
+              color: widget.plain ? MushafColors.ink : q.color,
+              fontWeight: FontWeight.bold,
+            ),
           ),
           if (v.text.isNotEmpty)
             QuranWordText(
@@ -758,6 +749,7 @@ class _ReadingReferenceState extends State<_ReadingReference> {
                 reader: v.riwayaId,
                 together: [for (final t in widget.together) t.riwayaId],
                 poem: Poem.durrah,
+                plain: widget.plain,
                 rumuz: widget.manzumat.rumuz(Poem.durrah, b.n),
               ),
             const SizedBox(height: 10),
@@ -837,6 +829,7 @@ class _ReadingReferenceState extends State<_ReadingReference> {
               reader: v.riwayaId,
               together: [for (final t in widget.together) t.riwayaId],
               poem: r.poem,
+              plain: widget.plain,
               rumuz: widget.manzumat.rumuz(r.poem, b.n),
               contrary: contrary,
             ),

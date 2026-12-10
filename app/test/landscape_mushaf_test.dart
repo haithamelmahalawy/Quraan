@@ -371,8 +371,13 @@ void main() {
 
     await open();
     expect(find.text('ضبط المصباح'), findsOneWidget);
-    // Every asl on at first.
-    final switches = find.byType(SwitchListTile);
+    // Every asl on at first; «تفعيل الضغط» apart, off.
+    final switches = find.byWidgetPredicate(
+      (w) =>
+          w is SwitchListTile &&
+          w.key is ValueKey<String> &&
+          (w.key! as ValueKey<String>).value.startsWith('glow-usul'),
+    );
     expect(switches, findsWidgets);
     expect(
       t.widgetList<SwitchListTile>(switches).every((s) => s.value),

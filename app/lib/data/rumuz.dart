@@ -188,6 +188,9 @@ bool _hasName(String bare, String name) {
   if (bare.startsWith(name)) return true;
   for (final p in [
     'ولل',
+    // «وَلِنَافِعٍ» (229) (the user, 2026-12-09).
+    'ول',
+    'فل',
     'فلل',
     'وال',
     'فال',

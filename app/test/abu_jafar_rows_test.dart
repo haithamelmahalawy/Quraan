@@ -977,7 +977,7 @@ void main() {
         ];
         expect(at, hasLength(1), reason: id);
         final v = at.single;
-        expect([v[2], v[3], v[5]], [19, 2, 'f'], reason: id);
+        expect([v[2], v[3], v[5]], [19, 2, 'u'], reason: id);
         // The tha quiet, the dhal open, not doubled.
         expect('${v[4]}', contains('ثۡ ذَ'), reason: id);
         expect('${v[4]}', isNot(contains('ّ')), reason: id);

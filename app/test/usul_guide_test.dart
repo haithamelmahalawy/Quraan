@@ -221,8 +221,8 @@ void main() {
     // هأنتم 4, the ibdal of the single hamza 986, مِنسَاتَهُۥ; the 80 of
     // «ٱلنَّبِيٓءُ» and its bab and the 3 of «وَٱلصَّٰبِـِٔينَ»; the 4 of
     // «ٱلَّٰٓـِٔي»; «يُضَٰهُونَ» (2026-11-14). The 11 of «هُزُؤًا» and
-    // «كُفُؤًا» a farsh (2026-12-02).
-    expect(lin['الهمز المفرد'], hasLength(1079));
+    // «كُفُؤًا» a farsh (2026-12-02), the 5 of «أَنۢبِئَآءَ» (2026-12-10).
+    expect(lin['الهمز المفرد'], hasLength(1074));
     expect(
       kinds('الهمز المفرد')
           .where((k) => !k.startsWith('همز «ائتنا» ابتداءً: ')),
@@ -232,8 +232,7 @@ void main() {
         'الإبدال ألفًا',
         'الإبدال ياءً',
         'زيادة الهمزة',
-        // «أَنۢبِئَآءَ» (the user, 2026-11-29).
-        'إبدال الياء همزة',
+        // «أَنۢبِئَآءَ» a farsh, «إبدال الياء همزة» none (the user, 2026-12-10).
         // «هُزُؤٗا» and «كُفُؤٗا» a farsh, «إبدال الواو همزة» none (the user,
         // 2026-12-02).
         'حذف الهمزة',
@@ -256,8 +255,8 @@ void main() {
     expect(lin['الهمزتان من كلمتين'], hasLength(124));
     expect(kinds('الهمز المفرد').where((k) => k.contains('  ')), isEmpty);
     // With the 18 of «اتخذتم، أخذتم» (إدغام الذال في التاء), and «ٱرۡكَبۡ
-    // مَعَنَا» by izhar (the user, 2026-11-21).
-    expect(lin['الإدغام'], hasLength(40));
+    // مَعَنَا» by izhar (the user, 2026-11-21), «يَلۡهَثۡ ذَّٰلِكَ» too.
+    expect(lin['الإدغام'], hasLength(41));
     // With «عِوَجٗا قَيِّمٗا» (الكهف ١-٢) (the user, 2026-11-15).
     expect(lin['ترك السكت'], hasLength(5));
     expect(lin['النقل'], hasLength(3541));

@@ -132,6 +132,23 @@ class LampSettingsScreen extends StatelessWidget {
               subtitle: Text(mode.hintAr),
               onTap: () => settings.flashMode = mode,
             ),
+          // A word touched: its evidence and «التسهيل لقراءات التنزيل», or
+          // the bars (the user, 2026-12-10).
+          const Divider(height: 24),
+          SwitchListTile(
+            key: const ValueKey('word-tap-opens'),
+            value: settings.wordTapOpens,
+            activeThumbColor: MushafColors.green,
+            title: const Text(
+              'تفعيل الضغط',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+            subtitle: const Text(
+              'الضغط على الكلمة يفتح شاشة الأدلة والتسهيل لقراءات التنزيل، '
+              'ولا تنسدل القائمتان.',
+            ),
+            onChanged: (v) => settings.wordTapOpens = v,
+          ),
           // Whose farsh the hamesh tells (the user, 2026-12-01).
           const Divider(height: 24),
           _title('عرض الفرش'),

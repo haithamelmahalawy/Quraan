@@ -28,14 +28,17 @@ List<(String, Color)> usulKindsOf(Variant v) {
       : v.rule == 'imala_ha'
       ? [('إمالة هاء التأنيث', MushafColors.green)]
       : [
-          if (v.isImala)
+          // A ya of the idafa on a word leaned (وَمَحۡيَايَ for Warsh) told
+          // under its own chapter alone (the user, 2026-12-09).
+          if (v.isImala && v.rule != 'ya_idafa')
             // Warsh has no imala of his own: taqlil only.
             v.riwayaId == 'warsh' || RegExp('تقليل|بين').hasMatch(v.description)
                 ? ('التقليل', MushafColors.green)
                 : ('الإمالة', MushafColors.green),
           for (final l in usulOf(v))
-            if (!v.isImala || l != 'المدود') (l, own),
-          if (!v.isImala && usulOf(v).isEmpty) ('أصول أخرى', own),
+            if (!v.isImala || v.rule == 'ya_idafa' || l != 'المدود') (l, own),
+          if ((!v.isImala || v.rule == 'ya_idafa') && usulOf(v).isEmpty)
+            ('أصول أخرى', own),
         ];
 }
 

@@ -23,6 +23,7 @@ import 'lamp_settings_screen.dart';
 import 'jam_screen.dart';
 import 'mushaf_page.dart';
 import 'page_side_hint.dart';
+import 'mutashabihat_sheet.dart';
 import 'raised.dart';
 import 'mushaf_style_sheet.dart';
 import 'page_navigator.dart';
@@ -33,6 +34,7 @@ import 'page_slider.dart';
 import 'theme.dart';
 import 'lamp.dart';
 import 'word_swap.dart';
+import 'variant_sheet.dart';
 import '../services/pdf_export.dart';
 
 /// «الرواة» in the top bar: lets the riwayat's panel down beneath it, or
@@ -503,8 +505,76 @@ class _ReaderScreenState extends State<ReaderScreen>
   void _wordTapped(Ayah ayah, int word) {
     if (_swallowWord || _lampAway()) return;
     _touched = (ayah, word);
+    // «الضغط على الكلمة» on: its evidence and «التسهيل لقراءات التنزيل» as
+    // before, the bars not let down (the user, 2026-12-10).
+    if (widget.settings.wordTapOpens) {
+      if (_barsAway()) return;
+      _pendingWord?.cancel();
+      _pendingWord = Timer(_doubleTapWait, () {
+        _pendingWord = null;
+        if (mounted) _openWord(ayah, word);
+      });
+      return;
+    }
     _emptyTapped();
   }
+
+  /// The word's screen: its readings and their evidence; the mutashabihat
+  /// of a word with none, else its ayah.
+  void _openWord(Ayah ayah, int word) {
+    final places = widget.settings.showMutashabihat
+        ? widget.mutashabihat.placesFor(ayah.surah, ayah.number, word)
+        : const <MutashabihPlace>[];
+    final hasReadings = widget.variants
+        .at(widget.settings.selected, ayah.surah, ayah.number, word)
+        .isNotEmpty;
+    if (!hasReadings && places.length > 1) {
+      _openMutashabihat(places);
+      return;
+    }
+    // A word with nothing to compare opens its ayah: tafsir, recitation.
+    if (!hasReadings) {
+      _openAyah(ayah, word: word);
+      return;
+    }
+    VariantSheet.show(
+      context,
+      VariantSheet(
+        ayah: ayah,
+        word: word,
+        surahName: _quran.surah(ayah.surah).nameAr,
+        settings: widget.settings,
+        variants: widget.variants,
+        surahNames: [for (final s in _quran.surahs) s.nameAr],
+        nextWords: [
+          for (
+            var n = ayah.number + 1;
+            n <= _quran.surah(ayah.surah).ayahCount && n <= ayah.number + 3;
+            n++
+          )
+            ..._quran.ayah(ayah.surah, n).words,
+        ],
+        onAyah: () {
+          Navigator.of(context).pop();
+          _openAyah(ayah, word: word);
+        },
+        onMutashabihat: places.length > 1
+            ? () {
+                Navigator.of(context).pop();
+                _openMutashabihat(places);
+              }
+            : null,
+      ),
+    );
+  }
+
+  Future<void> _openMutashabihat(List<MutashabihPlace> places) =>
+      MutashabihatSheet.show(
+        context,
+        places: places,
+        quran: _quran,
+        onGo: _goToPage,
+      );
 
   /// A touch on the hamesh or where no word is: the bars, and the
   /// recitation from the page's first ayah then (the user, 2026-12-09).
@@ -929,6 +999,14 @@ class _ReaderScreenState extends State<ReaderScreen>
             if (_stylesOpen) _chrome = false;
           }),
         ),
+        // «عرض الأدلة»: the lamp's evidence of the farsh alone at once, or
+        // of the usul too (the user, 2026-12-10).
+        RaisedIcon(
+          key: const ValueKey('evidence-show'),
+          icon: Icons.format_quote_rounded,
+          tooltip: 'عرض الأدلة',
+          onTap: _pickEvidenceShow,
+        ),
         // How the changed words move: «انقلاب» always, its menu taken out of
         // the bottom bar (the user, 2026-12-08).
         // The double blink: turns the front camera on or off.
@@ -1107,6 +1185,68 @@ class _ReaderScreenState extends State<ReaderScreen>
           ),
         ),
       );
+
+  /// «عرض الأدلة»: the lamp's evidence of the farsh alone at once, an asl's
+  /// behind «عرض الدليل»; or of the usul too (the user, 2026-12-10).
+  Future<void> _pickEvidenceShow() => showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: MushafColors.paper,
+    builder: (context) => Directionality(
+      textDirection: TextDirection.rtl,
+      child: SafeArea(
+        child: ListenableBuilder(
+          listenable: widget.settings,
+          builder: (context, _) {
+            final now = widget.settings.evidenceShow;
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(
+                    'عرض الأدلة في المصباح',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: MushafColors.green,
+                    ),
+                  ),
+                ),
+                for (final (show, hint) in const [
+                  (
+                    EvidenceShow.farsh,
+                    'عرض أدلة الفرش فقط عند مرور المصباح على الكلمة',
+                  ),
+                  (
+                    EvidenceShow.all,
+                    'عرض أدلة الفرش والأصول عند مرور المصباح على الكلمة',
+                  ),
+                ])
+                  ListTile(
+                    key: ValueKey('evidence-show:${show.name}'),
+                    leading: Icon(
+                      show == now
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_unchecked,
+                      color: show == now ? MushafColors.gold : null,
+                    ),
+                    title: Text(
+                      show.labelAr,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    subtitle: Text(hint),
+                    onTap: () {
+                      widget.settings.evidenceShow = show;
+                      Navigator.of(context).pop();
+                    },
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+    ),
+  );
 
   /// «تصدير PDF»: the page in sight, its surah, or the whole mushaf, as
   /// shown: the riwaya shown and the hamesh of those chosen.

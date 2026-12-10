@@ -288,19 +288,10 @@ void main() {
   });
 
   test(
-    "Qalun's «أَنۢبِئَآءَ»: Hafs's word in the hamesh, the body changed",
+    "Qalun's «ٱلنَّبِيُّونَ»: Hafs's word in the hamesh, the body changed",
     () async {
       final variants = VariantRepository({'qalun', 'bazzi'});
       await variants.ensureLoaded(['qalun', 'bazzi']);
-      final notes = otherBodyNotes(
-        variants,
-        quran.ayah(3, 112),
-        27,
-        'qalun',
-        const ['bazzi'],
-        const [],
-      );
-      expect(notes.map((v) => v.riwayaId), ['bazzi']);
       final singular = otherBodyNotes(
         variants,
         quran.ayah(3, 84),

@@ -8,6 +8,7 @@ import 'package:qiraat_mushaf/data/arabic.dart';
 import 'package:qiraat_mushaf/data/reading_comparison.dart';
 import 'package:qiraat_mushaf/data/mutashabihat_repository.dart';
 import 'package:qiraat_mushaf/state/reader_settings.dart';
+import 'package:qiraat_mushaf/models/quran.dart';
 import 'package:qiraat_mushaf/ui/hafs_font_marks.dart';
 import 'package:qiraat_mushaf/ui/hamza_replacement_mark.dart';
 import 'package:qiraat_mushaf/ui/letter_above_mark.dart';
@@ -256,12 +257,13 @@ void main() {
           reason: id,
         );
       }
-      // «أَنۢبِئَآءَ»: its ya the hamza, not «بالهمز».
+      // «أَنۢبِئَآءَ»: its ya the hamza, not «بالهمز», a farsh (the user,
+      // 2026-12-10).
       for (final id in ['qalun', 'warsh']) {
         expect(
           variants
               .at([id], 2, 91, 23)
-              .where((v) => v.rule == 'hamza_zaida')
+              .where((v) => v.kind == VariantKind.farsh)
               .single
               .description,
           'بإبدال الياء همزة',
@@ -851,10 +853,7 @@ void main() {
     for (final target in [word(2, 176, 4), word(2, 176, 5)]) {
       expect(target, findsOneWidget);
       final parts = t.widget<InkText>(target).parts;
-      expect(
-        parts?.where((p) => p.$2 == ReadingColors.kabirIdgham).length,
-        1,
-      );
+      expect(parts?.where((p) => p.$2 == ReadingColors.kabirIdgham).length, 1);
       expect(
         find.ancestor(
           of: target,

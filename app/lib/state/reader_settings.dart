@@ -235,6 +235,13 @@ class ReaderSettings extends ChangeNotifier {
       FlashMode.values.asNameMap()[_get('flashMode')] ?? FlashMode.all;
   set flashMode(FlashMode mode) => _set('flashMode', mode.name);
 
+  /// The evidence the lamp shows at once: the farsh's alone, an asl's
+  /// behind «عرض الدليل», or both (the user, 2026-12-10).
+  EvidenceShow get evidenceShow =>
+      EvidenceShow.values.asNameMap()[_get('evidenceShow')] ??
+      EvidenceShow.farsh;
+  set evidenceShow(EvidenceShow show) => _set('evidenceShow', show.name);
+
   /// Whose farsh the hamesh tells: the hamesh riwayat's alone, or every
   /// chosen riwaya's, the shown one and those reading as it too (مَٰلِكِ:
   /// عاصم والكسائي ويعقوب وخلف، ومَلِكِ: الباقون) (the user, 2026-12-01).
@@ -251,6 +258,16 @@ class ReaderSettings extends ChangeNotifier {
 
   /// Turn to the next page with a double blink (front camera, on device).
   bool get blinkToOpen => _blinkToOpen;
+
+  /// Hamid's copy, built with `--dart-define=HAMID=true`: a word touched
+  /// opens its evidence at first (the user, 2026-12-10).
+  static const hamidBuild = bool.fromEnvironment('HAMID');
+
+  /// A word touched opens its evidence and «التسهيل لقراءات التنزيل», the
+  /// bars not let down; off, it lets the bars down as a touch elsewhere
+  /// (the user, 2026-12-10).
+  bool get wordTapOpens => _get('wordTapOpens') as bool? ?? hamidBuild;
+  set wordTapOpens(bool on) => _set('wordTapOpens', on);
 
   /// Two facing pages at once, as the mushaf lies open (right page odd).
   bool get twoPages => _twoPages;
@@ -462,6 +479,16 @@ enum FarshShow {
 
   final String labelAr;
   final String hintAr;
+}
+
+/// The evidence the lamp shows at once.
+enum EvidenceShow {
+  farsh('أدلة الفرش فقط'),
+  all('أدلة الفرش والأصول');
+
+  const EvidenceShow(this.labelAr);
+
+  final String labelAr;
 }
 
 /// What «الكشاف» tells of a word.

@@ -528,7 +528,17 @@ void _certify(String id, Map<int, List<Variant>> index, String book) {
         found = true;
         if (v.certified) continue;
         // The same reading is listed at every word it covers.
-        final certified = v.withCertified(how, p[6] == 'farsh', wujuh);
+        // Warsh's second way «ثلاثة البدل» or the ra's tarqiq an asl, not
+        // told with the farsh: «خَطِيٓـَٔتُهُۥ» بإثبات الألف alone, one with
+        // Qalun and Abu Ja'far; «طَيۡرَۢا»، «تَهۡجُرُونَ» (the user, 2026-12-10).
+        final certified = v.withCertified(
+          how,
+          p[6] == 'farsh',
+          RegExp(r'والثاني: (ثلاثة البدل|ترقيق الراء|ورقق الراء|ورقق راءه)$')
+                  .hasMatch(wujuh)
+              ? ''
+              : wujuh,
+        );
         for (var w = v.word; w < v.word + v.count; w++) {
           final at = index[VariantRepository.key(v.surah, v.ayah, w)]!;
           final i = at.indexOf(v);

@@ -180,6 +180,7 @@ class VariantSheet extends StatelessWidget {
                     surahNames: surahNames,
                     showBook: false,
                     after: [...ayah.words.sublist(to), ...nextWords],
+                    plain: true,
                   ),
                 ),
               if (comparedIds.isNotEmpty) ...[

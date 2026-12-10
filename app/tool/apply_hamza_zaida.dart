@@ -208,9 +208,17 @@ void applyHamzaZaida(String id, Map quran, List rows) {
     var how = '${v[6]}'
         .replaceAll(RegExp(r'\s*(مع ثلاثة البدل|والمد)'), '')
         .trim();
-    // «أَنۢبِئَآءَ»: its ya the hamza, not one added (ٱلنَّبِيٓءُ).
+    // «أَنۢبِئَآءَ»: its ya the hamza, not one added (ٱلنَّبِيٓءُ), a farsh
+    // in the hamesh, not the usul (the user, 2026-12-10).
     if (_bare(words[key]!).contains('أنبيا')) {
-      how = how.replaceFirst(RegExp(r'^بالهمز$'), 'بإبدال الياء همزة');
+      while (v.length < 8) {
+        v.add('');
+      }
+      v
+        ..[5] = 'f'
+        ..[6] = how.replaceFirst(RegExp(r'^بالهمز$'), 'بإبدال الياء همزة')
+        ..[7] = '';
+      continue;
     }
     // «ٱلنَّبِيٓـِٕـۧنَ» told letter by letter (the user, 2026-11-29).
     how = how.replaceFirst(

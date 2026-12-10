@@ -31,7 +31,12 @@ class PoemVerse extends StatefulWidget {
     this.poem = Poem.shatibiyya,
     this.rumuz = const {},
     this.contrary = false,
+    this.plain = true,
   });
+
+  /// The evidence all blue, no ramz red: in the lamp and the word's screen
+  /// alike (the user, 2026-12-10).
+  final bool plain;
 
   /// The reader the verse is cited for: his ramz or name in the evidence
   /// red, the rest of the evidence dark blue (the user, 2026-12-08).
@@ -93,6 +98,7 @@ class _PoemVerseState extends State<PoemVerse> {
     List<String> together = const [],
     Set<int> rumuz = const {},
     bool contrary = false,
+    bool plain = false,
   }) {
     final halves = [bayt.sadr, if (bayt.ajz.isNotEmpty) bayt.ajz];
     final words = [
@@ -110,10 +116,14 @@ class _PoemVerseState extends State<PoemVerse> {
               ) ??
               citedSpan([for (final (_, w) in words) w], cue, after);
     const red = Color(0xFFC62828);
-    const bold = TextStyle(fontWeight: FontWeight.bold, color: red);
     // The evidence dark blue, the reader's ramz or name red in it.
     const blue = TextStyle(fontWeight: FontWeight.bold, color: evidenceBlue);
-    const otherBold = TextStyle(fontWeight: FontWeight.bold, color: otherRamz);
+    final bold = plain
+        ? blue
+        : const TextStyle(fontWeight: FontWeight.bold, color: red);
+    final otherBold = plain
+        ? blue
+        : const TextStyle(fontWeight: FontWeight.bold, color: otherRamz);
     bool ramz(int i) =>
         reader != null &&
         rumuz.contains(i) &&
@@ -300,6 +310,7 @@ class _PoemVerseState extends State<PoemVerse> {
                         together: widget.together,
                         rumuz: widget.rumuz,
                         contrary: widget.contrary,
+                        plain: widget.plain,
                       ),
                     ],
                   ),
@@ -545,6 +556,15 @@ CitedEvidence evidenceOf(
 /// Whether the evidence [bayt] gives for [cue] names [reader] by his ramz or
 /// name: where none of his bayts does, he reads «من الضد» (the user,
 /// 2026-12-08).
+/// Bayts of one reader's chapter naming him by no ramz, his still: «وَمَا بَعْدَ
+/// هَمْزِ الْوَصْلِ إيتِ» (174) of Warsh's badal, told in his row (يَٰصَٰلِحُ
+/// ٱئۡتِنَا، the user, 2026-12-09).
+const _namedWithoutRamz = <(Poem, int), Set<String>>{
+  (Poem.shatibiyya, 174): {'warsh'},
+  // «لِكُلِّهِمْ» (225): the second of two hamzas made a letter of madd.
+  (Poem.shatibiyya, 225): {'*'},
+};
+
 bool evidenceNames(
   Bayt bayt,
   String cue,
@@ -564,6 +584,10 @@ bool evidenceNames(
       reviewedSpan(evidence, words.length, withNext(cue, after), description) ??
       citedSpan(words, cue, after) ??
       (0, words.length);
+  if (_namedWithoutRamz[(poem, bayt.n)] case final named?
+      when named.contains(reader) || named.contains('*')) {
+    return true;
+  }
   return [for (var i = span.$1; i < span.$2; i++) i].any(
     (i) =>
         rumuz.contains(i) &&

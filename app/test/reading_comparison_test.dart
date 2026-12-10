@@ -93,14 +93,10 @@ void main() {
         displayed: null,
         selected: ['warsh'],
       );
-      // «ٱلۡأَنۢبِيَآءَ» with its hamza: in the usul below, not the hamesh.
+      // «ٱلۡأَنۢبِيَآءَ» with its hamza: a farsh in the hamesh, the only one
+      // (the user, 2026-12-10).
       expect(
-        compared.where((v) => v.inHamesh),
-        isEmpty,
-        reason: 'word $w: ${ayah.words[w]}',
-      );
-      expect(
-        compared.any((v) => v.rule == 'hamza_zaida'),
+        compared.where((v) => v.inHamesh).isNotEmpty,
         w == 15,
         reason: 'word $w: ${ayah.words[w]}',
       );
