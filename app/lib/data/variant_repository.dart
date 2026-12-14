@@ -451,7 +451,7 @@ void _certify(String id, Map<int, List<Variant>> index, String book) {
           // Warsh's أَرَءَيۡتَ, its two faces told in the usul: the book quotes it
           // (أفرأيت) in its farsh.
           if (v.rule == 'tasheel_word' &&
-              v.description.contains('ألفًا خالصة مع المد المشبع للساكنين')) {
+              v.description.contains('ألفًا خالصة مع المد المشبع')) {
             found = true;
           }
           // «ءَا۬عۡجَمِيّٞ» (فصلت 44) of Qalun and Abu Ja'far, eased with the

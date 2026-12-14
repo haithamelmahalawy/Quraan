@@ -2905,13 +2905,14 @@ void _finishRows(
     }
   }
   // «عَٰلِمِ ٱلۡغَيۡبِ» (سبأ ٣) read «عَلَّٰمِ»: told as the alif moved after the
-  // lam, the lam doubled (the user, 2026-11-16, 2026-11-25).
+  // lam, the lam doubled and opened (the user, 2026-11-16, 2026-11-25,
+  // 2026-12-13).
   for (final v in (data['variants'] as List).cast<List>()) {
     if (v[0] == 34 && v[1] == 3 && v[2] == 10 && v[5] == 'f') {
-      v[6] = 'بتشديد اللام ونقل ألف المد بعد اللام';
+      v[6] = 'بتشديد اللام مع الفتح ونقل ألف المد بعد اللام';
     }
     // «ٱلۡغُرُفَٰتِ» (سبأ ٣٧) read «ٱلۡغُرۡفَتِ»: the singular, its ta open as
-    // the rasm (the user, 2026-11-25).
+    // the rasm (the user, 2026-11-25; kept so, 2026-12-13).
     if (v[0] == 34 && v[1] == 37 && v[2] == 21 && v[5] == 'f') {
       v[4] = 'ٱلۡغُرۡفَتِ';
       v[6] = 'بحذف الألف (على الإفراد)';

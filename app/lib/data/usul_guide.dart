@@ -122,7 +122,7 @@ const _openSecond = {
 String twoHamzasKind(Variant v) {
   if (isMaddFarq(v)) return 'مد الفرق';
   if (isRepeatedIstifham(v)) return 'الاستفهام المكرر';
-  if (v.description.contains('للساكنين')) return 'أرأيت';
+  if (v.description.contains('ألفًا خالصة مع المد المشبع')) return 'أرأيت';
   // أَشَهِدُواْ: Hafs's word has no second hamza; the riwaya's is with a damma.
   if (v.surah == 43 && v.ayah == 19) return 'المفتوحة والمضمومة';
   final pair = RegExp('[ءأإئؤ][ً-ٰٟ]*[^ءأإئؤ]{0,2}?[ءأإئؤ]([ً-ٰٟ]*)');

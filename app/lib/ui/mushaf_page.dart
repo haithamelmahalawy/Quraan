@@ -307,6 +307,28 @@ class HameshEntry {
   /// The word is on the page again in another ayah: its ayah told beside it
   /// (ٱلرِّيَٰحَ - آية ٤٨، الروم ٤٦ و٤٨ on one page; the user, 2026-12-06).
   bool ayahTold = false;
+
+  /// The word twice or more in its ayah: which of them, «الأولى»، «الثانية»
+  /// (وَنَخِيلٞ صِنۡوَانٞ وَغَيۡرُ صِنۡوَانٖ، الرعد ٤; the user, 2026-12-13).
+  String? get placeInAyah {
+    if (together > 1 ||
+        hafs.trim().contains(' ') ||
+        word >= ayah.words.length) {
+      return null;
+    }
+    // Its letters as written, its small alif too: «يُخَٰدِعُونَ» not one with
+    // «يَخۡدَعُونَ» (البقرة ٩).
+    String written(String w) => w.replaceAll(RegExp('[ً-ٟۖ-ۭ]'), '');
+    final bare = written(ayah.words[word]);
+    final at = [
+      for (final (i, w) in ayah.words.indexed)
+        if (written(w) == bare) i,
+    ];
+    if (at.length < 2) return null;
+    const names = ['الأولى', 'الثانية', 'الثالثة', 'الرابعة', 'الخامسة'];
+    final n = at.indexOf(word);
+    return n < 0 || n >= names.length ? null : names[n];
+  }
 }
 
 /// A word's letters, its alifs aside: «ٱلرِّيَاحَ» and «ٱلرِّيَٰحَ» one word; an
@@ -2860,7 +2882,7 @@ class _MushafPageState extends State<MushafPage>
         // أَرَءَيۡتَ: its second hamza, or the letter Warsh writes it on (رَٰٓ).
         final araayta =
             v.rule == 'tasheel_word' &&
-            d.contains('ألفًا خالصة مع المد المشبع للساكنين');
+            d.contains('ألفًا خالصة مع المد المشبع');
         int at(bool Function(String) test) =>
             letters.indexed.skip(1).where((l) => test(l.$2)).firstOrNull?.$1 ??
             -1;
@@ -4556,15 +4578,20 @@ List<_UsulGroup> _usulNotes(
     // (e.g. Warsh's extended mim silah versus Ibn Kathir's). Do not use
     // the main text's comparison filter to choose the margin examples.
     for (final v in facesTold(
-      maddFarqTold(
-        ajamiTold(
-          majrahaTold(
-            irkabTold(
-              variants.forBand(
-                {...s.selected, ?s.displayed},
-                ayah.surah,
-                ayah.number,
+      istifhamTold(
+        maddFarqTold(
+          ajamiTold(
+            majrahaTold(
+              irkabTold(
+                variants.forBand(
+                  {...s.selected, ?s.displayed},
+                  ayah.surah,
+                  ayah.number,
+                  w,
+                ),
+                ayah,
                 w,
+                s,
               ),
               ayah,
               w,
@@ -4572,7 +4599,6 @@ List<_UsulGroup> _usulNotes(
             ),
             ayah,
             w,
-            s,
           ),
           ayah,
           w,
@@ -4593,7 +4619,8 @@ List<_UsulGroup> _usulNotes(
               v.bandNote != 'بالإدغام' &&
               !isHafsMajraha(v) &&
               !isHafsAjami(v) &&
-              !isHafsMaddFarq(v) ||
+              !isHafsMaddFarq(v) &&
+              !isRepeatedIstifham(v) ||
           isRoutineMadd(v) ||
           !showYaqubMimExample(v, ayah.words[w]) ||
           // A ya read unlike Hafs told for all who read it, the shown
@@ -4809,6 +4836,20 @@ List<_UsulGroup> _usulNotes(
           ));
       g.note = [?g.note, ...notes].join('\n');
     }
+  }
+  // Warsh's «جملة الإيواء»: seven words of a hamza that is the word's fa he
+  // keeps, told in a note under الهمز المفرد wherever one is on the page, the
+  // word not shaded (the user, 2026-12-13).
+  if ({...s.selected, ?s.displayed}.contains('warsh') &&
+      s.kinds.contains(VariantKind.hamza) &&
+      words.any((e) => isIwaWord(e.$1.words[e.$2]))) {
+    const label = 'الهمز المفرد';
+    final g =
+        groups.values
+            .where((g) => usulGuideLabel(g.label) == label)
+            .firstOrNull ??
+        (groups['$label:'] = _UsulGroup(label, ReadingColors.forLabel(label)));
+    g.note = [?g.note, _iwaNote].join('\n');
   }
   // «الوقف على الهمز» last, «السكت قبل الهمز» just before it, the others in
   // the order of the page (the user, 2026-11-18).
@@ -5060,6 +5101,53 @@ bool isHafsMaddFarq(Variant v) =>
 /// Hafs with the reader who reads its two faces as he does (ورش، حفص; the
 /// user, 2026-12-09).
 @visibleForTesting
+/// «الاستفهام المكرر» where a chosen reader is told: Hafs's own row too, his
+/// question at both, the two words written «أَءِذَا، أَءِنَّا» (الرعد ٥ and the
+/// rest he questions twice; the user, 2026-12-13).
+@visibleForTesting
+Iterable<Variant> istifhamTold(Iterable<Variant> rows, Ayah ayah, int w) {
+  final at = '${ayah.surah}:${ayah.number}:$w';
+  final i = repeatedIstifham.toList().indexOf(at);
+  // «إِنَّكُمۡ ... أَئِنَّكُمۡ» (العنكبوت ٢٨-٢٩): Hafs's first a statement.
+  if (i < 0 || ayah.surah == 29) return rows;
+  final list = rows.toList();
+  if (list.any((v) => v.riwayaId == hafsId && v.word == w) ||
+      !list.any((v) => v.word == w && isRepeatedIstifham(v))) {
+    return list;
+  }
+  final pair = repeatedIstifham.toList().sublist(i - i % 2, i - i % 2 + 2);
+  // The other word in the next ayah (النازعات ١٠-١١): «أَءِذَا» of ١١.
+  String bare(String place) {
+    final [s, a, n] = place.split(':').map(int.parse).toList();
+    final word = s == ayah.surah && a == ayah.number
+        ? ayah.words[n]
+        : place == '79:11:0'
+        ? 'أَءِذَا'
+        : 'أَءِنَّا';
+    return word.replaceAll(RegExp('[ً-ٰٟۖ-ۭ]'), '');
+  }
+
+  final names = [for (final p in pair) bare(p)];
+  return [
+    ...list,
+    Variant(
+      riwayaId: hafsId,
+      surah: ayah.surah,
+      ayah: ayah.number,
+      word: w,
+      count: 1,
+      text: ayah.words[w],
+      kind: VariantKind.hamza,
+      description: 'بالاستفهام مع التحقيق',
+      rule: 'tasheel_word',
+      usulWays: [
+        'الاستفهام في الأولى والثانية بالتحقيق في '
+            '${names.map((t) => '«$t»').join(' و')}',
+      ],
+    ),
+  ];
+}
+
 Iterable<Variant> maddFarqTold(Iterable<Variant> rows, Ayah ayah, int w) {
   final list = rows.toList();
   final of = list
@@ -9061,12 +9149,18 @@ class _EntryView extends StatelessWidget {
   }
 
   /// « - آية ٤٨» of a word on the page again in another ayah, null else.
-  static InlineSpan? _ayahSpan(HameshEntry e, TextStyle label) => e.ayahTold
-      ? TextSpan(
-          text: ' - آية ${arabicDigits(e.ayah.number)} ',
-          style: label.copyWith(fontWeight: FontWeight.w600),
-        )
-      : null;
+  static InlineSpan? _ayahSpan(HameshEntry e, TextStyle label) {
+    final place = e.placeInAyah;
+    if (!e.ayahTold && place == null) return null;
+    return TextSpan(
+      text: [
+        if (place != null) ' ($place)',
+        if (e.ayahTold) ' - آية ${arabicDigits(e.ayah.number)}',
+        ' ',
+      ].join(),
+      style: label.copyWith(fontWeight: FontWeight.w600),
+    );
+  }
 
   /// «(معًا)» or «(جميعًا)» of a note told for several places, null for one.
   static InlineSpan? _togetherSpan(HameshEntry e, TextStyle label) =>
@@ -10068,3 +10162,13 @@ class _UsulEvidenceState extends State<_UsulEvidence> {
     ),
   );
 }
+
+/// «جملة الإيواء»: the seven words whose hamza, the word's fa, Warsh keeps
+/// (ٱلۡمَأۡوَىٰ، مَأۡوَىٰهُ، مَأۡوَىٰهُمُ، مَأۡوَىٰكُمُ، فَأۡوُۥٓاْ، تُـٔۡوِيٓ، تُـٔۡوِيهِ).
+bool isIwaWord(String word) =>
+    RegExp(r'^[وف]?(ل?موي(ه|هم|كم)?|فوو|تويه?)$').hasMatch(skeleton(word));
+
+const _iwaNote =
+    'ملحوظة: ويُستثنى: جملة الإيواء، وهي سبعة ألفاظ لا يبدلها ورش: '
+    '﴿الْمَأْوَىٰ﴾، ﴿مَأْوَاهُ﴾، ﴿مَأْوَاهُمْ﴾، ﴿مَأْوَاكُمُ﴾، ﴿فَأْوُوا﴾، '
+    '﴿تُؤْوِي﴾، ﴿تُؤْوِيهِ﴾، على الرغم من أنها فاء الكلمة';

@@ -1051,7 +1051,7 @@ void main() {
     final readings = variants.at(['warsh'], 19, 77, 0).toList();
     expect(
       readings.singleWhere((v) => v.rule == 'tasheel_word').description,
-      'بوجهين: تسهيل الهمزة الثانية، أو إبدالها ألفًا خالصة مع المد المشبع للساكنين وصلاً فقط',
+      'بوجهين: تسهيل الهمزة الثانية، أو إبدالها ألفًا خالصة مع المد المشبع وصلاً فقط',
     );
     expect(readings.where((v) => v.rule == 'naql'), hasLength(1));
     expect(readings.where((v) => v.inHamesh), isEmpty);
