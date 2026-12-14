@@ -4840,16 +4840,21 @@ List<_UsulGroup> _usulNotes(
   // Warsh's «جملة الإيواء»: seven words of a hamza that is the word's fa he
   // keeps, told in a note under الهمز المفرد wherever one is on the page, the
   // word not shaded (the user, 2026-12-13).
+  // The words named before it, «وَمَأْوَاهُمْ» (the user, 2026-12-14).
+  final iwa = {
+    for (final e in words)
+      if (isIwaWord(e.$1.words[e.$2])) '«${noteWord(e.$1.words[e.$2])}»',
+  };
   if ({...s.selected, ?s.displayed}.contains('warsh') &&
       s.kinds.contains(VariantKind.hamza) &&
-      words.any((e) => isIwaWord(e.$1.words[e.$2]))) {
+      iwa.isNotEmpty) {
     const label = 'الهمز المفرد';
     final g =
         groups.values
             .where((g) => usulGuideLabel(g.label) == label)
             .firstOrNull ??
         (groups['$label:'] = _UsulGroup(label, ReadingColors.forLabel(label)));
-    g.note = [?g.note, _iwaNote].join('\n');
+    g.note = [?g.note, 'ملحوظة: ${iwa.join('، ')} $_iwaNote'].join('\n');
   }
   // «الوقف على الهمز» last, «السكت قبل الهمز» just before it, the others in
   // the order of the page (the user, 2026-11-18).
@@ -8980,8 +8985,9 @@ class _EntryView extends StatelessWidget {
 
   /// The bayts of [g]'s readings, those who read as Hafs too (مَٰلِكِ: عاصم
   /// والكسائي ويعقوب وخلف; the user, 2026-12-08), or nothing.
-  Widget? _evidence(_Reading g, HameshEntry e, double size) =>
-      _evidenceOf(g.variants, e, size, EvidenceRows.named);
+  /// None now: all of them in the cells under the table (the user,
+  /// 2026-12-14).
+  Widget? _evidence(_Reading g, HameshEntry e, double size) => null;
 
   /// The bayts of [variants] shown as [rows]: each under the readers it names
   /// alone, by a ramz or a name, none with «من الضد» under the rest; those
@@ -8990,8 +8996,9 @@ class _EntryView extends StatelessWidget {
     Iterable<Variant> variants,
     HameshEntry e,
     double size,
-    EvidenceRows rows,
-  ) {
+    EvidenceRows rows, {
+    bool byPoem = false,
+  }) {
     final names = surahNames;
     if (names == null) return null;
     final readings = [
@@ -9013,6 +9020,7 @@ class _EntryView extends StatelessWidget {
       after: e.ayah.words.skip(e.word + e.readings.first.count).toList(),
       fontSize: size,
       rows: rows,
+      byPoem: byPoem,
     );
   }
 
@@ -9022,23 +9030,44 @@ class _EntryView extends StatelessWidget {
       entry.readings,
       entry,
       (compact ? 7.5 : 10) * scale,
-      EvidenceRows.unnamed,
+      EvidenceRows.all,
+      // A cell of each poem's bayts under the readers, all the readers'
+      // (the user, 2026-12-14).
+      byPoem: true,
     );
     if (shared == null) return _body(context);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _body(context),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: shared,
-        ),
-      ],
+    // The bayts in a column of their own beside the readers and their
+    // descriptions, as tall as they (the user, 2026-12-14).
+    final side = BorderSide(
+      color: MushafColors.gold.withAlpha(220),
+      width: 0.8,
+    );
+    return _noteLine(
+      Table(
+        columnWidths: const {0: FlexColumnWidth(5), 1: FlexColumnWidth(4)},
+        children: [
+          TableRow(
+            children: [
+              _body(context, line: false),
+              TableCell(
+                verticalAlignment: TableCellVerticalAlignment.fill,
+                child: Container(
+                  key: const ValueKey('lamp-evidence-column'),
+                  decoration: BoxDecoration(
+                    border: Border(top: side, bottom: side, left: side),
+                  ),
+                  alignment: AlignmentDirectional.topStart,
+                  child: shared,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
-  Widget _body(BuildContext context) {
+  Widget _body(BuildContext context, {bool line = true}) {
     final e = entry;
     final label = TextStyle(
       fontSize: (compact ? 7.5 : 10) * scale,
@@ -9064,7 +9093,7 @@ class _EntryView extends StatelessWidget {
         'margin-reference:${e.ayah.surah}:${e.ayah.number}:${e.word}',
       ),
       onTap: () => onTap(e.ayah, e.word),
-      child: _noteLine(
+      child: (line ? _noteLine : (Widget w) => w)(
         LayoutBuilder(
           builder: (context, box) =>
               box.maxWidth >= _tableMinWidth &&
@@ -9848,7 +9877,9 @@ Widget? flashlightPanel({
       final told = here || into ? only(value) : null;
       if (told != null) kept.items[key] = told;
     }
-    if (kept.items.isNotEmpty) groups.add(kept);
+    // A note of the word alone, its group with no row (جملة الإيواء, the
+    // user, 2026-12-14).
+    if (kept.items.isNotEmpty || kept.note != null) groups.add(kept);
   }
   var entries = _togetherEntries([
     for (final e in _entriesOf([ayah], variants, settings))
@@ -10169,6 +10200,6 @@ bool isIwaWord(String word) =>
     RegExp(r'^[وف]?(ل?موي(ه|هم|كم)?|فوو|تويه?)$').hasMatch(skeleton(word));
 
 const _iwaNote =
-    'ملحوظة: ويُستثنى: جملة الإيواء، وهي سبعة ألفاظ لا يبدلها ورش: '
+    'ويُستثنى: جملة الإيواء، وهي سبعة ألفاظ لا يبدلها ورش: '
     '﴿الْمَأْوَىٰ﴾، ﴿مَأْوَاهُ﴾، ﴿مَأْوَاهُمْ﴾، ﴿مَأْوَاكُمُ﴾، ﴿فَأْوُوا﴾، '
     '﴿تُؤْوِي﴾، ﴿تُؤْوِيهِ﴾، على الرغم من أنها فاء الكلمة';

@@ -94,8 +94,10 @@ void main() {
       hafs: 'يُوقِدُونَ',
       surah: 13,
     );
-    // «يُوقِدُونَ صُحْبَةٌ» names not Qalun: he reads «من الضد» (2026-12-08).
-    expect(find.text('الدليل (من الضد)'), findsWidgets);
+    // «يُوقِدُونَ صُحْبَةٌ» names not Qalun: «الدليل» alone over it, no
+    // «(من الضد)» (the user, 2026-12-14).
+    expect(find.text('الدليل'), findsWidgets);
+    expect(find.text('الدليل (من الضد)'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

@@ -445,7 +445,7 @@ void main() {
       );
       final r = manzumat.referenceOf(v, hafs, s, surahs);
       expect(r.poem, Poem.durrah, reason: '$s:$a');
-      expect(r.mention, {66}, reason: '$s:$a');
+      expect(r.mention, {66, 67}, reason: '$s:$a');
     }
   });
 

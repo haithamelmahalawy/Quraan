@@ -146,6 +146,11 @@ class Manzumat {
       ? const [
           (keys: ['*'], span: (6, 11)),
         ]
+      // And 803 whole after it, boxed too (the user, 2026-12-14).
+      : poem == Poem.shatibiyya && n == 803 && v.surah == 15 && v.ayah == 8
+      ? const [
+          (keys: ['*'], span: (0, 11)),
+        ]
       // «فَطَرَنِيٓ» (هود ٥١): «وَقُلْ فَطَرَنْ في هُودَ هَادِيِهِ أَوْصَلَا» alone
       // (the user, 2026-12-13).
       : poem == Poem.shatibiyya && n == 396 && v.surah == 11 && v.ayah == 51
@@ -292,11 +297,9 @@ class Manzumat {
       n == 262 && _warshQad(poem, v) ||
       n == 214 && _warshOpenWaw(poem, v, hafs) ||
       n == 792 && poem == Poem.shatibiyya && _repeatedQuestion(v) ||
-      poem == Poem.shatibiyya &&
-          (n == 343 && mention.contains(344) ||
-              n == 461 &&
-                  mention.contains(460) &&
-                  v.description.startsWith('بالهمز'));
+      // 461's «وَضُمَّ لِبَاقِيهِمْ» evidence of «هُزُؤًا» too, as in the lamp
+      // (the user, 2026-12-14).
+      poem == Poem.shatibiyya && n == 343 && mention.contains(344);
 
   /// The reviewed evidence of a bayt; null where it was not reviewed.
   List<EvidenceSpan>? evidence(Poem poem, int n) =>
@@ -2269,6 +2272,13 @@ class Manzumat {
         (v.surah == 67 && v.ayah == 3 && v.word == 14 ||
             v.surah == 69 && v.ayah == 8 && v.word == 0)) {
       return {272};
+    }
+    // «أَمَانِيَّ» and «أَمَانِيُّهُمۡ»: «خِفُّ الأَمَانِيَ مُسْجَلَا» (66) on to
+    // «أَلَا» of 67 (the user, 2026-12-14).
+    if (poem == Poem.durrah &&
+        !v.isUsul &&
+        RegExp('^[وفب]?اماني').hasMatch(_letters(hafs))) {
+      return {66, 67};
     }
     // «بَارِئِكُمۡ» (البقرة ٥٤): «حَلَا» of 453 on into «وَإِسْكَانُ بَارِئْكُمْ
     // وَيَأْمُرُكُمْ لَهُ وَيَأْمُرُهُمْ أَيْضاً وَتَأْمُرُهُمْ تَلَا» (454), for every

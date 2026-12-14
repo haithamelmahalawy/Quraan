@@ -1294,15 +1294,15 @@ Map<String, int> buildAshabUsul(
 
 /// The user's own corrections, run last.
 void _userRasm(List variants) {
-  // «لَتُبَيِّتُنَّهُۥ» (النمل ٤٩) told by its two letters; «ءَايَةٞ» (العنكبوت
-  // ٥٠) read one, with the ta marbuta (the user, 2026-12-09).
+  // «لَتُبَيِّتُنَّهُۥ» (النمل ٤٩) told by its two letters; «ءَايَتٞ» (العنكبوت
+  // ٥٠) read one, with the open ta of the rasm (the user, 2026-12-14).
   for (final v in variants.cast<List>()) {
     if (v[5] != 'f') continue;
     if (v[0] == 27 && v[1] == 49 && v[2] == 3 && v[6] == 'بالتاء وضم التاء') {
       v[6] = 'بإبدال النون التي بعد اللام تاءً وبضم التاء التي بعد الياء';
     }
     if (v[0] == 29 && v[1] == 50 && v[2] == 4 && v[6] == 'بحذف الألف') {
-      v[4] = 'ءَايَةٞ';
+      v[4] = 'ءَايَتٞ';
     }
   }
 }

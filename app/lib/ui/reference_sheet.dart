@@ -262,7 +262,13 @@ class ReadingEvidence extends StatefulWidget {
     this.width,
     this.rows = EvidenceRows.all,
     this.placeOf,
+    this.byPoem = false,
   });
+
+  /// The lamp's farsh: all the bayts of all the readers, under the table, a
+  /// cell for the Shatibiyya's and one for the Durrah's, each whole (the
+  /// user, 2026-12-14).
+  final bool byPoem;
 
   /// Each reading's own word and the words after it, where the readings are
   /// of several words (an asl's evidence for all its words on the page, the
@@ -297,6 +303,168 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
 
   /// All the bayts shown, not the first alone.
   bool _all = false;
+
+  /// The bayts shown in their poem, by the middle one of the three shown.
+  final _context = <String, int>{};
+
+  /// [bayt] in its poem: three bayts, [center] in the middle, moved up or
+  /// down one at a time, one leaving at the other end; [bayt] shaded, its
+  /// evidence in the red box (the user, 2026-12-14).
+  Widget _inPoem(
+    Manzumat manzumat,
+    Poem poem,
+    Bayt bayt,
+    CitedEvidence ev,
+    int center,
+    double size,
+    String key,
+  ) {
+    const red = Color(0xFFC62828);
+    final all = manzumat.verses(poem);
+    final at = all.indexWhere((b) => b.n == center);
+    if (at < 0) return const SizedBox.shrink();
+    final from = (at - 1).clamp(0, all.length - 1);
+    final to = (at + 1).clamp(0, all.length - 1);
+    Widget verse(Bayt b) {
+      final style = TextStyle(
+        fontSize: size,
+        height: 1.5,
+        color: MushafColors.ink,
+      );
+      final halves = [b.sadr, if (b.ajz.isNotEmpty) b.ajz];
+      final lines = <Widget>[];
+      var i = 0;
+      for (final half in halves) {
+        final words = half.split(' ').where((w) => w.isNotEmpty).toList();
+        final spans = <InlineSpan>[];
+        final boxed = <String>[];
+        void flush() {
+          if (boxed.isEmpty) return;
+          spans.add(
+            WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                decoration: BoxDecoration(
+                  border: Border.all(color: red, width: 1.3),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  boxed.join(' '),
+                  style: style.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: evidenceBlue,
+                  ),
+                ),
+              ),
+            ),
+          );
+          boxed.clear();
+        }
+
+        for (final w in words) {
+          final inEvidence =
+              b.n == bayt.n && i >= ev.from && i < ev.from + ev.words.length;
+          if (inEvidence) {
+            boxed.add(w);
+          } else {
+            flush();
+            spans.add(TextSpan(text: spans.isEmpty ? w : ' $w'));
+          }
+          i++;
+        }
+        flush();
+        lines.add(
+          Text.rich(
+            TextSpan(children: spans),
+            style: style,
+            textDirection: TextDirection.rtl,
+          ),
+        );
+      }
+      return Container(
+        key: ValueKey('lamp-context-bayt:${b.n}'),
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: b.n == bayt.n
+              ? MushafColors.goldLight.withAlpha(200)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 30,
+              child: Text(
+                '${b.n}',
+                style: TextStyle(
+                  fontSize: size * .8,
+                  color: MushafColors.frame,
+                ),
+              ),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: lines,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    Widget move(IconData icon, String tip, int? to, String k) => IconButton(
+      key: ValueKey(k),
+      tooltip: tip,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(),
+      visualDensity: VisualDensity.compact,
+      onPressed: to == null ? null : () => setState(() => _context[key] = to),
+      icon: Icon(icon, size: 20, color: MushafColors.green),
+    );
+    return Container(
+      key: const ValueKey('lamp-evidence-in-poem'),
+      margin: const EdgeInsets.only(top: 3, bottom: 3),
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: MushafColors.page,
+        border: Border.all(color: MushafColors.frame.withAlpha(90)),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [for (var j = from; j <= to; j++) verse(all[j])],
+            ),
+          ),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              move(
+                Icons.keyboard_arrow_up,
+                'البيت السابق',
+                at > 1 ? all[at - 1].n : null,
+                'lamp-context-up',
+              ),
+              move(
+                Icons.keyboard_arrow_down,
+                'البيت التالي',
+                at < all.length - 2 ? all[at + 1].n : null,
+                'lamp-context-down',
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 
   (String, List<String>) _place(Variant v) =>
       widget.placeOf?.call(v) ?? (widget.word, widget.after);
@@ -381,9 +549,6 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
         final key = '${poem.name}:${bayt.n}';
         final explanation = manzumat.explanation(poem, bayt.n);
         final open = _expanded.contains(key);
-        final contrary =
-            widget.rows == EvidenceRows.all &&
-            (contraryOver[key] ?? contraryOf(c));
         return Column(
           key: ValueKey('lamp-evidence:${poem.name}:${bayt.n}'),
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -394,22 +559,16 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Text(
-                  '${poem.nameAr} ${bayt.n}: ',
+                  widget.byPoem
+                      ? '${poem == Poem.durrah ? 'د' : 'ش'} ${bayt.n}: '
+                      : '${poem.nameAr} ${bayt.n}: ',
                   style: TextStyle(
                     fontSize: size * .8,
                     color: MushafColors.frame,
                   ),
                 ),
-                if (contrary)
-                  Text(
-                    '(من الضد) ',
-                    key: const ValueKey('lamp-evidence-contrary'),
-                    style: TextStyle(
-                      fontSize: size * .8,
-                      fontWeight: FontWeight.bold,
-                      color: red,
-                    ),
-                  ),
+                // No «(من الضد)» before it, the evidence alone (the user,
+                // 2026-12-14).
                 Flexible(
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -452,8 +611,35 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
                       size: 17,
                     ),
                   ),
+                // The bayt in its poem, the one before and after it: an eye
+                // struck through till opened (the user, 2026-12-14).
+                IconButton(
+                  key: const ValueKey('lamp-evidence-context'),
+                  tooltip: _context.containsKey(key)
+                      ? 'إخفاء'
+                      : 'عرض في ${poem.nameAr}',
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  constraints: const BoxConstraints(),
+                  style: const ButtonStyle(
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  onPressed: () => setState(
+                    () => _context.containsKey(key)
+                        ? _context.remove(key)
+                        : _context[key] = bayt.n,
+                  ),
+                  icon: Icon(
+                    _context.containsKey(key)
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                    color: MushafColors.green,
+                    size: 17,
+                  ),
+                ),
               ],
             ),
+            if (_context[key] case final center?)
+              _inPoem(manzumat, poem, bayt, ev, center, size, key),
             if (open && explanation != null) ...[
               const Divider(height: 8),
               Text(
@@ -479,6 +665,26 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
               ),
             ],
           ],
+        );
+      }
+
+      if (widget.byPoem) {
+        // The Shatibiyya's bayts, then the Durrah's, a little space between
+        // them, no heading nor line: «ش» or «د» before each number (the
+        // user, 2026-12-14).
+        return Padding(
+          key: const ValueKey('lamp-evidence-by-poem'),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final (i, c) in ordered.indexed) ...[
+                if (i > 0) SizedBox(height: c.$1 == ordered[i - 1].$1 ? 3 : 10),
+                row(c),
+              ],
+            ],
+          ),
         );
       }
 

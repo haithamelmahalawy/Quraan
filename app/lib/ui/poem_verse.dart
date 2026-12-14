@@ -114,7 +114,10 @@ class _PoemVerseState extends State<PoemVerse> {
                 withNext(cue, after),
                 description,
               ) ??
-              citedSpan([for (final (_, w) in words) w], cue, after);
+              citedSpan([for (final (_, w) in words) w], cue, after) ??
+              // Whole where nothing narrows it, as the lamp boxes it
+              // (الرضاعة's 339-340, the user, 2026-12-14).
+              (0, words.length);
     const red = Color(0xFFC62828);
     // The evidence dark blue, the reader's ramz or name red in it.
     const blue = TextStyle(fontWeight: FontWeight.bold, color: evidenceBlue);
@@ -175,7 +178,8 @@ class _PoemVerseState extends State<PoemVerse> {
           children: [
             if (labelled) ...[
               Text(
-                fromContrary ? 'الدليل (من الضد)' : 'الدليل',
+                // «الدليل» alone, no «(من الضد)» (the user, 2026-12-14).
+                'الدليل',
                 key: fromContrary ? const ValueKey('evidence-contrary') : null,
                 style: style.copyWith(
                   fontSize: (style.fontSize ?? 16) * .7,
