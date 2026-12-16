@@ -39,11 +39,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The runner's download of Flutter can drop midway (curl 56): one more try.
       - uses: subosito/flutter-action@v2
+        id: flutter
+        continue-on-error: true
         with:
           channel: stable
           flutter-version: 3.47.6
           cache: true
+
+      - uses: subosito/flutter-action@v2
+        if: steps.flutter.outcome == 'failure'
+        with:
+          channel: stable
+          flutter-version: 3.47.6
+          cache: false
 
       - name: Dependencies
         run: flutter pub get
@@ -67,11 +77,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The runner's download of Flutter can drop midway (curl 56): one more try.
       - uses: subosito/flutter-action@v2
+        id: flutter
+        continue-on-error: true
         with:
           channel: stable
           flutter-version: 3.47.6
           cache: true
+
+      - uses: subosito/flutter-action@v2
+        if: steps.flutter.outcome == 'failure'
+        with:
+          channel: stable
+          flutter-version: 3.47.6
+          cache: false
 
       - name: Dependencies
         run: flutter pub get
