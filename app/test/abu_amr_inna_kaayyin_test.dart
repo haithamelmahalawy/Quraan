@@ -15,17 +15,23 @@ void main() {
   for (final id in ['susi', 'duri_abuamr']) {
     test(id, () {
       final r = rows(id);
-      List at(int s, int a, int w, String rule) => r.firstWhere(
-        (v) =>
-            v[0] == s && v[1] == a && v[2] == w && v.length > 7 && v[7] == rule,
-      );
       for (final (s, a, w) in const [
         (12, 24, 15),
         (12, 100, 42),
         (42, 27, 13),
         (42, 51, 19),
       ]) {
-        expect('${at(s, a, w, 'tasheel_pair')[4]}', endsWith('هُۥ'));
+        // The ibdal of «يَشَآءُ إِلَىٰ» and its like Warsh's wording, its rule
+        // «ibdal_waw» (the user, 2026-12-16).
+        final row = r.firstWhere(
+          (v) =>
+              v[0] == s &&
+              v[1] == a &&
+              v[2] == w &&
+              v.length > 7 &&
+              const {'tasheel_pair', 'ibdal_waw'}.contains(v[7]),
+        );
+        expect('${row[4]}', endsWith('هُۥ'));
       }
       expect(
         r.any(

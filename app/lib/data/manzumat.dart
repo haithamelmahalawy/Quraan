@@ -124,6 +124,34 @@ class Manzumat {
       ? const [
           (keys: ['*'], span: (4, 10)),
         ]
+      // «ٱلرِّيَٰحِ» (البقرة ١٦٤): «شَاعَ وَالرِّيحَ وَحَّدَا» alone, al-Kahf's
+      // and al-Jathiya's after it theirs (the user, 2026-12-16).
+      : poem == Poem.shatibiyya && n == 490 && v.surah == 2 && v.ayah == 164
+      ? const [
+          (keys: ['*'], span: (3, 6)),
+        ]
+      // «أَنَّ ٱلۡقُوَّةَ … وَأَنَّ ٱللَّهَ» (البقرة ١٦٥): «وَأَنَّ اكْسِرْ مَعًا حَائِزَ
+      // الْعُلَا» alone (the user, 2026-12-16).
+      : poem == Poem.durrah && n == 70 && v.surah == 2 && v.ayah == 165
+      ? const [
+          (keys: ['*'], span: (10, 15)),
+        ]
+      // The Durrah's 13 to its own: Ya'qub's «وَقَبْلَ سَاكِنٍ أَتْبِعًا حُزْ»,
+      // Khalaf al-'Ashir's «غَيْرُهُ أَصْلَهُ تَلَا» (the user, 2026-12-16).
+      : poem == Poem.durrah &&
+            n == 13 &&
+            v.isUsul &&
+            const {'ruways', 'rawh'}.contains(v.riwayaId) &&
+            (v.shownDescription.contains('إتباعًا') || v.rule == 'ha_damir')
+      ? const [
+          (keys: ['*'], span: (5, 10)),
+        ]
+      : poem == Poem.durrah &&
+            n == 13 &&
+            const {'idris', 'ishaq'}.contains(v.riwayaId)
+      ? const [
+          (keys: ['*'], span: (10, 13)),
+        ]
       : _susiKhulfKabir(poem, v) && _susiJussive(v) && n == 124
       ? [
           (
@@ -632,19 +660,26 @@ class Manzumat {
         );
       }
     }
-    if (!const {'ruways', 'rawh'}.contains(v.riwayaId)) return null;
-    // Ya'qub's mim kasr after the kasr of the ha before a sakin (قِبۡلَتِهِمِ
-    // ٱلَّتِي): read like Abu Amr, told with him and Hamza in the Shatibiyya's
-    // «وَمِنْ دُونِ وَصْلٍ ضَمُّهَا قَبْلَ سَاكِنٍ ...» (113-114), not the Durrah's 13
-    // (the user, 2026-12-15).
+    // Khalaf al-'Ashir's ha with the damma before a sakin (بِهُمُ ٱلۡأَسۡبَابُ):
+    // Hamza's bayts, and the Durrah's «غَيْرُهُ أَصْلَهُ تَلَا» (13) (the user,
+    // 2026-12-16).
     if (v.isUsul &&
-        v.shownDescription == 'بكسر ميم الجمع إتباعًا للهاء قبل الساكن') {
-      return _reference(Poem.shatibiyya, {113, 114});
+        const {'idris', 'ishaq'}.contains(v.riwayaId) &&
+        v.shownDescription == 'بضم الهاء إتباعًا للميم قبل الساكن') {
+      return _reference(Poem.shatibiyya, {113, 114}, {13});
     }
+    if (!const {'ruways', 'rawh'}.contains(v.riwayaId)) return null;
     final Set<int> mention;
     var asl = const <int>{};
+    // Each of the Durrah's bayts to its own (the user, 2026-12-16): Ya'qub's
+    // ha «وَالضَّمُّ فِي الْهَاءِ حُلَّلَا / عَنِ الْيَاءِ إِنْ تَسْكُنْ سِوَى الْفَرْدِ»
+    // (11-12), its mim before a sakin, with the damma or the kasr (يُرِيهُمُ
+    // ٱللَّهُ، بِهِمِ ٱلۡأَسۡبَابُ), «وَقَبْلَ سَاكِنٍ أَتْبِعًا حُزْ» (13); no more
+    // the Shatibiyya's 113-114 for the kasr (2026-12-15).
     if (v.rule == 'ha_damir') {
-      mention = RegExp(r'هُمُ$').hasMatch(v.text) ? {13} : {11, 12};
+      // Before a sakin (يُرِيهُمُ ٱللَّهُ، عَلَيۡهُمُ ٱلذِّلَّةُ), its mim told with the
+      // ha, no row of its own: 13 too (the user, 2026-12-16).
+      mention = RegExp(r'هُمُ$').hasMatch(v.text) ? {11, 12, 13} : {11, 12};
     } else if (v.rule == 'mim_jam' ||
         v.isUsul && v.shownDescription.contains('ميم الجمع إتباعًا')) {
       mention = {13};
@@ -1023,7 +1058,7 @@ class Manzumat {
   // Khalaf al-'Ashir's, the book's quote from another chapter (Durrah 56, the
   // zawaid, for «يَقۡضِ» الأنعام ٥٧): his asl's bayt and the Durrah's two (the
   // user, 2026-11-14).
-  static const _durrahSilentOnKhalaf = {'6:57:17', '7:40:7'};
+  static const _durrahSilentOnKhalaf = {'6:57:17', '7:40:7', '2:184:20'};
   static const _durrahSilentOnAbuJafar = {
     '12:110:10',
     '27:51:5',
@@ -1078,8 +1113,25 @@ class Manzumat {
     // «بَارِئِكُمۡ»: «بَارِئْ بَابَ يَأْمُرْ أَتِمَّ حُمْ» (the user, 2026-12-09).
     '2:54:12': {66},
     '2:54:19': {66},
+    // «وَلَٰكِنَّ ٱلۡبِرَّ» (البقرة ١٧٧): «وَثَقِّلَا / وَلَكِنْ وَبَعْدُ انْصِبْ أَلَا»
+    // (the user, 2026-12-16).
+    '2:177:8': {73, 74},
+    // «يَأۡمُرُكُمۡ» and its like: «بَارِئْ بَابَ يَأْمُرْ أَتِمَّ حُمْ» (the user,
+    // 2026-12-16).
+    '2:67:6': {66},
+    '2:93:21': {66},
+    '2:169:1': {66},
+    '2:268:3': {66},
+    '3:80:1': {66},
+    '3:80:7': {66},
+    '4:58:2': {66},
+    '7:157:12': {66},
+    '52:32:1': {66},
     // «تَعۡبُدُونَ»: «يَعْبُدُوا خَاطِبْ فَشَا» (the user, 2026-12-10).
     '2:83:6': {67},
+    // «عَمَّا تَعۡمَلُونَ» (البقرة ١٤٩): «خِطَابَ يَقُولُو طِبْ وَقَبْلَ وَمِنْ حَلاَ»
+    // (the user, 2026-12-16).
+    '2:149:16': {69},
     // «فَأَزَلَّهُمَا»: «أَزَلَّ فَشَا» (the user, 2026-12-08).
     '2:36:0': {65},
     '3:39:7': {86},
@@ -2267,6 +2319,12 @@ class Manzumat {
   Set<int> _reviewedVerses(Poem poem, Variant v, String hafs) {
     final kabir = _abuAmrKabir(poem, v, hafs);
     if (kabir.isNotEmpty) return kabir;
+    // «عَمَّا يَعۡمَلُونَ» (البقرة ١٤٤): «خِطَابَ يَقُولُو طِبْ وَقَبْلَ وَمِنْ حَلاَ /
+    // وَقَبْلُ يَعِي إِذْ غِبْ فَتىً» (69-70), not 67 (the user, 2026-12-16).
+    if (poem == Poem.durrah && _at(v) == '2:144:33') return {69, 70};
+    // «عَمَّا تَعۡمَلُونَ» (البقرة ١٤٩): «وَفي يَعْمَلُونَ الْغَيْبُ حَلَّ» (489)
+    // alone (the user, 2026-12-16).
+    if (poem == Poem.shatibiyya && _at(v) == '2:149:16') return {489};
     // «تَلۡقَفُ» (الأعراف، طه، الشعراء), its lam opened and its qaf doubled:
     // «وَتَلَقَّفُ ارْ / فَعِ الْجَزْمَ» (878) alone, not 528 nor 694 (the user,
     // 2026-12-16); al-Bazzi's ta in wasl keeps its own (528).

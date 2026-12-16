@@ -4118,8 +4118,9 @@ class _MushafPageState extends State<MushafPage>
   }
 
   void _openUsulReference(_UsulItem item) {
-    if (widget.onHameshTap case final tap?) return tap();
-    if (widget.tapTaken?.call() ?? false) return;
+    // An asl of the band opens its screen at once, the bars not let down,
+    // put away by the same touch if down (the user, 2026-12-16).
+    widget.tapTaken?.call();
     ReferenceSheet.show(
       context,
       readings: item.readings,
@@ -4204,8 +4205,9 @@ class _MushafPageState extends State<MushafPage>
   /// A label of the key: the rule explained, for every selected riwaya that
   /// has it, the page's own first.
   void _openUsulGuide(_UsulGroup group) {
-    if (widget.onHameshTap case final tap?) return tap();
-    if (widget.tapTaken?.call() ?? false) return;
+    // The asl's name: its screen, the asl explained with its evidence, at
+    // once, the bars not let down (the user, 2026-12-16).
+    widget.tapTaken?.call();
     final chapter = usulGuideLabel(group.label);
     UsulGuideSheet.show(
       context,

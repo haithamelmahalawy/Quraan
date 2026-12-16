@@ -550,6 +550,25 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
       // Bayts whose evidence goes on from one into the next («وَالصِّرَاطَ
       // فَاسْجُلَا / وَبِالسِّينِ طِبْ», الدرة ١٠-١١) one box (the user,
       // 2026-12-15).
+      // The bayt's two halves apart, a space of three letters or so between
+      // them (the user, 2026-12-16).
+      List<InlineSpan> halves(Poem poem, Bayt bayt, CitedEvidence ev) {
+        final cut =
+            bayt.sadr.split(' ').where((w) => w.isNotEmpty).length - ev.from;
+        if (cut <= 0 ||
+            cut >= ev.words.length ||
+            _wordAcrossHalves(poem, bayt)) {
+          return [TextSpan(text: _joined(ev.words))];
+        }
+        return [
+          TextSpan(text: _joined(ev.words.take(cut))),
+          // Spaces, not a box: at the end of a line they take no line of their
+          // own.
+          const TextSpan(text: ' \u2003\u2002'),
+          TextSpan(text: _joined(ev.words.skip(cut))),
+        ];
+      }
+
       Widget row(List<(Poem, Bayt, CitedEvidence, List<Variant>)> group) {
         final (poem, bayt, _, _) = group.first;
         final key = '${poem.name}:${bayt.n}';
@@ -591,9 +610,54 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
                     ),
                     // The evidence all dark blue, no ramz red (the user,
                     // 2026-12-10).
+                    // Two bayts in one box: the first's number in a circle
+                    // between them (the user, 2026-12-16).
                     child: Text.rich(
                       TextSpan(
-                        text: [for (final c in group) ...c.$3.words].join(' '),
+                        children: [
+                          for (final (i, c) in group.indexed) ...[
+                            if (i > 0) ...[
+                              const TextSpan(text: ' '),
+                              WidgetSpan(
+                                alignment: PlaceholderAlignment.middle,
+                                child: Container(
+                                  key: ValueKey(
+                                    'lamp-evidence-bayt-end:${group[i - 1].$2.n}',
+                                  ),
+                                  constraints: BoxConstraints(
+                                    minWidth: size * 1.3,
+                                    minHeight: size * 1.3,
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(size),
+                                    border: Border.all(
+                                      color: MushafColors.frame,
+                                      width: 1.2,
+                                    ),
+                                  ),
+                                  child: Center(
+                                    widthFactor: 1,
+                                    heightFactor: 1,
+                                    child: Text(
+                                      '${group[i - 1].$2.n}',
+                                      style: TextStyle(
+                                        fontSize: size * .6,
+                                        height: 1,
+                                        fontWeight: FontWeight.normal,
+                                        color: MushafColors.frame,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const TextSpan(text: ' '),
+                            ],
+                            ...halves(c.$1, c.$2, c.$3),
+                          ],
+                        ],
                       ),
                       textDirection: TextDirection.rtl,
                       style: TextStyle(
@@ -1137,3 +1201,53 @@ List<List<(Poem, Bayt, CitedEvidence, List<Variant>)>> _consecutive(
 /// The Durrah's 7 and 8, its readers as their asl: not evidence of a word,
 /// never cited; the Shatibiyya's bayt alone then (the user, 2026-12-08).
 bool _durrahAsl(Bayt b) => b.n == 7 || b.n == 8;
+
+/// A word the bayt's two halves share (وَقَبْلَ سَا / كِنٍ): no space between
+/// them. Marked with «ـ» or «-», or one of these, not marked.
+bool _wordAcrossHalves(Poem poem, Bayt bayt) =>
+    bayt.sadr.trimRight().endsWith('ـ') ||
+    bayt.ajz.trimLeft().startsWith('-') ||
+    (poem == Poem.shatibiyya ? _shatibiyyaAcross : _durrahAcross).contains(
+      bayt.n,
+    );
+
+const _shatibiyyaAcross = {
+  336,
+  507,
+  606,
+  625,
+  642,
+  707,
+  769,
+  780,
+  797,
+  798,
+  803,
+  816,
+  851,
+  878,
+  1012,
+};
+const _durrahAcross = {
+  13,
+  51,
+  61,
+  70,
+  72,
+  87,
+  101,
+  108,
+  131,
+  133,
+  156,
+  191,
+  196,
+  208,
+};
+
+/// A bayt's words joined, a word cut in two by «ـ» or «-» (فِيـ / هِمَا) one
+/// word again.
+String _joined(Iterable<String> words) => words
+    .join(' ')
+    .replaceAll(RegExp(r'ـ\s+-?'), '')
+    .replaceAll(RegExp(r'\s+-'), '');

@@ -118,39 +118,43 @@ void main() {
       v.key,
   };
 
-  testWidgets('own usul examples open nothing, whatever the base reading', (
-    t,
-  ) async {
-    for (final displayed in [null, 'warsh', 'ibn_wardan']) {
-      await showReader(
-        t,
-        page: 2,
-        selected: {'warsh', 'ibn_wardan'},
-        displayed: displayed,
-      );
-      for (final (label, rule, verses) in [
-        ('النقل', 'naql', [226]),
-        ('مد البدل', 'badal', [171, 172]),
-      ]) {
-        final example = find.byKey(
-          ValueKey('usul-reference:$label:2:4:9:warsh'),
+  testWidgets(
+    'own usul examples open their screen, whatever the base reading',
+    (t) async {
+      for (final displayed in [null, 'warsh', 'ibn_wardan']) {
+        await showReader(
+          t,
+          page: 2,
+          selected: {'warsh', 'ibn_wardan'},
+          displayed: displayed,
         );
-        await t.ensureVisible(example);
-        await t.pumpAndSettle();
-        await t.tap(example);
-        // A second tap awaited first.
-        await t.pump(kDoubleTapTimeout);
-        await settleSources(t);
-        // The hamesh opens nothing of its own now (the user, 2026-12-09).
-        expect(
-          find.byType(ReferenceSheet),
-          findsNothing,
-          reason: '$rule $verses',
-        );
+        for (final (label, rule, verses) in [
+          ('النقل', 'naql', [226]),
+          ('مد البدل', 'badal', [171, 172]),
+        ]) {
+          final example = find.byKey(
+            ValueKey('usul-reference:$label:2:4:9:warsh'),
+          );
+          await t.ensureVisible(example);
+          await t.pumpAndSettle();
+          await t.tap(example);
+          // A second tap awaited first.
+          await t.pump(kDoubleTapTimeout);
+          await settleSources(t);
+          // An asl of the band opens its screen at once, the bars not let
+          // down (the user, 2026-12-16; nothing before, 2026-12-09).
+          expect(
+            find.byType(ReferenceSheet),
+            findsOneWidget,
+            reason: '$rule $verses',
+          );
+          Navigator.of(t.element(find.byType(ReferenceSheet))).pop();
+          await t.pumpAndSettle();
+        }
+        expect(t.takeException(), isNull);
       }
-      expect(t.takeException(), isNull);
-    }
-  });
+    },
+  );
 
   // A word touched lets the two bars down, no screen opened; «الاستماع
   // والتفسير» opens its ayah (the user, 2026-12-09).
@@ -224,7 +228,7 @@ void main() {
     },
   );
 
-  testWidgets('ana uhyii: bayt 521 for the word, nothing from the margin', (
+  testWidgets('ana uhyii: bayt 521 for the word, the margin its asl', (
     t,
   ) async {
     await showReader(t, page: 43);
@@ -246,8 +250,8 @@ void main() {
     // A second tap awaited first.
     await t.pump(kDoubleTapTimeout);
     await settleSources(t);
-    // The hamesh opens nothing of its own now (the user, 2026-12-09).
-    expect(find.byType(ReferenceSheet), findsNothing);
+    // An asl of the band opens its screen at once (the user, 2026-12-16).
+    expect(find.byType(ReferenceSheet), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 

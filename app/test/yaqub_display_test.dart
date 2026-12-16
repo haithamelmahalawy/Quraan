@@ -103,10 +103,11 @@ void main() {
       ('qunbul', 3, 13, 12, 'و'),
       ('ibn_wardan', 3, 13, 12, 'و'),
       ('ibn_jammaz', 3, 13, 12, 'و'),
-      // يَشَآءُ إِلَىٰ: the waw their first face; Qalun's the tasheel.
+      // يَشَآءُ إِلَىٰ: the waw, Warsh's wording for all, Qalun's too (the
+      // user, 2026-12-16).
       ('bazzi', 22, 142, 18, 'و'),
       ('ibn_wardan', 22, 142, 18, 'و'),
-      ('qalun', 22, 142, 18, ''),
+      ('qalun', 22, 142, 18, 'و'),
     ]) {
       await page(t, id, number: number, selected: {id});
       final mark = t.widget<HamzaReplacementMark>(
@@ -1289,6 +1290,8 @@ void main() {
         findsOneWidget,
       );
       expect(t.widget<InkText>(word(2, 142, 7)).text, contains('هِمِ'));
+      // «يُرِيهُمُ ٱللَّهُ»: told under هاء الكناية alone, its mim with the ha,
+      // no row under ميم الجمع (the user, 2026-12-16).
       await page(t, id, number: 25, selected: {id});
       expect(
         find.byWidgetPredicate(
@@ -1298,7 +1301,7 @@ void main() {
                 'usul-reference:ميم الجمع:2:167:13:',
               ),
         ),
-        findsOneWidget,
+        findsNothing,
       );
       expect(t.widget<InkText>(word(2, 167, 13)).text, contains('هُمُ'));
       expect(t.takeException(), isNull);
