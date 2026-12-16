@@ -179,7 +179,11 @@ void main() {
       (10, 59, 13),
       (27, 59, 8),
     ]) {
-      final v = variants.at(['warsh'], s, a, w).single;
+      // With the naql of «قُلۡ» on it, told with «قُلَ» (the user, 2026-12-16).
+      final v = variants
+          .at(['warsh'], s, a, w)
+          .where((v) => v.rule != 'naql')
+          .single;
       expect(v.rule, 'hamza_wasl', reason: '$s:$a');
       expect(v.usulWays, hasLength(2), reason: '$s:$a');
       expect(v.text, isEmpty, reason: '$s:$a');

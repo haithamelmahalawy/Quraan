@@ -259,7 +259,8 @@ void main() {
     expect(lin['الإدغام'], hasLength(41));
     // With «عِوَجٗا قَيِّمٗا» (الكهف ١-٢) (the user, 2026-11-15).
     expect(lin['ترك السكت'], hasLength(5));
-    expect(lin['النقل'], hasLength(3541));
+    // «أَلۡهَىٰكُمُ»'s taqlil no longer under the naql (the user, 2026-12-16).
+    expect(lin['النقل'], hasLength(3540));
     expect(lin['مد أنا'], hasLength(12));
     expect(lin.keys, isNot(contains('المدود')));
     expect(lin['المد المنفصل']!.single.surah, 98);
@@ -429,9 +430,12 @@ void main() {
       );
     }
     // أئمة: the book, the file; not the old ibdal.
-    for (final id in ['qalun', 'bazzi', 'qunbul']) {
+    expect(rowOf('qalun', 9, 12, 10, 'tasheel_word')!.usulWays, [
+      'تسهيل الهمزة الثانية بلا إدخال',
+    ]);
+    for (final id in ['bazzi', 'qunbul']) {
       expect(rowOf(id, 9, 12, 10, 'tasheel_word')!.usulWays, [
-        'تسهيل الهمزة الثانية بلا إدخال',
+        'تسهيل الهمزة الثانية بين بين بلا إدخال',
       ], reason: id);
     }
     expect(rowOf('ibn_wardan', 9, 12, 10, 'tasheel_word')!.usulWays, [

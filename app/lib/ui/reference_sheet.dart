@@ -313,8 +313,7 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
   Widget _inPoem(
     Manzumat manzumat,
     Poem poem,
-    Bayt bayt,
-    CitedEvidence ev,
+    Map<int, CitedEvidence> cited,
     int center,
     double size,
     String key,
@@ -362,9 +361,10 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
           boxed.clear();
         }
 
+        final ev = cited[b.n];
         for (final w in words) {
           final inEvidence =
-              b.n == bayt.n && i >= ev.from && i < ev.from + ev.words.length;
+              ev != null && i >= ev.from && i < ev.from + ev.words.length;
           if (inEvidence) {
             boxed.add(w);
           } else {
@@ -388,7 +388,7 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
         margin: const EdgeInsets.only(bottom: 2),
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         decoration: BoxDecoration(
-          color: b.n == bayt.n
+          color: cited.containsKey(b.n)
               ? MushafColors.goldLight.withAlpha(200)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(6),
@@ -516,11 +516,14 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
         }
       }
       if (cited.isEmpty) return const SizedBox.shrink();
+      // Each poem's bayts in their order (108 then 109، الدرة 10 then 11; the
+      // user, 2026-12-15).
       final ordered = [
-        for (final c in cited.values)
-          if (c.$1 == Poem.shatibiyya) c,
-        for (final c in cited.values)
-          if (c.$1 == Poem.durrah) c,
+        for (final poem in [Poem.shatibiyya, Poem.durrah])
+          ...[
+            for (final c in cited.values)
+              if (c.$1 == poem) c,
+          ]..sort((a, b) => a.$2.n.compareTo(b.$2.n)),
       ];
       const red = Color(0xFFC62828);
       final size = widget.fontSize;
@@ -544,11 +547,21 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
       // A bayt going on from the one before it («حَلَا» of 453 into 454 for
       // «بَارِئِكُمۡ»): its «من الضد» that one's (the user, 2026-12-09).
       final contraryOver = <String, bool>{};
-      Widget row((Poem, Bayt, CitedEvidence, List<Variant>) c) {
-        final (poem, bayt, ev, readings) = c;
+      // Bayts whose evidence goes on from one into the next («وَالصِّرَاطَ
+      // فَاسْجُلَا / وَبِالسِّينِ طِبْ», الدرة ١٠-١١) one box (the user,
+      // 2026-12-15).
+      Widget row(List<(Poem, Bayt, CitedEvidence, List<Variant>)> group) {
+        final (poem, bayt, _, _) = group.first;
         final key = '${poem.name}:${bayt.n}';
-        final explanation = manzumat.explanation(poem, bayt.n);
+        final explanations = [
+          for (final c in group)
+            if (manzumat.explanation(poem, c.$2.n) case final e?) (c.$2, e),
+        ];
+        final explanation = explanations.firstOrNull;
         final open = _expanded.contains(key);
+        final numbers = group.length == 1
+            ? '${bayt.n}'
+            : '${bayt.n}-${group.last.$2.n}';
         return Column(
           key: ValueKey('lamp-evidence:${poem.name}:${bayt.n}'),
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -560,8 +573,8 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
               children: [
                 Text(
                   widget.byPoem
-                      ? '${poem == Poem.durrah ? 'د' : 'ش'} ${bayt.n}: '
-                      : '${poem.nameAr} ${bayt.n}: ',
+                      ? '${poem == Poem.durrah ? 'د' : 'ش'} $numbers: '
+                      : '${poem.nameAr} $numbers: ',
                   style: TextStyle(
                     fontSize: size * .8,
                     color: MushafColors.frame,
@@ -579,7 +592,9 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
                     // The evidence all dark blue, no ramz red (the user,
                     // 2026-12-10).
                     child: Text.rich(
-                      TextSpan(text: ev.words.join(' ')),
+                      TextSpan(
+                        text: [for (final c in group) ...c.$3.words].join(' '),
+                      ),
                       textDirection: TextDirection.rtl,
                       style: TextStyle(
                         fontSize: size,
@@ -639,36 +654,81 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
               ],
             ),
             if (_context[key] case final center?)
-              _inPoem(manzumat, poem, bayt, ev, center, size, key),
-            if (open && explanation != null) ...[
-              const Divider(height: 8),
-              Text(
-                '${bayt.sadr}\n${bayt.ajz}',
-                style: TextStyle(fontSize: size, color: MushafColors.ink),
+              _inPoem(
+                manzumat,
+                poem,
+                {for (final c in group) c.$2.n: c.$3},
+                center,
+                size,
+                key,
               ),
-              const SizedBox(height: 4),
-              SelectableText(
-                explanation.text,
-                key: const ValueKey('lamp-evidence-explanation'),
-                style: TextStyle(
-                  fontSize: size,
-                  height: 1.7,
-                  color: MushafColors.ink,
+            if (open)
+              for (final (bayt, explanation) in explanations) ...[
+                const Divider(height: 8),
+                Text(
+                  '${bayt.sadr}\n${bayt.ajz}',
+                  style: TextStyle(fontSize: size, color: MushafColors.ink),
                 ),
-              ),
-              Text(
-                '${explanation.source}\n${explanation.page}',
-                style: TextStyle(
-                  fontSize: size * .8,
-                  color: MushafColors.frame,
+                const SizedBox(height: 4),
+                SelectableText(
+                  explanation.text,
+                  key: const ValueKey('lamp-evidence-explanation'),
+                  style: TextStyle(
+                    fontSize: size,
+                    height: 1.7,
+                    color: MushafColors.ink,
+                  ),
                 ),
-              ),
-            ],
+                Text(
+                  '${explanation.source}\n${explanation.page}',
+                  style: TextStyle(
+                    fontSize: size * .8,
+                    color: MushafColors.frame,
+                  ),
+                ),
+              ],
           ],
         );
       }
 
+      // An evidence going on into the next bayt (الدرة ٦٢-٦٣: «وَاشْمِمًا
+      // طِلَا بِقِيْلَ») one with it, not counted.
+      bool goesOnIn(
+        List<(Poem, Bayt, CitedEvidence, List<Variant>)> list,
+        int i, {
+        bool whole = true,
+      }) {
+        if (i == 0) return false;
+        final (poem, bayt, ev, _) = list[i];
+        final (before, last, lastEv, _) = list[i - 1];
+        final words = '${last.sadr} ${last.ajz}'
+            .split(' ')
+            .where((w) => w.isNotEmpty)
+            .length;
+        // Two whole bayts going on one into the other as well (136-137,
+        // 156-157; the user, 2026-12-15).
+        return poem == before &&
+            bayt.n == last.n + 1 &&
+            (whole && lastEv.whole ||
+                !lastEv.whole && lastEv.from + lastEv.words.length >= words) &&
+            (whole && ev.whole || ev.from == 0);
+      }
+
+      // [list] with the bayts going on into the next one together.
+      List<List<(Poem, Bayt, CitedEvidence, List<Variant>)>> joined(
+        List<(Poem, Bayt, CitedEvidence, List<Variant>)> list,
+      ) => [
+        for (final (i, c) in list.indexed)
+          if (!goesOnIn(list, i))
+            [
+              c,
+              for (var j = i + 1; j < list.length && goesOnIn(list, j); j++)
+                list[j],
+            ],
+      ];
+
       if (widget.byPoem) {
+        final groups = joined(ordered);
         // The Shatibiyya's bayts, then the Durrah's, a little space between
         // them, no heading nor line: «ش» or «د» before each number (the
         // user, 2026-12-14).
@@ -679,9 +739,12 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              for (final (i, c) in ordered.indexed) ...[
-                if (i > 0) SizedBox(height: c.$1 == ordered[i - 1].$1 ? 3 : 10),
-                row(c),
+              for (final (i, g) in groups.indexed) ...[
+                if (i > 0)
+                  SizedBox(
+                    height: g.first.$1 == groups[i - 1].first.$1 ? 3 : 10,
+                  ),
+                row(g),
               ],
             ],
           ),
@@ -691,28 +754,8 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
       // Two bayts at most, the Shatibiyya's first; the rest behind «عرض
       // المزيد» (the user, 2026-12-08).
       {
-        // An evidence going on into the next bayt (الدرة ٦٢-٦٣: «وَاشْمِمًا
-        // طِلَا بِقِيْلَ») one with it, not counted.
-        bool goesOnIn(
-          List<(Poem, Bayt, CitedEvidence, List<Variant>)> list,
-          int i,
-        ) {
-          if (i == 0) return false;
-          final (poem, bayt, ev, _) = list[i];
-          final (before, last, lastEv, _) = list[i - 1];
-          final words = '${last.sadr} ${last.ajz}'
-              .split(' ')
-              .where((w) => w.isNotEmpty)
-              .length;
-          return poem == before &&
-              bayt.n == last.n + 1 &&
-              !lastEv.whole &&
-              lastEv.from + lastEv.words.length >= words &&
-              ev.from == 0;
-        }
-
         for (final (i, c) in ordered.indexed) {
-          if (!goesOnIn(ordered, i)) continue;
+          if (!goesOnIn(ordered, i, whole: false)) continue;
           final (poem, bayt, _, _) = ordered[i - 1];
           contraryOver['${c.$1.name}:${c.$2.n}'] =
               contraryOver['${poem.name}:${bayt.n}'] ??
@@ -781,7 +824,7 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
                 Wrap(
                   spacing: 10,
                   runSpacing: 3,
-                  children: [for (final c in run) row(c)],
+                  children: [for (final g in joined(run)) row(g)],
                 ),
               ],
               if (more > 0)

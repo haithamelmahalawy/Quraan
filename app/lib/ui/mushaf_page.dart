@@ -3759,8 +3759,12 @@ class _MushafPageState extends State<MushafPage>
           ayah,
           w,
         ).any((v) => v.rule == 'tasheel_word');
+    // A stop's taqlil puts the glow out, unless the word has a farsh too
+    // («سُوٗى»: «بكسر السين» with the taqlil on the stop): the farsh wins
+    // and the word glows (the user, 2026-12-16).
     final stopping =
-        _letterReadings(ayah, w)?.any((v) => v.isStoppingTaqlil) ?? false;
+        (_letterReadings(ayah, w)?.any((v) => v.isStoppingTaqlil) ?? false) &&
+        !m.shown.any((v) => v.word == w && !v.isUsul && !v.stopOnly);
     final alert = widget.settings.diffAlert;
     Widget ink(String drawn, [int? hiddenHamza]) {
       final style = TextStyle(
@@ -7962,8 +7966,17 @@ class _UsulBox extends StatelessWidget {
         // The readings of those joined to its row, their evidence under it
         // (Abu Ja'far's «يَامُرُكُمُۥ» with al-Susi's; the user, 2026-12-09).
         if (!identical(place.$1, i)) place.$1.joined.addAll(i.readings);
-        // Its word as written with the madd, where one reader's has it.
-        if (i.text.endsWith('ٓ') && !place.$1.text.endsWith('ٓ')) {
+        // Its word as written with the madd, where one reader's has it; with
+        // no silah where one reader has none, the silah a row of its own
+        // (ابن كثير ورويس: «ءَا۬نتُمۡ», the user, 2026-12-15).
+        final noSilah =
+            g.label != 'صلة ميم الجمع' &&
+            i.text.isNotEmpty &&
+            !i.text.contains('ۥ') &&
+            place.$1.text.contains('ۥ') &&
+            !i.text.endsWith('ٓ') &&
+            !place.$1.text.endsWith('ٓ');
+        if (noSilah || i.text.endsWith('ٓ') && !place.$1.text.endsWith('ٓ')) {
           final key = places.entries
               .firstWhere((e) => identical(e.value, place))
               .key;
@@ -9026,6 +9039,19 @@ class _EntryView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // In the hamesh, the lamp over a note tells its word as over the word
+    // in the page: its readings and their evidence (the user, 2026-12-15).
+    if (surahNames == null) {
+      return MetaData(
+        metaData: WordTag(entry.ayah, entry.word),
+        behavior: HitTestBehavior.translucent,
+        child: _build(context),
+      );
+    }
+    return _build(context);
+  }
+
+  Widget _build(BuildContext context) {
     final shared = _evidenceOf(
       entry.readings,
       entry,
@@ -9042,23 +9068,19 @@ class _EntryView extends StatelessWidget {
       color: MushafColors.gold.withAlpha(220),
       width: 0.8,
     );
+    // Its row as tall as the taller of the two, the bayts' column growing
+    // with the eye or the explanation opened in it (the user, 2026-12-15).
     return _noteLine(
       Table(
         columnWidths: const {0: FlexColumnWidth(5), 1: FlexColumnWidth(4)},
+        border: TableBorder.all(color: side.color, width: side.width),
         children: [
           TableRow(
             children: [
               _body(context, line: false),
-              TableCell(
-                verticalAlignment: TableCellVerticalAlignment.fill,
-                child: Container(
-                  key: const ValueKey('lamp-evidence-column'),
-                  decoration: BoxDecoration(
-                    border: Border(top: side, bottom: side, left: side),
-                  ),
-                  alignment: AlignmentDirectional.topStart,
-                  child: shared,
-                ),
+              KeyedSubtree(
+                key: const ValueKey('lamp-evidence-column'),
+                child: shared,
               ),
             ],
           ),
@@ -9100,7 +9122,13 @@ class _EntryView extends StatelessWidget {
                   e.readings.every(
                     (v) => usulUnifiedRiwayat.contains(v.riwayaId),
                   )
-              ? _table(e, certified ? tick : null, label, reading * 0.85)
+              ? _table(
+                  e,
+                  certified ? tick : null,
+                  label,
+                  reading * 0.85,
+                  framed: line,
+                )
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
@@ -9216,8 +9244,9 @@ class _EntryView extends StatelessWidget {
     HameshEntry e,
     InlineSpan? tick,
     TextStyle label,
-    double reading,
-  ) {
+    double reading, {
+    bool framed = true,
+  }) {
     // A row tapped: its readers' evidence alone (the user, 2026-12-04).
     Widget cell(_Reading g, Widget child) => GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -9228,7 +9257,14 @@ class _EntryView extends StatelessWidget {
     return Table(
       columnWidths: const {0: IntrinsicColumnWidth(), 1: FlexColumnWidth()},
       defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-      border: _tableBorder,
+      // Its frame the lamp's where the bayts' column is beside it.
+      border: framed
+          ? _tableBorder
+          : TableBorder(
+              horizontalInside: _tableBorder.horizontalInside,
+              verticalInside: _tableBorder.verticalInside,
+              bottom: _tableBorder.bottom,
+            ),
       children: [
         for (final g in _readings(
           e.readings,
@@ -9848,9 +9884,23 @@ Widget? flashlightPanel({
     return c;
   }
 
+  // The word after it where an asl joins the two («قُلۡ ءَأَنتُمۡ»: Warsh's
+  // naql, Hamza's stop on the separated sakin), told with it (the user,
+  // 2026-12-15).
+  final next = lastWord + 1 < ayah.words.length ? (ayah, lastWord + 1) : null;
+  bool joinsBack(_UsulItem i) {
+    final words = i.text.trim().split(RegExp(r'\s+'));
+    return next != null &&
+        i.ayah.surah == ayah.surah &&
+        i.ayah.number == ayah.number &&
+        i.word == next.$2 &&
+        words.length == 2 &&
+        skeleton(words.first) == skeleton(ayah.words[lastWord]);
+  }
+
   final groups = <_UsulGroup>[];
   for (final g in _usulNotes(
-    [?before, for (var w = first; w <= lastWord; w++) (ayah, w)],
+    [?before, for (var w = first; w <= lastWord; w++) (ayah, w), ?next],
     variants,
     settings,
     quran,
@@ -9874,7 +9924,7 @@ Widget? flashlightPanel({
           value.ayah.number == before.$1.number &&
           value.word == before.$2 &&
           value.readings.any(_reachesNext);
-      final told = here || into ? only(value) : null;
+      final told = here || into || joinsBack(value) ? only(value) : null;
       if (told != null) kept.items[key] = told;
     }
     // A note of the word alone, its group with no row (جملة الإيواء, the

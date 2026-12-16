@@ -7989,7 +7989,7 @@ void main() {
     }
   });
 
-  test('talaqqafu of al-Shu\'ara cites 694 as al-A\'raf\'s', () async {
+  test('talaqqafu of al-Shu\'ara cites 878 alone', () async {
     final variants = await VariantRepository.discover();
     final ids = ['duri_kisai', 'khalaf_hamzah', 'idris', 'shubah'];
     await variants.ensureLoaded(ids);
@@ -8006,7 +8006,8 @@ void main() {
         entries: book.at(26, 45, 5),
       );
       expect(r.poem, Poem.shatibiyya, reason: id);
-      expect(r.mention, {694}, reason: id);
+      // «وَتَلَقَّفُ ارْ / فَعِ» (878) alone (the user, 2026-12-16).
+      expect(r.mention, {878}, reason: id);
     }
   });
 
@@ -9650,7 +9651,8 @@ void main() {
     // Close letters: «وَمَهْماَ يَكُونَا كِلْمَتَيْنِ» with the dal's bayt.
     expect(
       cited((v) => v.rule == 'idgham_kabir' && v.usulText == 'بَعۡدِ ذَٰلِكَ'),
-      {136, 137, 144},
+      // After a sound sakin: the idgham or the ikhtilas (156-157).
+      {156, 157},
     );
     expect(
       // «وَاِدْغَامُ ذِي التَّحْرِيمِ طَلَّقَكُنَّ قُلْ أَحَقُّ».

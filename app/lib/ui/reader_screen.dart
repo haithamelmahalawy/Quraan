@@ -508,7 +508,10 @@ class _ReaderScreenState extends State<ReaderScreen>
     // «الضغط على الكلمة» on: its evidence and «التسهيل لقراءات التنزيل» as
     // before, the bars not let down (the user, 2026-12-10).
     if (widget.settings.wordTapOpens) {
-      if (_barsAway()) return;
+      // The bars down: put away, and the word's screen opened by the same
+      // touch, not a touch more, as though the switch were off (the user,
+      // 2026-12-15).
+      _barsAway();
       _pendingWord?.cancel();
       _pendingWord = Timer(_doubleTapWait, () {
         _pendingWord = null;
@@ -1059,7 +1062,10 @@ class _ReaderScreenState extends State<ReaderScreen>
             // does nothing else, its own tap first in the arena; a finger
             // drawn along still turns or scrolls the page (the user,
             // 2026-12-07: in full screen no hamesh is left to touch).
-            if (_chrome)
+            // «تفعيل الضغط» on: a word opens its screen with the bars down
+            // as well, the bars put away by the same touch (the user,
+            // 2026-12-15).
+            if (_chrome && !widget.settings.wordTapOpens)
               Positioned.fill(
                 // The finger down with the bars open, whoever is told of the
                 // touch afterwards: no word, ayah or note opens from it (the
@@ -1436,6 +1442,20 @@ class _ReaderScreenState extends State<ReaderScreen>
   /// Small dialog to go to any page.
   Future<void> _pickPage() async {
     var value = _page.toDouble();
+    // The page's number written, then «انتقال» (the user, 2026-12-15).
+    final typed = TextEditingController();
+    int? typedPage() {
+      final digits = typed.text.trim().replaceAllMapped(
+        RegExp('[٠-٩۰-۹]'),
+        (m) =>
+            '${'٠١٢٣٤٥٦٧٨٩'.contains(m[0]!) ? '٠١٢٣٤٥٦٧٨٩'.indexOf(m[0]!) : '۰۱۲۳۴۵۶۷۸۹'.indexOf(m[0]!)}',
+      );
+      final n = int.tryParse(digits);
+      return n != null && n >= _quran.firstPage && n <= _quran.lastPage
+          ? n
+          : null;
+    }
+
     final page = await showDialog<int>(
       context: context,
       builder: (context) => StatefulBuilder(
@@ -1446,13 +1466,55 @@ class _ReaderScreenState extends State<ReaderScreen>
               'صفحة ${value.round()} • سورة ${_quran.surah(first.surah).nameAr}',
               style: TextStyle(color: MushafColors.green, fontSize: 18),
             ),
-            content: Slider(
-              min: _quran.firstPage.toDouble(),
-              max: _quran.lastPage.toDouble(),
-              divisions: _quran.pageCount - 1,
-              value: value,
-              label: '${value.round()}',
-              onChanged: (v) => setDialog(() => value = v),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Slider(
+                  min: _quran.firstPage.toDouble(),
+                  max: _quran.lastPage.toDouble(),
+                  divisions: _quran.pageCount - 1,
+                  value: value,
+                  label: '${value.round()}',
+                  onChanged: (v) => setDialog(() => value = v),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        key: const ValueKey('page-number-field'),
+                        controller: typed,
+                        keyboardType: TextInputType.number,
+                        textAlign: TextAlign.center,
+                        textInputAction: TextInputAction.go,
+                        decoration: InputDecoration(
+                          labelText: 'رقم الصفحة',
+                          hintText: '${_quran.firstPage} - ${_quran.lastPage}',
+                          isDense: true,
+                          border: const OutlineInputBorder(),
+                        ),
+                        onChanged: (_) => setDialog(() {
+                          final n = typedPage();
+                          if (n != null) value = n.toDouble();
+                        }),
+                        onSubmitted: (_) {
+                          final n = typedPage();
+                          if (n != null) Navigator.of(context).pop(n);
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton.icon(
+                      key: const ValueKey('page-number-go'),
+                      onPressed: typedPage() == null
+                          ? null
+                          : () => Navigator.of(context).pop(typedPage()),
+                      icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                      label: const Text('انتقال'),
+                    ),
+                  ],
+                ),
+              ],
             ),
             actions: [
               TextButton(
@@ -1468,6 +1530,8 @@ class _ReaderScreenState extends State<ReaderScreen>
         },
       ),
     );
+    // After the dialog has gone, its field no longer shown.
+    Future<void>.delayed(const Duration(seconds: 1), typed.dispose);
     if (page != null) _goToPage(page);
   }
 }

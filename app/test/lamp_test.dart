@@ -63,8 +63,9 @@ void main() {
           (w.metaData as WordTag).ayah.number == 10 &&
           (w.metaData as WordTag).word == 11,
     );
-    expect(word, findsOneWidget);
-    final target = t.getCenter(word);
+    // The page's word first; its note in the hamesh tagged too (2026-12-15).
+    expect(word, findsWidgets);
+    final target = t.getCenter(word.first);
     final from = t.getCenter(lamp);
     // The lamp held is its body; the beam above it.
     final gesture = await t.startGesture(from);

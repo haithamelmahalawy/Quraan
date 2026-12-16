@@ -4374,7 +4374,9 @@ void _finishRows(
         v[7] == 'idgham_kabir') {
       const both = 'بوجهين: بالإظهار، والإدغام مع المد المشبع وهو المقدّم';
       v[6] = both;
-      (v[8] as Map)['bandNote'] = both;
+      // Told in the description alone, not again beside the word (the
+      // user, 2026-12-15).
+      (v[8] as Map).remove('bandNote');
     }
     if (id == 'khallad' &&
         v[0] == 77 &&
@@ -4385,7 +4387,9 @@ void _finishRows(
           'بوجهين: بالإظهار، والإدغام مع المد المشبع وهو الراجح من طريق '
           'التيسير والشاطبية';
       v[6] = both;
-      (v[8] as Map)['bandNote'] = both;
+      // Told in the description alone, not again beside the word (the
+      // user, 2026-12-15).
+      (v[8] as Map).remove('bandNote');
     }
     // «وَٱلصَّٰٓفَّٰٓت صَّفّٗا» (الصافات ١): both madds told beside the idgham
     // (the user, 2026-11-25).
@@ -4439,6 +4443,48 @@ void _finishRows(
   // After the nabra above: this one's hamza on the line (the user,
   // 2026-11-29).
   _innaLana(id, data['variants'] as List);
+  // al-Duri al-Kisa'i's «ٱلنَّارِ» (السجدة ٢٠، الحشر ١٧) and «بِأَبۡصَٰرِهِمۡ»
+  // (القلم ٥١): leaned as the rest of «وَفِي أَلِفَاتٍ قَبْلَ رَا طَرَفٍ أَتَتْ
+  // بِكَسْرٍ أَمِلْ تُدْعَى حَمِيدًا» (321-322) (the user, 2026-12-15).
+  if (id == 'duri_kisai') {
+    final all = (data['variants'] as List).cast<List>();
+    for (final (s, a, w) in const [(32, 20, 16), (59, 17, 4), (68, 51, 5)]) {
+      if (all.any(
+        (v) =>
+            v[0] == s && v[1] == a && v[2] == w && '${v[6]}'.contains('إمالة'),
+      )) {
+        continue;
+      }
+      final i = all.indexWhere(
+        (v) =>
+            (v[0] as int) * 1000000 + (v[1] as int) * 1000 + (v[2] as int) >
+            s * 1000000 + a * 1000 + w,
+      );
+      all.insert(i < 0 ? all.length : i, [
+        s,
+        a,
+        w,
+        1,
+        '',
+        'u',
+        'بإمالة الألف',
+        '',
+        {'source': ashabSource, 'book': 'kharouf'},
+      ]);
+    }
+  }
+  // Hamza's «أَنظِرُونَا» (الحديد ١٣) with «ءَامَنُوٓاْ» before it: its madd
+  // made long by the hamza al-qat' (the user, 2026-12-15).
+  for (final v in (data['variants'] as List).cast<List>()) {
+    if (v[0] == 57 && v[1] == 13 && v[2] == 6 && v[5] == 'f') {
+      v[2] = 5;
+      v[3] = 2;
+      v[4] = 'ءَامَنُوٓاْ أَنظِرُونَا';
+      v[6] =
+          'بإبدال همزة الوصل همزة قطع وكسر الظاء، مع المد المشبع في '
+          '«ءَامَنُوٓاْ» بسبب همزة القطع';
+    }
+  }
 }
 
 /// The farsh the user set (2026-11-12) where the book's rows fall short.

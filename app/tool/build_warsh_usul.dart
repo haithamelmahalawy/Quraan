@@ -14,7 +14,14 @@ import 'correct_warsh_lin_hamz.dart';
 import 'correct_warsh_lexical_badal.dart';
 import 'correct_ya_zawaid.dart';
 import 'correct_iqlab_spelling.dart';
-import 'correct_false_farsh.dart' show huzuwanFarsh, kufuwanFarsh, istifhamWays, alKafirSingular, tahsibuhum, ittabaa;
+import 'correct_false_farsh.dart'
+    show
+        huzuwanFarsh,
+        kufuwanFarsh,
+        istifhamWays,
+        alKafirSingular,
+        tahsibuhum,
+        ittabaa;
 import 'correct_warsh_tarqiq.dart';
 import 'repeated_istifham.dart';
 
@@ -106,7 +113,14 @@ Map<String, int> correctWarshUsul(
             ?.where(
               (v) =>
                   (v.length < 8 || v[7] == '' || _rules.contains(v[7])) &&
-                  !(v.length > 7 && v[7] == 'naql_source' && v[4] == ''),
+                  !(v.length > 7 && v[7] == 'naql_source' && v[4] == '') &&
+                  // «قُلۡ ءَأَنتُمۡ»'s naql, its two hamzas a row of their own.
+                  !(v.length > 8 &&
+                      v[7] == 'naql' &&
+                      v[4] == '' &&
+                      RegExp('^ءَ[أآ]').hasMatch(
+                        '${(v[8] as Map?)?['context'] ?? ''}'.split(' ').last,
+                      )),
             )
             .toList() ??
         const <List>[];
@@ -593,6 +607,8 @@ Map<String, int> correctWarshUsul(
     if (mine.isEmpty) continue;
     final w = source['${e[0]}:${e[1]}:${e[2]}'];
     if (w == null || !RegExp(r'[ىا][ۖ-ۭ]*$').hasMatch(w.text)) continue;
+    // «سِرّٗا»: no taqlil for Warsh (the user, 2026-12-16).
+    if (w.text.replaceAll(RegExp('[^ء-ي]'), '') == 'سرا') continue;
     final stopping =
         RegExp(r'ى[ۖ-ۭ]*$').hasMatch(w.text) &&
             mine.any((g) => g[4] == true || (g[3] as String).contains('وقف')) ||
@@ -689,6 +705,33 @@ Map<String, int> correctWarshUsul(
       kept = true;
       return false;
     });
+  }
+  // «قُلۡ ءَأَنتُمۡ»، «قُلۡ ءَآلذَّكَرَيۡنِ»، «قُلۡ ءَآللَّهُ»: the naql into «قُلۡ» told
+  // with the word it comes from, its two hamzas its own row, as «هُودًا أَوۡ»
+  // (the user, 2026-12-15).
+  for (var i = 1; i < words.length; i++) {
+    final w = words[i], previous = words[i - 1];
+    if (w.surah != previous.surah) continue;
+    final carrier = at[key(previous)]
+        ?.where(
+          (v) =>
+              v.length == 7 && v[5] == 'h' && v[6] == 'بنقل حركة الهمزة إليها',
+        )
+        .firstOrNull;
+    if (carrier == null) continue;
+    tag(
+      carrier,
+      'naql_source',
+      'بنقل حركة الهمزة إليها',
+      context: '${previous.text} ${w.text}',
+    );
+    // The two words one item of النقل, at the word the vowel comes from.
+    tag(
+      add(w),
+      'naql',
+      'بنقل حركة الهمزة إلى الساكن قبلها وصلاً',
+      context: '${previous.text} ${w.text}',
+    );
   }
   variants.sort((a, b) {
     for (var i = 0; i < 3; i++) {

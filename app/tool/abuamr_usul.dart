@@ -505,7 +505,8 @@ Map<String, int> buildAbuAmrUsul(
     final ctx = v.length > 8 && v[8] is Map
         ? '${(v[8] as Map)['context']}'
         : '';
-    if (RegExp('^أَ(فَ)?رَءَيۡ').hasMatch(ctx) || '${v[6]}'.contains('الإخبار')) continue;
+    if (RegExp('^أَ(فَ)?رَءَيۡ').hasMatch(ctx) || '${v[6]}'.contains('الإخبار'))
+      continue;
     if (const {'43:19', '46:20'}.contains('${v[0]}:${v[1]}')) continue;
     if (told.contains(_key(v[0], v[1], v[2]))) continue;
     final damma = ctx.contains('ءُ');
@@ -1358,6 +1359,40 @@ Map<String, int> buildAbuAmrUsul(
   }
 
   _abuAmrRaaa(data['variants'] as List, index);
+  // An alif before a ra at the end with its kasra, a pronoun after it
+  // (دِيَٰرِنَا، أَدۡبَارِهَآ): leaned, «وَفِي أَلِفَاتٍ قَبْلَ رَا طَرَفٍ أَتَتْ بِكَسْرٍ
+  // أَمِلْ تُدْعَى حَمِيدًا وَتُقْبَلَا» (321-322), as al-Duri al-Kisa'i (the
+  // user, 2026-12-15).
+  const raTaraf = {
+    '2:246:41',
+    '4:47:17',
+    '16:80:19',
+    '16:80:20',
+    '33:14:4',
+    '34:19:4',
+  };
+  final leaned = (data['variants'] as List).cast<List>();
+  for (final at in raTaraf) {
+    if (leaned.any(
+      (r) =>
+          _key(r[0], r[1], r[2]) == at &&
+          r[5] == 'u' &&
+          '${r[6]}'.contains('إمالة'),
+    ))
+      continue;
+    final p = at.split(':').map(int.parse).toList();
+    leaned.add([
+      p[0],
+      p[1],
+      p[2],
+      1,
+      '',
+      'u',
+      'بإمالة الألف',
+      '',
+      {'source': 'abuamr_book', 'book': 'kharouf'},
+    ]);
+  }
   // «وَيَحۡيَىٰ مَنۡ حَيَّ» (الأنفال ٤٢): the verb, not the head of an ayah,
   // no taqlil for Abu 'Amr (the user, 2026-12-01).
   (data['variants'] as List).removeWhere((r) {
@@ -1412,7 +1447,50 @@ Map<String, int> buildAbuAmrUsul(
       {'source': 'abuamr_book', 'farshFrom': 'ibn_wardan'},
     ]);
   }
+  // A letter merged after a sound sakin (بَعۡدِ ذَٰلِكَ، شَهۡرُ رَمَضَانَ):
+  // the idgham or the ikhtilas, «وَإِدْغَامُ حَرْفٍ قَبْلَهُ صَحَّ سَاكِنٌ عَسِيرٌ
+  // وَبِالْإِخْفَاءِ طَبَّقَ مُفَصِّلَا» (156-157) (the user, 2026-12-15).
+  for (final r in (data['variants'] as List).cast<List>()) {
+    if (r.length > 8 &&
+        r[6] == 'بالإدغام الكبير وصلاً' &&
+        abuAmrSoundSakin('${(r[8] as Map)['context'] ?? ''}')) {
+      r[6] = 'بوجهين: الإدغام الكبير وصلاً؛ أو الاختلاس';
+    }
+  }
+  // «وَفِي أَحْرُفٍ وَجْهَانِ عَنْهُ تَهَلَّلَا فَمَعْ حُمِّلُوا التَّوْرَاةَ ثُمَّ الزَّكَاةَ
+  // قُلْ وَقُلْ آتِ ذَا الْ وَلْتَأْتِ طَائِفَةٌ عَلَا» (146-147) (the user,
+  // 2026-12-15).
+  // And the jussive's: «وَعِنْدَهُمُ الْوَجْهَانِ فِي كُلِّ مَوْضِعٍ تَسَمَّى لِأَجْلِ
+  // الْحَذْفِ فِيهِ مُعَلَّلَا كَيَبْتَغِ مَجْزُومًا وَإِنْ يَكُ كَاذِبًا وَيَخْلُ لَكُمْ»
+  // (123-124), «يَخۡلُ لَكُمۡ» without its ikhtilas (the user, 2026-12-15).
+  const khulf = {
+    '3:85:1',
+    '12:9:5',
+    '40:28:20',
+    '2:83:21',
+    '4:102:17',
+    '17:26:0',
+    '30:38:0',
+    '62:5:3',
+  };
+  for (final r in (data['variants'] as List).cast<List>()) {
+    if (r[7] == 'idgham_kabir' && khulf.contains(_key(r[0], r[1], r[2]))) {
+      r[6] = 'بالإدغام الكبير وصلاً بخلف عنه';
+    }
+  }
   return counts;
+}
+
+/// Whether the first of [context]'s words has a sound sakin (not a madd nor
+/// a leen) before its last letter: «ٱلۡعَفۡوَ وَأۡمُرۡ».
+bool abuAmrSoundSakin(String context) {
+  final word = context.trim().split(' ').first;
+  final letters = RegExp('[\u0621-\u064A\u0671]').allMatches(word).toList();
+  if (letters.length < 2) return false;
+  final before = letters[letters.length - 2];
+  final marks = word.substring(before.end, letters.last.start);
+  // Not a hamza: al-Susi's madd of it (وَلۡتَأۡتِ، جِئۡتِ، ٱلرَّأۡسُ).
+  return marks.contains('\u06E1') && !'اويىءأؤئ'.contains(before[0]!);
 }
 
 /// Abu 'Amr's «رَأَىٰ»: its hamza leaned alone, not its ra, «وَفي هَمْزِهِ
