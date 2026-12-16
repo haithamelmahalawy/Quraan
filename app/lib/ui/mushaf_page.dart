@@ -9913,9 +9913,18 @@ Widget? flashlightPanel({
     final about = {
       for (var w = first; w <= lastWord; w++) '«${noteWord(ayah.words[w])}»',
     };
+    // «كلمة إسرائيل» and «كلمة عمران» named without «», under مد البدل and
+    // ترقيق الراء (the user, 2026-12-16).
+    final named = {
+      for (var w = first; w <= lastWord; w++)
+        if (isIsrail(ayah.words[w]))
+          'كلمة إسرائيل'
+        else if (isImran(ayah.words[w]))
+          'كلمة عمران',
+    };
     final note = [
       for (final line in (g.note ?? '').split('\n'))
-        if (about.any(line.contains)) line,
+        if (about.any(line.contains) || named.any(line.contains)) line,
     ].join('\n');
     if (note.isNotEmpty) kept.note = note;
     for (final MapEntry(:key, :value) in g.items.entries) {

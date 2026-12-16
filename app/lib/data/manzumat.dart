@@ -3837,7 +3837,9 @@ class Manzumat {
     if (poem == Poem.shatibiyya &&
         const {'bazzi', 'qunbul'}.contains(v.riwayaId) &&
         RegExp('^ب(نقل حركة الهمزة إلى|فتح) السين').hasMatch(v.description) &&
-        _letters(v.text).contains('سل')) {
+        // Its «وَسَلْ، فَسَلْ» alone, not «ٱلسِّلۡمِ» (البقرة ٢٠٨; the user,
+        // 2026-12-16).
+        RegExp('^[وف]سل').hasMatch(_letters(v.text))) {
       return {598};
     }
     // Al-Bazzi's «ٱسۡتَٰيَسُواْ» and its kin by khulf (يوسف ٨٠، ٨٧، ١١٠، الرعد
