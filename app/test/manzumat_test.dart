@@ -6613,7 +6613,7 @@ void main() {
       expect(yuzlamun.mention, {96}, reason: id);
       for (final (s, a, w) in const [(2, 271, 3), (4, 58, 17)]) {
         final nimma = at(id, s, a, w, 'نِعِمَّا', 'نَعِمَّا');
-        expect(nimma.mention, {82, 83}, reason: '$id $s:$a');
+        expect(nimma.mention, {83}, reason: '$id $s:$a');
       }
     }
   });

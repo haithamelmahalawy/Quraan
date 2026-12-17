@@ -6208,6 +6208,9 @@ List<HameshEntry> _entriesOf(
                 !_abuAmrAlike(variants, settings, v),
           )
           .toList();
+      // A reader's idgham into the next word, told in the usul, where he has
+      // a farsh of the word too (فَيَغۡفِرۡ، وَيُعَذِّبۡ، البقرة ٢٨٤): his farsh
+      // alone in the hamesh, the word alone (the user, 2026-12-17).
       var starting = _hafsAgainstIkhtilas(
         _abuAmrIbdal(
           _abuAmrIskan([
@@ -6221,6 +6224,18 @@ List<HameshEntry> _entriesOf(
       // beside him; the user, 2026-12-02).
       if (starting.isEmpty) starting = _shownFarsh(variants, settings, ayah, w);
       if (starting.isEmpty) continue;
+      final withFarsh = {
+        for (final v in starting)
+          if (!v.isUsul && v.word == w) v.riwayaId,
+      };
+      final alone = [
+        for (final v in starting)
+          if (!(v.isUsul &&
+              v.rule.startsWith('idgham') &&
+              withFarsh.contains(v.riwayaId)))
+            v,
+      ];
+      if (alone.isNotEmpty) starting = alone;
       final end = starting
           .map((v) => v.word + v.count)
           .reduce((a, b) => a > b ? a : b);
@@ -9447,6 +9462,35 @@ class _EntryView extends StatelessWidget {
             (v.marginText.isNotEmpty ? v.marginText : v.text) == g.text)
           v,
     ];
+    // The second hamza of two words changed (ٱلشُّهَدَآءِ أَن for Warsh and
+    // Ruways): Hafs's word, its hamza's place a circled letter, as on the
+    // page, not the reader's spelling (the user, 2026-12-16).
+    final changed = g.variants.isNotEmpty &&
+            g.variants.first.circledHamza.isNotEmpty &&
+            g.variants.every(
+              (v) => v.circledHamza == g.variants.first.circledHamza,
+            )
+        ? g.variants.first.circledHamza
+        : null;
+    final hafsWord = e.ayah.words[e.word];
+    final at = hafsWord.indexOf(RegExp('[ءأإؤئ]'));
+    if (changed != null && at >= 0) {
+      final hafsStyle = style.copyWith(fontFamily: 'Hafs');
+      return WidgetSpan(
+        alignment: PlaceholderAlignment.baseline,
+        baseline: TextBaseline.alphabetic,
+        child: HamzaReplacementMark(
+          text: hafsWord,
+          offset: at,
+          originalHamza: hafsWord[at],
+          letter: changed,
+          style: hafsStyle,
+          color: hafsStyle.color!,
+          builder: (shown, hidden) =>
+              _withHiddenHamza(shown, hidden, hafsStyle),
+        ),
+      );
+    }
     final dot = g.font == 'Hafs' && ashab.isNotEmpty
         ? _easedDotIn(text, e.ayah, ashab.first.word, ashab, from: e.word)
         : null;
@@ -10039,6 +10083,32 @@ HameshEntry withAlike(
   required bool withHafs,
 }) {
   if (e.readings.isEmpty) return e;
+  // A reader's idgham into the next word told in the usul, where he has a
+  // farsh of the word too (فَيَغۡفِرۡ، وَيُعَذِّبۡ، البقرة ٢٨٤): his farsh alone
+  // here, the word alone, not the two (the user, 2026-12-17).
+  final farshOf_ = {
+    for (final v in e.readings)
+      if (!v.isUsul && v.word == e.word) v.riwayaId,
+  };
+  final kept = [
+    for (final v in e.readings)
+      if (!(v.isUsul &&
+          v.rule.startsWith('idgham') &&
+          farshOf_.contains(v.riwayaId)))
+        v,
+  ];
+  if (kept.length != e.readings.length && kept.isNotEmpty) {
+    final last = kept
+        .map((v) => v.word + v.count)
+        .reduce((a, b) => a > b ? a : b);
+    e = HameshEntry(
+      e.ayah,
+      e.word,
+      e.ayah.words.sublist(e.word, last).join(' '),
+      e.color,
+      kept,
+    )..together = e.together;
+  }
   final shownId = settings.displayed ?? hafsId;
   // A note of the word alone (the faces of beginning with ٱلۡأُولَىٰ) does not
   // tell its reader's reading: still told, «كالرواية المعروضة» (the user,
@@ -10058,6 +10128,16 @@ HameshEntry withAlike(
       .replaceAll(RegExp(r'مُۥٓ?(?=[ۖ-ۜ]*( |$))'), 'مۡ')
       .replaceAll(RegExp('[َ۪ٜ]'), '');
   String farshOf(String text) => bare(text) == bare(hafsAt) ? hafsAt : text;
+  // The second hamza of two words changed, the reader's farsh Hafs's
+  // (ٱلشُّهَدَآءِ أَن for Warsh and Ruways): Hafs's word, its hamza a circled
+  // letter (the user, 2026-12-16).
+  String? ibdalOf(String id) => end - e.word != 1 || id == hafsId
+      ? null
+      : variants
+            .at([id], e.ayah.surah, e.ayah.number, e.word)
+            .where((v) => const {'ibdal_ya', 'ibdal_waw'}.contains(v.rule))
+            .firstOrNull
+            ?.rule;
   final shown = farshOf(
     readingText(variants, settings.displayed, e.ayah, e.word, end),
   );
@@ -10100,10 +10180,13 @@ HameshEntry withAlike(
               ayah: e.ayah.number,
               word: e.word,
               count: end - e.word,
-              text: own,
+              text: own != hafsAt && ibdalOf(r.id) != null ? hafsAt : own,
               kind: VariantKind.farsh,
               // Its evidence the ishmam's (109).
               rule: ishmamOf(r.id) != null ? 'ishmam_sad' : 'comparison',
+              circledHamza: own != hafsAt && ibdalOf(r.id) != null
+                  ? (ibdalOf(r.id) == 'ibdal_waw' ? 'و' : 'ي')
+                  : '',
               // Hamza's ishmam of the sad (ٱلصِّرَٰطَ) a row of its own, not
               // «كقراءة حفص» (the user, 2026-12-08).
               description:

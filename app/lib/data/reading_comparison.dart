@@ -148,13 +148,15 @@ String readingVariantKey(Variant v, {String? baseline}) {
   // A comparison's silah of the ha is told in the usul: Ibn Kathir's
   // «عَمِلَتۡهُۥ» with the others' «عَمِلَتۡهُ».
   final text = v.rule == 'comparison' ? withoutHaSilah(v.text) : v.text;
-  return 'farsh:${v.count}:${readingTextKey(text, baseline: baseline)}:$marks:'
+  return 'farsh:${v.count}:${readingTextKey(text, baseline: baseline)}:$marks:${v.circledHamza}:'
       // A doubled letter told in the words (al-Bazzi's «تاءً مفتوحة مشددة»
       // of تَّنَزَّلُ) apart from those who read it light (the user, 2026-12-04).
       // And a rasm told by its city's mushaf (وَأَن لَّوِ: المدني، البصري).
-      '${v.description.startsWith('بوجهين') || v.description.contains('بخلف عنه') || v.description.contains('مشددة') || v.description.contains('المصحف') ? _descriptionKey(v.description) : ''}:'
+      '${v.description.startsWith('بوجهين') || v.description.contains('بخلف عنه') || v.description.contains('مشددة') || v.description.contains('المصحف') || v.description.contains('إدغام') ? _descriptionKey(v.description) : ''}:'
       '${v.text.isEmpty ? _descriptionKey(v.description) : ''}:'
-      '${_descriptionKey(v.bookWujuh)}';
+      // The book's wording of faces the description already names (فَنِعۡمَّا,
+      // Shu'ba's one with Qalun's and Abu Amr's, the user, 2026-12-16).
+      '${v.description.startsWith('بوجهين') ? '' : _descriptionKey(v.bookWujuh)}';
 }
 
 bool _writtenIdgham(Variant v) =>
@@ -715,12 +717,22 @@ List<Variant> compareReadings({
         v.word,
         v.word + v.count,
       ).any((o) => o != v && _lexical(o) && !_writtenIdgham(o));
+  // A reader's idgham into the next word beside his own farsh of the word
+  // (Abu Amr's «فَيَغۡفِر لِّمَن» by «فَيَغۡفِرۡ»، البقرة ٢٨٤): the word alone
+  // compared, the idgham told in the usul (the user, 2026-12-17).
+  bool idghamBesideFarsh(Variant v) =>
+      _writtenIdgham(v) &&
+      v.count > 1 &&
+      _rows(repository, v.riwayaId, ayah, v.word, v.word + 1).any(
+        (o) => o != v && !o.isUsul && o.word == v.word && o.count == 1,
+      );
   while (expanded) {
     expanded = false;
     for (final id in narrators) {
       for (final v in _rows(repository, id, ayah, from, to).where(_lexical)) {
         if (v.word < 0 || v.word + v.count > ayah.words.length) continue;
         if (joinsFarsh(v)) continue;
+        if (idghamBesideFarsh(v)) continue;
         if (v.word < from) {
           from = v.word;
           expanded = true;
@@ -739,6 +751,7 @@ List<Variant> compareReadings({
           .where(
             (v) => !joinsFarsh(v) || v.word >= from && v.word + v.count <= to,
           )
+          .where((v) => !idghamBesideFarsh(v))
           .toList(),
   };
   if (lexical.values.every((rows) => rows.isEmpty)) return result;

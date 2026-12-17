@@ -260,7 +260,9 @@ Map<int, List<Variant>> _index((String, String, String?, String?) input) {
         (_addedYa(v) ? withSmallYa : (String t) => t)(
           madinahScript(
             hafsStops(
-              v[4] as String,
+              // A madd over a middle alif written apart, as Hafs writes it
+              // (تُضَآرُّ), never the one letter a hamza count takes for one.
+              (v[4] as String).replaceAll(RegExp(r'(?<=\S)آ(?=\S)'), 'آ'),
               v[0] as int,
               v[1] as int,
               v[2] as int,

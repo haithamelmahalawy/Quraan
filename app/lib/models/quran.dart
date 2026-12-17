@@ -69,7 +69,13 @@ class Variant {
     this.bandOnly = false,
     this.noBand = false,
     this.bandNote = '',
+    this.circledHamza = '',
   });
+
+  /// A comparison's word read as Hafs's but for the second hamza of two
+  /// words changed: the letter circled in the hamza's place (ٱلشُّهَدَآءِ أَن
+  /// for Warsh and Ruways, the user, 2026-12-16).
+  final String circledHamza;
 
   /// A word on the reading told beside the word in the usul below the page,
   /// under its chapter (Ibn Dhakwan's «وَزَادَهُۥ (بخلف)», the user,

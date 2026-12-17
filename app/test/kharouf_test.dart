@@ -61,7 +61,7 @@ void main() {
       // 2:143 «رؤف»: nothing of Hamzah's stop or Warsh's badal.
       expect(at(2, 143, 43).shownDescription, 'بحذف الواو');
       // 2:271 «فنعما» and 7:165 «بئيس»: both ways.
-      expect(at(2, 271, 3).shownDescription, contains('باختلاس كسرة العين'));
+      expect(at(2, 271, 3).shownDescription, contains('اختلاس كسرة العين'));
       expect(at(7, 165, 14).shownDescription, contains('الأول كحفص'));
     },
   );

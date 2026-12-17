@@ -1230,10 +1230,12 @@ const _shatibiyyaAcross = {
 };
 const _durrahAcross = {
   13,
+  33,
   51,
   61,
   70,
   72,
+  85,
   87,
   101,
   108,

@@ -20,6 +20,7 @@ import '../services/ayah_player.dart';
 import '../state/reader_settings.dart';
 import 'mushaf_page.dart';
 import 'page_slider.dart';
+import 'jam_advanced_screen.dart';
 import 'quran_word_text.dart';
 import 'reading_colors.dart';
 import 'theme.dart';
@@ -252,6 +253,29 @@ class _JamScreenState extends State<JamScreen> {
           '${widget.riwayat == null ? 'الجمع للقراءات العشر' : 'جمع الروايات المختارة'}'
           ' • ص $_page',
         ),
+        actions: [
+          // «الجمع المتقدم»: the ten on each part of the ayah, face after
+          // face by the way of «الجمع بالوقف» (the user, 2026-12-17).
+          // And for the riwayat chosen, theirs alone (the user, 2026-12-17).
+          TextButton(
+            key: const ValueKey('jam-advanced'),
+            onPressed: () {
+              _stopAuto();
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => JamAdvancedScreen(
+                    quran: widget.quran,
+                    variants: widget.variants,
+                    page: _page,
+                    ayah: _ayah,
+                    riwayat: widget.riwayat,
+                  ),
+                ),
+              );
+            },
+            child: const Text('الجمع المتقدم'),
+          ),
+        ],
       ),
       body: FutureBuilder(
         future: _loading,

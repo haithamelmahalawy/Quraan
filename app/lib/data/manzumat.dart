@@ -136,6 +136,12 @@ class Manzumat {
       ? const [
           (keys: ['*'], span: (10, 15)),
         ]
+      // Abu Ja'far's «أَن يُمِلَّ هۡوَ» (البقرة ٢٨٢): «وَهِيْ / يُمِلَّ هْوَ ثُمَّ هْوَ
+      // اسْكِنًا أُدْ» (the user, 2026-12-16).
+      : poem == Poem.durrah && n == 64 && v.surah == 2 && v.ayah == 282
+      ? const [
+          (keys: ['*'], span: (6, 13)),
+        ]
       // The Durrah's 13 to its own: Ya'qub's «وَقَبْلَ سَاكِنٍ أَتْبِعًا حُزْ»,
       // Khalaf al-'Ashir's «غَيْرُهُ أَصْلَهُ تَلَا» (the user, 2026-12-16).
       : poem == Poem.durrah &&
@@ -607,6 +613,28 @@ class Manzumat {
           ],
         );
       }
+    }
+    // A word whose Durrah bayts the user named alone: no other Durrah bayt
+    // found by its letters (قَالَ ٱعۡلَمۡ, «وَأَعْلَمُ فُزْ» (82) only, not 62 or
+    // 78 where «اعْلَمْ» is a word of the poem; the user, 2026-12-16).
+    final only = _durrahOnlyAt['${reading.surah}:${reading.ayah}:${reading.word}'];
+    if (only != null && Poem.of(reading.riwayaId) == Poem.durrah) {
+      found = (
+        poem: found.poem,
+        chapter: found.chapter,
+        verses: found.verses,
+        mention: found.poem == Poem.durrah
+            ? found.mention.intersection(only)
+            : found.mention,
+        fromBook: found.fromBook,
+        bookExplanation: found.bookExplanation,
+        asl: [
+          for (final b in found.asl)
+            if (found.poem != Poem.durrah && !verses(Poem.durrah).contains(b) ||
+                only.contains(b.n))
+              b,
+        ],
+      );
     }
     _references[key] = found;
     if (_references.length > referencesKept) {
@@ -1109,10 +1137,37 @@ class Manzumat {
     return const {};
   }
 
+  /// Words whose Durrah evidence is the bayts named alone.
+  static const _durrahOnlyAt = {
+    '2:259:60': {82},
+    '2:279:3': {83},
+  };
+
   static const _durrahBesideSevenAt = {
     // «بَارِئِكُمۡ»: «بَارِئْ بَابَ يَأْمُرْ أَتِمَّ حُمْ» (the user, 2026-12-09).
     '2:54:12': {66},
     '2:54:19': {66},
+    // «لَا تُضَآرَّ» (البقرة ٢٣٣): «وَاقْرَأْ تُضَارَ كَذَا وَلَا / يُضَارَ ... فَحَرِّكْ
+    // إِذًا» (the user, 2026-12-16).
+    '2:233:22': {79, 80},
+    // «قَالَ ٱعۡلَمۡ» (البقرة ٢٥٩): «وَأَعْلَمُ فُزْ» (82) alone (the user, 2026-12-16).
+    '2:259:60': {82},
+    // «أَرِنِي» (البقرة ٢٦٠): «سَكِّنَ اَرْنَا وَأَرْنِ حُزْ» (69) (the user, 2026-12-16).
+    '2:260:4': {69},
+    // «فَأۡذَنُواْ» (البقرة ٢٧٩): «فُقْ فَأَذْنُوا وِلَا» (83) (the user, 2026-12-16).
+    '2:279:3': {83},
+    // «تُرۡجَعُونَ» (البقرة ٢٨١): «وَيُرْجَعُ كَيْفَ جَا / إِذَا كَانَ لِلأُخْرَى فَسَمِّ حُلًى
+    // حَلَا» (63) (the user, 2026-12-16).
+    '2:281:2': {63},
+    // «فَرِهَٰنٞ» (البقرة ٢٨٣): «رِهَانٌ حِمًى» (84) (the user, 2026-12-16).
+    '2:283:7': {84},
+    // «أُكُلَهَا» (البقرة ٢٦٥): «أُثْقِلَا / ... أُكْلُهَا الرُّعُبْ ... حَوَى الْعُلَا» (74،
+    // 75) (the user, 2026-12-16).
+    '2:265:16': {74, 75},
+    // «إِثۡمٞ كَبِيرٞ» (البقرة ٢١٩): «كَثِيرُ الْبَا فِدًا»; «قُلِ ٱلۡعَفۡوَ»: «وَانْصِبُوا
+    // حُلَا / قُلِ الْعَفْوُ» (the user, 2026-12-16).
+    '2:219:7': {78},
+    '2:219:18': {78, 79},
     // «وَلَٰكِنَّ ٱلۡبِرَّ» (البقرة ١٧٧): «وَثَقِّلَا / وَلَكِنْ وَبَعْدُ انْصِبْ أَلَا»
     // (the user, 2026-12-16).
     '2:177:8': {73, 74},
@@ -2002,6 +2057,12 @@ class Manzumat {
   /// الْبَقَرَهْ فَقُلْ يُعَذِّبْ دَنَا بِالْخُلْفِ».
   Set<int> _yaghfirYuadhib(Poem poem, Variant v) {
     if (v.surah != 2 || v.ayah != 284) return const {};
+    // Their farsh, the jussive or the raf', whoever reads it: «وَيَغْفِرْ مَعْ
+    // يُعَذِّبْ سَمَا الْعُلَا / شَذَا الْجَزْمِ» (543، 544); the Durrah's «يَغْفِرْ
+    // يُعَذِّبْ حَمَى الْعُلَا / بِرَفْعٍ» (84، 85) (the user, 2026-12-17).
+    if (!v.isUsul && (v.word == 17 || v.word == 20)) {
+      return poem == Poem.durrah ? {84, 85} : {543, 544};
+    }
     if (poem == Poem.durrah &&
         qiraaOf(v.riwayaId).id == 'abu_jafar' &&
         (v.word == 17 || v.word == 20)) {
@@ -2371,6 +2432,34 @@ class Manzumat {
         v.isImala &&
         RegExp(r'^[وف]?(ني|متي)$').hasMatch(skeleton(hafs))) {
       return {291, 295};
+    }
+    // «بَلَىٰ» leaned by Hamza and al-Kisa'i: «... وَقُلْ بَلَى» (295) alone,
+    // not 296 after it (the user, 2026-12-17).
+    if (poem == Poem.shatibiyya &&
+        const {
+          'khalaf_hamzah',
+          'khallad',
+          'abul_harith',
+          'duri_kisai',
+        }.contains(v.riwayaId) &&
+        v.isImala &&
+        RegExp(r'^[وف]?بلي$').hasMatch(skeleton(hafs))) {
+      return {295};
+    }
+    // «ٱلرِّبَوٰاْ، رِّبٗا» leaned by Hamza and al-Kisa'i: «وَالرِّبَا مَعَ الْقُوَى
+    // فَأَمَالاَهَا وَبِالْوَاوِ تُخْتَلَا» (304), wherever it is (the user,
+    // 2026-12-17).
+    if (poem == Poem.shatibiyya &&
+        const {
+          'khalaf_hamzah',
+          'khallad',
+          'abul_harith',
+          'duri_kisai',
+        }.contains(v.riwayaId) &&
+        v.isImala &&
+        (RegExp(r'^[وفب]?(ل)?ربو$').hasMatch(skeleton(hafs)) ||
+            skeleton(hafs) == 'رب' && hafs.contains('بٗا'))) {
+      return {304};
     }
     // Abu al-Harith's «يَفۡعَل ذَّٰلِكَ»: «وَمَعْ جَزْمِهِ يَفْعَلْ بِذَلِكَ سَلَّمُوا» (278)
     // (the user, 2026-12-13).
@@ -3094,6 +3183,9 @@ class Manzumat {
       if (madd != null && !(madd[2] == 'ُ' && 'يتن'.contains(madd[1]!))) {
         return {294};
       }
+      // «سِيمَٰهُمۡ، بِسِيمَٰهُمۡ» on the weight of فِعۡلَى, its pronoun after it:
+      // the same bayt as its sisters (294) (the user, 2026-12-17).
+      if (RegExp(r'^[وفب]?سيمهم$').hasMatch(letters)) return {294};
       // فَعَالَى، فُعَالَى (يَتَٰمَىٰ، كُسَالَىٰ، فُرَٰدَىٰ، ٱلۡأَيَٰمَىٰ): «وَإِنْ ضُمَّ أَوْ
       // يُفْتَحْ فَعَالَى فَحَصِّلَا» (294); with the fatha only those nouns, not
       // a verb (تَعَٰلَىٰ، فَنَادَىٰ).
@@ -3291,6 +3383,28 @@ class Manzumat {
     // وَأَشْمِمْ بَابَ أَصْدَقُ طِبْ وَلَا» (95) (the user, 2026-11-14).
     if (v.rule == 'ishmam_sad' && hafs.contains('صۡد')) {
       return poem == Poem.durrah ? {95} : {603};
+    }
+    // «فَيَغۡفِرُ … وَيُعَذِّبُ» (البقرة ٢٨٤) for every reader of the farsh:
+    // «وَيَغْفِرْ مَعْ يُعَذِّبْ سَمَا الْعُلَا / شَذَا الْجَزْمِ» (543، 544)، «يَغْفِرْ
+    // يُعَذِّبْ حَمَى الْعُلَا / بِرَفْعٍ» (84، 85) (the user, 2026-12-17).
+    // Their idgham in the usul band too (the user, 2026-12-17).
+    if ({'2:284:17', '2:284:20'}.contains('${v.surah}:${v.ayah}:${v.word}') &&
+        (!v.isUsul || v.description.contains('إدغام'))) {
+      if (poem == Poem.durrah) return {84, 85};
+      // «وَيُعَذِّبۡ مَّن» with its idgham: «وَفِي الْبَقَرَهْ فَقُلْ يُعَذِّبْ دَنَا
+      // بِالْخُلْفِ جَوْداً وَمُوبِلَا» (285) besides (the user, 2026-12-17).
+      if (v.word == 20 && v.description.contains('إدغام')) {
+        return {285, 543, 544};
+      }
+      return {543, 544};
+    }
+    // «يُضَٰعِفُ لِمَن يَشَآءُ» (البقرة ٢٦١): the ayn doubled and the alif dropped,
+    // «وَالْعَيْنُ فِي الْكُلِّ ثُقِّلَا / كَمَا دَارَ وَاقْصُرْ مَعْ مُضَعَّفَةٍ» (516، 517)
+    // (the user, 2026-12-16).
+    if (poem == Poem.shatibiyya &&
+        '${v.surah}:${v.ayah}:${v.word}' == '2:261:18' &&
+        !v.isUsul) {
+      return {516, 517};
     }
     // «لَا تُفَتَّحُ» (الأعراف ٤٠): the ya, «... وَيُفْتَحُ شَمْلَلَا» (684), with
     // the lightening, «وَخَفِّفْ شَفَا حُكْماً» (685); Abu 'Amr's lightening alone
@@ -3552,6 +3666,9 @@ class Manzumat {
     if (v.description.contains('إسكان الهاء') &&
         RegExp(r'^[وفل]?ه[وي]$').hasMatch(huwa)) {
       // «ثُمَّ هۡوَ», alone: «وَثُمَّ هْوَ رِفْقًا بَانَ».
+      // «أَن يُمِلَّ هۡوَ» (البقرة ٢٨٢): 64 alone, «فَحَرِّكْ» (65) of no use there
+      // (the user, 2026-12-16).
+      if (poem == Poem.durrah && v.surah == 2 && v.ayah == 282) return {64};
       return poem == Poem.durrah
           ? {64, 65}
           : huwa.length == 2
@@ -3640,7 +3757,8 @@ class Manzumat {
     if (poem == Poem.durrah && const {'ishaq', 'idris'}.contains(v.riwayaId)) {
       final at = '${v.surah}:${v.ayah}:${v.word}';
       if (at == '4:77:46') return {96};
-      if (at == '2:271:3' || at == '4:58:17') return {82, 83};
+      // «نِعِمَّا حُزَ اسْكِنْ أُدْ» (83) alone (the user, 2026-12-16).
+      if (at == '2:271:3' || at == '4:58:17') return {83};
     }
     // «تَحۡسَبَنَّ، يَحۡسَبَنَّ» told by a bayt of their own (the ya or the ta):
     // the bayt of the sin with it, Qalun and Ibn Kathir's kasra «وَيَحْسَبُ
@@ -4476,6 +4594,14 @@ class Manzumat {
         at == '39:9:0') {
       return {1005};
     }
+    // Al-Kisa'i's stop with the ha on «مَرۡضَاتِ، ٱللَّٰتَ، ذَاتَ بَهۡجَةٖ، وَّلَاتَ»: «وَفي اللاَّتَ مَعْ مَرْضَاتِ مَعْ
+    // ذَاتَ بَهْجَةٍ / وَلاَتَ رِضًى» (379), wherever it is (the user, 2026-12-17).
+    if (poem == Poem.shatibiyya &&
+        const {'duri_kisai', 'abul_harith'}.contains(v.riwayaId) &&
+        v.rule == 'rasm_stop' &&
+        RegExp(r'^(مرضت|مرضتي|للت|ذت|ولت)$').hasMatch(skeleton(hafs))) {
+      return {379};
+    }
     // Ibn Kathir's stop with the ya: «هَادِ، وَالِ، وَاقِ، بَاقِ»: «وَهَادٍ وَوَالٍ قِفْ
     // وَوَاقٍ بِيَائِهِ / وَبَاقٍ دَنَا».
     if (poem == Poem.shatibiyya &&
@@ -4768,6 +4894,9 @@ class Manzumat {
       if ((at == '37:17:0' || at == '56:48:0') && !v.isUsul) return {193};
       // «نَنكُسۡهُ» (يس ٦٨): «نَنْكُسِ افْتَحْ ضُمَّ خَفِّفْ فِدًا».
       if (at == '36:68:2' && !v.isUsul) return {192};
+      // Ya'qub's «يُؤۡتِ» (البقرة ٢٦٩): «وَبِالْيَاءِ إِنْ تُحْذَفْ لِسَاكِنِهِ حَلَا / كَتُغْنِ
+      // النُّذُرْ مَنْ يُؤْتَ وَاكْسِرْ» (50، 51) (the user, 2026-12-16).
+      if (at == '2:269:5' && !v.isUsul) return {50, 51};
       // «فَلَا تُذۡهِبۡ نَفۡسَكَ» (فاطر ٨): «تَذْهَبْ فَضُمَّ اكْسِرَنْ أَلَا / لَهُ
       // نَفْسُكَ انْصِبْ».
       if (at == '35:8:16' && !v.isUsul) return {187, 188};
@@ -5209,6 +5338,13 @@ class Manzumat {
           v.ayah == 34 &&
           v.word == 9) {
         return {176};
+      }
+      // «بِيَدِهِ» shortened by Ruways: «وَفِي يَدِهِ اقْصُرْ طُلْ» (21) alone (the
+      // user, 2026-12-16).
+      if (const {'ruways', 'rawh'}.contains(v.riwayaId) &&
+          v.rule == 'ha_silah' &&
+          _letters(v.text).contains('يده')) {
+        return {21};
       }
       if (const {'ruways', 'rawh'}.contains(v.riwayaId)) {
         final specific = switch (v.rule) {

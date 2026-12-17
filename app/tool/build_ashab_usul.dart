@@ -3506,6 +3506,18 @@ void _finishRows(
       v[4] = 'وَيُعَذِّب مَّن';
     }
   }
+  // The ba merged into the mim, its farsh «وَيُعَذِّبۡ» with the jussive's sukun, one
+  // row with Qalun's and Abu Amr's (the user, 2026-12-17).
+  for (final v in (data['variants'] as List).cast<List>()) {
+    if (v[0] == 2 &&
+        v[1] == 284 &&
+        v[2] == 20 &&
+        v[5] == 'f' &&
+        '${v[6]}'.contains('إدغام')) {
+      v[4] = 'وَيُعَذِّبۡ';
+      v[6] = 'بإسكان الباء وإدغامها في الميم، بخلف عن ابن كثير';
+    }
+  }
   // Not Ibn Kathir's ba shown (بإسكان الباء مع الإظهار): merged.
   (data['variants'] as List).removeWhere(
     (r) =>
@@ -4868,23 +4880,19 @@ void _userFarsh(String id, List variants) {
       {'source': ashabSource, 'farshFrom': 'ruways'},
     ]);
   }
-  // Khallad's «وَيَبۡصُۣطُ»: the sad and the sin, the sad first (the
-  // Taysir's), the small sin under the sad as the Madinah script writes
-  // a sad read both ways first (ٱلۡمُصَۣيۡطِرُونَ).
+  // Khallad's «وَيَبۡصُۜطُ» by khulf, drawn as Hafs's with the sin over the
+  // sad; one row with Ibn Dhakwan's, the sin first (the user, 2026-12-16).
   if (id == 'khallad') {
     put([
       2,
       245,
       13,
       1,
-      'وَيَبۡصُۣطُ',
+      'وَيَبۡصُۜطُ',
       'f',
-      'بالصاد والسين، والصاد هو المقدّم',
+      'بخلف (بوجهين الأول بالسين والثاني بالصاد)',
       '',
-      {
-        'source': ashabSource,
-        'ways': ['الصاد، وهو المقدّم', 'السين'],
-      },
+      {'source': ashabSource},
     ]);
   }
   // Khallad's «بَصۣۡطَةٗ» (الأعراف ٦٩) with his khulf, the sin and the sad, in
