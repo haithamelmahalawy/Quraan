@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../data/arabic.dart';
 import '../data/audio_numbering.dart';
@@ -190,6 +191,19 @@ bool _easesFirstHamza(Variant v) =>
 
 /// One mushaf page: Hafs text with the selected riwayat's differences
 /// applied according to [ReaderSettings.mode], and mutashabihat underlined.
+/// How a page is printed into the PDF (the user, 2026-12-18): as shown, the
+/// usul below; the page smaller, two thirds of its width, its usul and farsh
+/// large in the third beside it and what does not fit below; or as shown with
+/// the evidence of the Shatibiyya and the Durrah of each asl and each farsh.
+enum PrintStyle {
+  full('الصفحة كاملة والأصول بالأسفل'),
+  small('الصفحة مصغرة مع الأصول والفرش بخط كبير'),
+  evidence('الصفحة مصغرة مع الأدلة من الشاطبية والدرة');
+
+  const PrintStyle(this.labelAr);
+  final String labelAr;
+}
+
 class MushafPage extends StatefulWidget {
   const MushafPage({
     super.key,
@@ -201,6 +215,8 @@ class MushafPage extends StatefulWidget {
     required this.onWordTap,
     this.showHamesh = true,
     this.captureKey,
+    this.printStyle = PrintStyle.full,
+    this.printScale,
     this.onZoomChanged,
     this.onEdgeTurn,
     this.onDoubleTap,
@@ -251,6 +267,13 @@ class MushafPage extends StatefulWidget {
   /// Around the whole page, its hamesh and its usul below, the scroll aside:
   /// a picture of it all for the PDF (the user, 2026-12-02).
   final GlobalKey? captureKey;
+
+  /// Printed so into the PDF: [PrintStyle.full] as read.
+  final PrintStyle printStyle;
+
+  /// Printed small: the notes' size, smaller the more they are, so the page
+  /// fits one A4 sheet (the user, 2026-12-18).
+  final double? printScale;
 
   /// Told when the page is zoomed in (so turning pages pauses) or back.
   final ValueChanged<bool>? onZoomChanged;
@@ -388,7 +411,11 @@ class _MushafPageState extends State<MushafPage>
 
   Widget _captured(Widget child) => widget.captureKey == null
       ? child
-      : RepaintBoundary(key: widget.captureKey, child: child);
+      // On the mushaf's paper, not see-through (the user, 2026-12-18).
+      : RepaintBoundary(
+          key: widget.captureKey,
+          child: ColoredBox(color: MushafColors.paper, child: child),
+        );
 
   /// A word in the editable font among the print's words is drawn this much
   /// larger, its letters as large as theirs: the print's are about a tenth
@@ -480,7 +507,8 @@ class _MushafPageState extends State<MushafPage>
         final content = printed
             ? MediaQuery.orientationOf(context) == Orientation.landscape
                   ? _landscapePage(ayahs, lines, viewport.biggest)
-                  : widget.settings.marginLayout == MarginLayout.sequential &&
+                  : (widget.settings.marginLayout == MarginLayout.sequential ||
+                            _printSmall) &&
                         widget.showHamesh
                   ? _sequentialPage(ayahs, lines, viewport.biggest)
                   : _printedPage(ayahs, lines, viewport.biggest, narrow)
@@ -526,6 +554,44 @@ class _MushafPageState extends State<MushafPage>
   }
 
   /// One box per origin; lexical notes keep their own printed-line anchor.
+  /// The notes beside the page: large when printed small.
+  double get _noteScale => _printSmall ? widget.printScale ?? 0.6 : 1.1;
+
+  /// Printed small, the evidence with it or not (the user, 2026-12-18):
+  /// the page half the A4 sheet, the usul and farsh beside it and below.
+  bool get _printSmall =>
+      widget.printStyle == PrintStyle.small ||
+      widget.printStyle == PrintStyle.evidence;
+
+  /// About how many lines [of] takes: its titles, each row's words, readers
+  /// and description.
+  static double _weightOf(List<_UsulGroup> of, {bool evidence = false}) {
+    var lines = 0.0;
+    for (final g in of) {
+      lines += 2 + (g.note == null ? 0 : 1);
+      // Printed with the evidence: its bayts under each row, those of the
+      // stop on the hamza twice as many.
+      if (evidence) {
+        final rows = {
+          for (final i in g.items.values)
+            i.readings.map((v) => v.description).join('|'),
+        }.length;
+        lines += rows * (g.label.startsWith('الوقف على الهمز') ? 13 : 6);
+      }
+      for (final i in g.items.values) {
+        final told = i.readings
+            .map((v) => v.description.length)
+            .fold(0, math.max);
+        final ways = [...i.ways, ...g.ways].join('؛ ').length;
+        lines +=
+            1.5 +
+            (i.text.length / 40).ceil() +
+            (math.max(told, ways) / 45).ceil();
+      }
+    }
+    return lines;
+  }
+
   List<_SequentialNote> _sequentialNotes(
     List<(Ayah, int)> words,
     List<HameshEntry> entries,
@@ -540,12 +606,34 @@ class _MushafPageState extends State<MushafPage>
             key: ValueKey(
               'sequential-farsh:${VariantRepository.key(e.ayah.surah, e.ayah.number, e.word)}',
             ),
-            child: _EntryView(
-              entry: e,
-              onTap: _openReference,
-              compact: true,
-              scale: 1.1,
-            ),
+            // Printed with the evidence: each farsh with its bayts under it
+            // (the user, 2026-12-18).
+            child: _printEvidence
+                ? LayoutBuilder(
+                    builder: (context, box) => _shrunk(
+                      KeyedSubtree(
+                        key: const ValueKey('print-farsh-evidence'),
+                        child: _EntryView(
+                          entry: e,
+                          onTap: _openReference,
+                          compact: false,
+                          scale: 1.1,
+                          below: true,
+                          surahNames: [
+                            for (final s in widget.quran.surahs) s.nameAr,
+                          ],
+                        ),
+                      ),
+                      box.maxWidth,
+                      _evidenceShrink * 1.4,
+                    ),
+                  )
+                : _EntryView(
+                    entry: e,
+                    onTap: _openReference,
+                    compact: true,
+                    scale: _noteScale,
+                  ),
           ),
         ),
     ];
@@ -639,13 +727,18 @@ class _MushafPageState extends State<MushafPage>
             child: _UsulBox(
               groups: of,
               onTap: _openUsulReference,
-              onGuide: _openUsulGuide,
+              // Printed: no hand pointing at the asl's name.
+              onGuide: _printSmall ? null : _openUsulGuide,
               lampPanel: _usulLampPanel,
-              scale: 1.1,
-              compact: true,
+              scale: _noteScale,
+              compact: !_printSmall,
+              grid: _printSmall,
+              evidence: _printEvidence ? _usulEvidenceOf : null,
             ),
           ),
           rank,
+          _weightOf(of),
+          of,
         ),
       );
     }
@@ -680,21 +773,33 @@ class _MushafPageState extends State<MushafPage>
   }
 
   Widget _sequentialPage(List<Ayah> ayahs, List<MushafLine> lines, Size size) {
+    final entries = _showFarshMargins
+        ? _hameshEntries(ayahs)
+        : const <HameshEntry>[];
     final notes = _sequentialNotes([
       for (final line in lines)
         if (line is TextLine) ...line.words,
-    ], _showFarshMargins ? _hameshEntries(ayahs) : []);
-    final rail = notes.isEmpty ? 0.0 : (size.width * 0.20).clamp(60.0, 220.0);
+    ], entries);
+    // Printed small: the page half the sheet, the notes beside and below.
+    final small = _printSmall;
+    final rail = notes.isEmpty
+        ? 0.0
+        : small
+        ? size.width * 0.5
+        : (size.width * 0.20).clamp(60.0, 220.0);
+    // Printed small on A4: the page shorter too, the room under it for the
+    // usul side by side (the user, 2026-12-18).
+    final height = small ? size.height * 0.5 : size.height;
     _reportHeaderMiddle(
       (size.width - rail) / 2 +
           (widget.quran.isRightPage(widget.page) ? 0 : rail),
     );
     final textHeight = math.max(
       1.0,
-      size.height -
+      height -
           30 -
           2 * OrnamentFrame.insetOf(_opening) -
-          _PageFrame.numberHeight,
+          (small ? 0 : _PageFrame.numberHeight),
     );
     return _SequentialMarginPage(
       key: ValueKey(_sequentialSignature(size)),
@@ -707,8 +812,26 @@ class _MushafPageState extends State<MushafPage>
       ),
       right: widget.quran.isRightPage(widget.page),
       rail: rail,
-      height: size.height,
+      height: height,
       zoomed: _zoomed,
+      capture: _captured,
+      columns: small ? 2 : 1,
+      packed: small,
+      evidence: _printEvidence,
+      // Printed small: the usul below the page in one table across it.
+      together: small
+          ? (groups) => Padding(
+              padding: EdgeInsets.zero,
+              child: _UsulBox(
+                groups: groups,
+                onTap: _openUsulReference,
+                scale: _noteScale,
+                fill: true,
+                grid: true,
+                evidence: _printEvidence ? _usulEvidenceOf : null,
+              ),
+            )
+          : null,
       page: Padding(
         padding: const EdgeInsets.all(4),
         child: Column(
@@ -727,6 +850,7 @@ class _MushafPageState extends State<MushafPage>
                 page: widget.page,
                 opening: _opening,
                 sides: true,
+                numberInside: small,
                 onNumberTap: widget.onPageNumberTap,
                 child: MushafLines(
                   lines: lines,
@@ -806,6 +930,8 @@ class _MushafPageState extends State<MushafPage>
     widget.settings.kinds.join(','),
     widget.settings.compareHafs,
     widget.showHamesh,
+    widget.printStyle,
+    widget.printScale,
   ].join('|');
 
   /// A large, continuously scrolling print. Fixed side margins follow
@@ -1434,6 +1560,42 @@ class _MushafPageState extends State<MushafPage>
               onTap: _openUsulReference,
               onGuide: _openUsulGuide,
               lampPanel: _usulLampPanel,
+              evidence: _printEvidence ? _usulEvidenceOf : null,
+            ),
+          );
+    // Printed with the evidence: each farsh of the page with its bayts, under
+    // the usul and theirs (the user, 2026-12-18).
+    final farshEvidence = !_printEvidence || entries.isEmpty
+        ? null
+        : Padding(
+            key: const ValueKey('print-farsh-evidence'),
+            padding: const EdgeInsets.fromLTRB(4, 2, 4, 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'أدلة الفرش',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: MushafColors.green,
+                  ),
+                ),
+                for (final e in entries)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: _EntryView(
+                      entry: e,
+                      onTap: _openReference,
+                      compact: false,
+                      scale: 1.1,
+                      surahNames: [
+                        for (final s in widget.quran.surahs) s.nameAr,
+                      ],
+                    ),
+                  ),
+              ],
             ),
           );
     if (!withHamesh) {
@@ -1526,11 +1688,52 @@ class _MushafPageState extends State<MushafPage>
                 ),
               ),
             ?usulBox,
+            ?farshEvidence,
           ],
         ),
       ),
     );
   }
+
+  bool get _printEvidence => widget.printStyle == PrintStyle.evidence;
+
+  /// An asl's row printed with its bayts under it, shown at once.
+  Widget? _usulEvidenceOf(List<Variant> readings, double width) {
+    final told = [
+      for (final v in readings)
+        // The ayahs' count is not of the two poems.
+        if (v.riwayaId != hafsId && v.rule != 'ayah_count') v,
+    ];
+    if (told.isEmpty) return null;
+    final v = told.first;
+    final words = widget.quran.ayah(v.surah, v.ayah).words;
+    if (v.word >= words.length) return null;
+    // Printed small: drawn wider and shrunk to its cell, its bayts as small
+    // as the rest.
+    final k = _printSmall ? _evidenceShrink : 1.0;
+    final evidence = _UsulEvidence(
+      key: ValueKey(
+        'print-usul-evidence:${v.surah}:${v.ayah}:${v.word}:'
+        '${v.shownDescription}',
+      ),
+      readers: told,
+      word: words[v.word],
+      after: words.skip(v.word + 1).toList(),
+      surahNames: [for (final s in widget.quran.surahs) s.nameAr],
+      hidden: false,
+      width: width / k,
+    );
+    return k == 1 ? evidence : _shrunk(evidence, width, k);
+  }
+
+  /// The evidence printed small, by the notes' size.
+  double get _evidenceShrink => _noteScale * 0.7;
+
+  /// [child] laid out [k] times as narrow as wide, [width], and shrunk to it.
+  static Widget _shrunk(Widget child, double width, double k) => SizedBox(
+    width: width,
+    child: _Shrunk(k, child: child),
+  );
 
   /// Scrolls down to the usul of the page.
   void _showUsul() {
@@ -6437,10 +6640,15 @@ class _PageFrame extends StatelessWidget {
     this.sides = true,
     this.squares = const [],
     this.compact = false,
+    this.numberInside = false,
   });
 
   final int page;
   final bool sides;
+
+  /// Printed small: the number in the frame's lower band, no line of its
+  /// own under it (the user, 2026-12-18).
+  final bool numberInside;
 
   /// An opening page: its frame illuminated, the text in a window.
   final bool opening;
@@ -6488,6 +6696,40 @@ class _PageFrame extends StatelessWidget {
                     opening: opening,
                     child: child,
                   ),
+                  if (numberInside)
+                    Positioned(
+                      bottom: 0.5,
+                      left: 0,
+                      right: 0,
+                      height: OrnamentFrame.band - 1,
+                      child: Center(
+                        child: Container(
+                          width: OrnamentFrame.band - 1,
+                          height: OrnamentFrame.band - 1,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: MushafColors.green,
+                              width: 0.8,
+                            ),
+                          ),
+                          alignment: Alignment.center,
+                          padding: const EdgeInsets.symmetric(horizontal: 1.5),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Transform.translate(
+                              // Hafs sets its digits low in the line.
+                              offset: const Offset(
+                                0,
+                                -OrnamentFrame.band * 0.22,
+                              ),
+                              child: _number(inside: true),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   if (squares.isNotEmpty)
                     Positioned(
                       top: 0,
@@ -6503,16 +6745,23 @@ class _PageFrame extends StatelessWidget {
             },
           ),
         ),
-        SizedBox(
-          height: compact ? compactNumberHeight : numberHeight,
-          child: _number(),
-        ),
+        if (!numberInside)
+          SizedBox(
+            height: compact ? compactNumberHeight : numberHeight,
+            child: _number(),
+          ),
       ],
     );
   }
 
-  Widget _number() => Padding(
-    padding: EdgeInsets.only(top: compact ? squareLift : numberGap),
+  Widget _number({bool inside = false}) => Padding(
+    padding: EdgeInsets.only(
+      top: inside
+          ? 0
+          : compact
+          ? squareLift
+          : numberGap,
+    ),
     child: Center(
       child: GestureDetector(
         onTap: onNumberTap,
@@ -6527,8 +6776,16 @@ class _PageFrame extends StatelessWidget {
               FontFeature.disable('rlig'),
               FontFeature.disable('calt'),
             ],
-            fontSize: compact ? 13 : 18,
-            height: compact ? 1.1 : 1.2,
+            fontSize: inside
+                ? OrnamentFrame.band * 1.5
+                : compact
+                ? 13
+                : 18,
+            height: inside
+                ? 1.0
+                : compact
+                ? 1.1
+                : 1.2,
             color: MushafColors.ink,
           ),
         ),
@@ -6946,7 +7203,15 @@ class _SequentialNote {
     this.farsh,
     this.child, [
     this.rank = 0,
+    this.weight = 3,
+    this.groups,
   ]);
+
+  /// An asl's groups: printed small, those below the page one table.
+  final List<_UsulGroup>? groups;
+
+  /// About how tall it is, in lines: the columns below the page evened.
+  final double weight;
   final Ayah ayah;
   final int word;
   final bool farsh;
@@ -6968,8 +7233,29 @@ class _SequentialMarginPage extends StatefulWidget {
     required this.height,
     required this.zoomed,
     this.section = '',
+    this.capture,
+    this.columns = 1,
+    this.together,
+    this.packed = false,
+    this.evidence = false,
   });
+
+  /// Printed: the notes one under another from the top of the margin, no
+  /// room left between them, those that do not fit below the page.
+  final bool packed;
+
+  /// The tables below with their evidence, weighed with it.
+  final bool evidence;
+
+  /// The usul below the page in one table, when given.
+  final Widget Function(List<_UsulGroup> groups)? together;
   final String section;
+
+  /// The notes below the page in so many columns side by side.
+  final int columns;
+
+  /// Around the page and the notes below it: a picture of it for the PDF.
+  final Widget Function(Widget)? capture;
   final List<_SequentialNote> notes;
   final List<double> tops;
   final Widget page;
@@ -6981,6 +7267,98 @@ class _SequentialMarginPage extends StatefulWidget {
 
 class _SequentialMarginPageState extends State<_SequentialMarginPage> {
   Set<int>? _fit;
+
+  /// The notes not beside the page, in order, the first half in the right
+  /// column and the rest in the left one.
+  Widget _below(Set<int> shown) {
+    final together = widget.together;
+    if (together != null) {
+      final notes = [
+        for (var i = 0; i < widget.notes.length; i++)
+          if (!shown.contains(i)) widget.notes[i],
+      ];
+      // In [widget.columns] tables side by side, each asl to the one
+      // shortest yet (the user, 2026-12-18).
+      final cols = List.generate(widget.columns, (_) => <_UsulGroup>[]);
+      final sums = List.filled(widget.columns, 0.0);
+      // By each kind of an asl, the kinds of «الوقف على الهمز» shared out
+      // too, the asl's name over each part.
+      for (final g in [for (final n in notes) ...?n.groups]) {
+        var c = 0;
+        for (var k = 1; k < cols.length; k++) {
+          if (sums[k] < sums[c]) c = k;
+        }
+        cols[c].add(g);
+        sums[c] += _MushafPageState._weightOf([g], evidence: widget.evidence);
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final n in notes)
+            if (n.groups == null)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 1),
+                child: n.child,
+              ),
+          // The shorter drawn down to the other's end (the user,
+          // 2026-12-18).
+          _EqualColumns(
+            gap: 3,
+            children: [
+              for (final groups in cols)
+                groups.isEmpty ? const SizedBox() : together(groups),
+            ],
+          ),
+        ],
+      );
+    }
+    final rest = [
+      for (var i = 0; i < widget.notes.length; i++)
+        if (!shown.contains(i))
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: widget.notes[i].child,
+          ),
+    ];
+    final columns = widget.columns.clamp(1, rest.isEmpty ? 1 : rest.length);
+    if (columns == 1) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: rest,
+      );
+    }
+    // Each note in its order to the column shortest yet, by its weight.
+    final weights = [
+      for (var i = 0; i < widget.notes.length; i++)
+        if (!shown.contains(i)) widget.notes[i].weight,
+    ];
+    final cols = List.generate(columns, (_) => <Widget>[]);
+    final sums = List.filled(columns, 0.0);
+    for (final (i, note) in rest.indexed) {
+      var c = 0;
+      for (var k = 1; k < columns; k++) {
+        if (sums[k] < sums[c]) c = k;
+      }
+      cols[c].add(note);
+      sums[c] += weights[i];
+    }
+    return Row(
+      textDirection: TextDirection.rtl,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var c = 0; c < columns; c++) ...[
+          if (c > 0) const SizedBox(width: 6),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: cols[c],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
   @override
   void didUpdateWidget(_SequentialMarginPage oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -7008,54 +7386,132 @@ class _SequentialMarginPageState extends State<_SequentialMarginPage> {
       key: const ValueKey('sequential-reader'),
       primary: false,
       physics: widget.zoomed ? const NeverScrollableScrollPhysics() : null,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            height: widget.height,
-            child: ClipRect(
-              key: ValueKey(
-                widget.right
-                    ? 'sequential-right-margin'
-                    : 'sequential-left-margin',
-              ),
-              child: CustomMultiChildLayout(
-                delegate: _SequentialNotesLayout(
-                  widget.notes,
-                  widget.tops,
-                  shown,
-                  _onFit,
-                  widget.right,
-                  widget.rail,
+      child: (widget.capture ?? (c) => c)(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: widget.height,
+              child: ClipRect(
+                key: ValueKey(
+                  widget.right
+                      ? 'sequential-right-margin'
+                      : 'sequential-left-margin',
                 ),
-                children: [
-                  LayoutId(id: 'page', child: widget.page),
-                  for (final i in shown)
-                    LayoutId(id: i, child: widget.notes[i].child),
-                ],
+                child: CustomMultiChildLayout(
+                  delegate: _SequentialNotesLayout(
+                    widget.notes,
+                    widget.tops,
+                    shown,
+                    _onFit,
+                    widget.right,
+                    widget.rail,
+                    widget.packed,
+                  ),
+                  children: [
+                    LayoutId(id: 'page', child: widget.page),
+                    for (final i in shown)
+                      LayoutId(id: i, child: widget.notes[i].child),
+                  ],
+                ),
               ),
             ),
-          ),
-          if (shown.length < widget.notes.length)
-            Padding(
-              key: const ValueKey('sequential-bottom-notes'),
-              padding: const EdgeInsets.all(6),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var i = 0; i < widget.notes.length; i++)
-                    if (!shown.contains(i))
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 2),
-                        child: widget.notes[i].child,
-                      ),
-                ],
+            if (shown.length < widget.notes.length)
+              Padding(
+                key: const ValueKey('sequential-bottom-notes'),
+                padding: EdgeInsets.all(widget.packed ? 2 : 6),
+                child: _below(shown),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
+}
+
+/// Columns side by side, right to left, each as wide and as high as the
+/// highest of them.
+class _EqualColumns extends MultiChildRenderObjectWidget {
+  const _EqualColumns({required this.gap, super.children});
+
+  final double gap;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderEqualColumns(gap);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderEqualColumns renderObject,
+  ) => renderObject.gap = gap;
+}
+
+class _EqualColumnsData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderEqualColumns extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _EqualColumnsData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _EqualColumnsData> {
+  _RenderEqualColumns(this._gap);
+
+  double _gap;
+  set gap(double v) {
+    if (v == _gap) return;
+    _gap = v;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _EqualColumnsData) {
+      child.parentData = _EqualColumnsData();
+    }
+  }
+
+  @override
+  void performLayout() {
+    final width = constraints.maxWidth;
+    if (childCount == 0) {
+      size = constraints.constrain(Size(width, 0));
+      return;
+    }
+    final w = (width - _gap * (childCount - 1)) / childCount;
+    var high = 0.0;
+    var child = firstChild;
+    while (child != null) {
+      child.layout(BoxConstraints.tightFor(width: w), parentUsesSize: true);
+      high = math.max(high, child.size.height);
+      child = childAfter(child);
+    }
+    child = firstChild;
+    var x = width - w;
+    while (child != null) {
+      // Not quite tight: a child laid out tight would not tell this when
+      // it grows (a font loaded late), and the heights would stay old.
+      child.layout(
+        BoxConstraints(
+          minWidth: w,
+          maxWidth: w,
+          minHeight: high,
+          maxHeight: high + 1e-3,
+        ),
+        parentUsesSize: true,
+      );
+      (child.parentData! as _EqualColumnsData).offset = Offset(x, 0);
+      x -= w + _gap;
+      child = childAfter(child);
+    }
+    size = constraints.constrain(Size(width, high));
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      defaultPaint(context, offset);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
 }
 
 /// Give farsh its printed-line position first; origins fill the remaining
@@ -7069,6 +7525,7 @@ class _SequentialNotesLayout extends MultiChildLayoutDelegate {
     this.onFit,
     this.right,
     this.rail,
+    this.packed,
   );
   final List<_SequentialNote> notes;
   final List<double> tops;
@@ -7076,6 +7533,7 @@ class _SequentialNotesLayout extends MultiChildLayoutDelegate {
   final ValueChanged<Set<int>> onFit;
   final bool right;
   final double rail;
+  final bool packed;
 
   @override
   void performLayout(Size size) {
@@ -7095,6 +7553,29 @@ class _SequentialNotesLayout extends MultiChildLayoutDelegate {
         ).height,
     };
     final placed = <int, double>{};
+    if (packed) {
+      // In order, each just under the one before; one too tall left for
+      // below the page, a shorter one after it still put in.
+      // From the frame's top to its bottom, level with it, under the
+      // page's head (4 + 22; the user, 2026-12-18).
+      var y = 26.0;
+      for (final i in shown.toList()..sort()) {
+        if (y + heights[i]! > size.height - 4) continue;
+        placed[i] = y;
+        y += heights[i]! + 1;
+      }
+      for (final i in shown) {
+        positionChild(
+          i,
+          Offset(
+            right ? size.width - rail + 2 : 2,
+            placed[i] ?? size.height + heights[i]!,
+          ),
+        );
+      }
+      onFit(placed.keys.toSet());
+      return;
+    }
     // Each note's middle on the middle of its word's line.
     final wanted = {
       for (final i in shown) i: math.max(0.0, tops[i] - heights[i]! / 2),
@@ -7345,9 +7826,19 @@ class _UsulBox extends StatelessWidget {
     this.compact = false,
     this.evidence,
     this.lampPanel,
+    this.grid = false,
+    this.fill = false,
   });
 
   final List<_UsulGroup> groups;
+
+  /// Given a height, the last row drawn down to it: two tables side by side
+  /// ending alike (the user, 2026-12-18).
+  final bool fill;
+
+  /// A table across, its word, readers and face side by side, however
+  /// narrow (printed small, the user, 2026-12-18).
+  final bool grid;
 
   /// On the page: an asl's panel for the lamp, over its name or its words,
   /// its evidence for all the readers chosen (the user, 2026-12-09).
@@ -7383,6 +7874,8 @@ class _UsulBox extends StatelessWidget {
       key: const ValueKey('usul-notes'),
       padding: compact
           ? const EdgeInsets.all(3)
+          : grid
+          ? const EdgeInsets.all(1.5)
           : const EdgeInsets.fromLTRB(8, 4, 8, 6),
       decoration: BoxDecoration(
         color: MushafColors.goldLight.withAlpha(60),
@@ -7393,12 +7886,16 @@ class _UsulBox extends StatelessWidget {
       // the rules told one under another where the band is narrow.
       child: LayoutBuilder(
         builder: (context, box) =>
-            compact || evidence == null && box.maxWidth < _gridMinWidth
+            compact || !grid && evidence == null && box.maxWidth < _gridMinWidth
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: _rules(),
               )
-            : _grid(context, box.maxWidth),
+            : _grid(
+                context,
+                box.maxWidth,
+                stretch: fill && box.hasBoundedHeight,
+              ),
       ),
     );
   }
@@ -7477,7 +7974,7 @@ class _UsulBox extends StatelessWidget {
 
   /// Every asl in one table: its name and a word on it over its rows, its
   /// kinds under it in a smaller hand, each asl on its own calm colour.
-  Widget _grid(BuildContext context, double width) {
+  Widget _grid(BuildContext context, double width, {bool stretch = false}) {
     final chapters = <String, List<_UsulGroup>>{};
     for (final g in groups) {
       final chapter = _isUnifiedGroup(g) ? usulGuideLabel(g.label) : g.label;
@@ -7598,7 +8095,22 @@ class _UsulBox extends StatelessWidget {
                     if (readers.contains(v.riwayaId)) _ofAsl(v, g.label),
               ], width * all / (all + _nameFlex) - 12)
               case final ev?) {
-            lines.add(_gridLine(tint, [_gridCell(all, ev, first: true)]));
+            // One cell across: no measuring of its height ahead (a bayt's
+            // wrapped words measured short).
+            lines.add(
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: tint,
+                  border: Border(
+                    top: BorderSide(
+                      color: MushafColors.gold.withAlpha(200),
+                      width: 0.8,
+                    ),
+                  ),
+                ),
+                child: Padding(padding: _cellPadding, child: ev),
+              ),
+            );
           }
         }
         for (final g in kinds) {
@@ -7617,6 +8129,41 @@ class _UsulBox extends StatelessWidget {
             ]),
           );
         }
+      }
+      // Narrow, printed small: the asl's name over its rows, the rows the
+      // whole width.
+      if (grid && width < _gridMinWidth) {
+        tables.add(
+          _lampTagged(
+            chapter,
+            of,
+            DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border.all(color: MushafColors.gold, width: 1),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ColoredBox(
+                    color: _tint(color, head: true),
+                    child: Padding(padding: _cellPadding, child: nameCell),
+                  ),
+                  ...lines.take(lines.length - 1),
+                  // Flexible either way, of no flex unless stretched: the
+                  // same tree measured and stretched, the evidence's state
+                  // kept (the user, 2026-12-18).
+                  if (lines.isNotEmpty)
+                    Flexible(
+                      flex: stretch && chapter == chapters.keys.last ? 1 : 0,
+                      fit: FlexFit.tight,
+                      child: lines.last,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
+        continue;
       }
       tables.add(
         _lampTagged(
@@ -7673,18 +8220,23 @@ class _UsulBox extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'الأصول',
-          style: TextStyle(
-            fontSize: 8 * scale,
-            fontWeight: FontWeight.bold,
-            color: MushafColors.green,
+        if (!grid) ...[
+          Text(
+            'الأصول',
+            style: TextStyle(
+              fontSize: 8 * scale,
+              fontWeight: FontWeight.bold,
+              color: MushafColors.green,
+            ),
           ),
-        ),
-        const SizedBox(height: 2),
+          const SizedBox(height: 2),
+        ],
         for (final (n, table) in tables.indexed) ...[
-          if (n > 0) SizedBox(height: 9 * scale),
-          table,
+          if (n > 0) SizedBox(height: (grid ? 3 : 9) * scale),
+          if (n == tables.length - 1)
+            Flexible(flex: stretch ? 1 : 0, fit: FlexFit.tight, child: table)
+          else
+            table,
         ],
       ],
     );
@@ -7711,7 +8263,12 @@ class _UsulBox extends StatelessWidget {
     final name = _underlined(
       onGuide != null,
       color,
-      Text('${_chapterTitle(chapter)}:', style: titleStyle),
+      Text(
+        // Printed small: the asl's name alone, «مد البدل» without what is
+        // in brackets after it (the user, 2026-12-18).
+        '${grid ? chapter.replaceAll(RegExp(r'\s*\(.*\)'), '') : _chapterTitle(chapter)}:',
+        style: titleStyle,
+      ),
     );
     if (onGuide == null) return name;
     // Right beside the name, the hand pointing at it, on one line; no «اضغط
@@ -9002,7 +9559,12 @@ class _EntryView extends StatelessWidget {
     required this.compact,
     this.scale = 1,
     this.surahNames,
+    this.below = false,
   });
+
+  /// The bayts under the readers, the whole width, not beside them
+  /// (printed, the user, 2026-12-18).
+  final bool below;
 
   final HameshEntry entry;
   final NoteTap onTap;
@@ -9087,6 +9649,24 @@ class _EntryView extends StatelessWidget {
     );
     // Its row as tall as the taller of the two, the bayts' column growing
     // with the eye or the explanation opened in it (the user, 2026-12-15).
+    if (below) {
+      return _noteLine(
+        Table(
+          border: TableBorder.all(color: side.color, width: side.width),
+          children: [
+            TableRow(children: [_body(context, line: false)]),
+            TableRow(
+              children: [
+                KeyedSubtree(
+                  key: const ValueKey('lamp-evidence-column'),
+                  child: shared,
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
     return _noteLine(
       Table(
         columnWidths: const {0: FlexColumnWidth(5), 1: FlexColumnWidth(4)},
@@ -9465,7 +10045,8 @@ class _EntryView extends StatelessWidget {
     // The second hamza of two words changed (ٱلشُّهَدَآءِ أَن for Warsh and
     // Ruways): Hafs's word, its hamza's place a circled letter, as on the
     // page, not the reader's spelling (the user, 2026-12-16).
-    final changed = g.variants.isNotEmpty &&
+    final changed =
+        g.variants.isNotEmpty &&
             g.variants.first.circledHamza.isNotEmpty &&
             g.variants.every(
               (v) => v.circledHamza == g.variants.first.circledHamza,
@@ -10347,3 +10928,89 @@ const _iwaNote =
     'ويُستثنى: جملة الإيواء، وهي سبعة ألفاظ لا يبدلها ورش: '
     '﴿الْمَأْوَىٰ﴾، ﴿مَأْوَاهُ﴾، ﴿مَأْوَاهُمْ﴾، ﴿مَأْوَاكُمُ﴾، ﴿فَأْوُوا﴾، '
     '﴿تُؤْوِي﴾، ﴿تُؤْوِيهِ﴾، على الرغم من أنها فاء الكلمة';
+
+/// Its child laid out [k] times as wide as given and drawn shrunk to it, its
+/// height the shrunk one, measured so too (in a table's row).
+class _Shrunk extends SingleChildRenderObjectWidget {
+  const _Shrunk(this.k, {super.child});
+
+  final double k;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderShrunk(k);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderShrunk renderObject) =>
+      renderObject.k = k;
+}
+
+class _RenderShrunk extends RenderProxyBox {
+  _RenderShrunk(this._k);
+
+  double _k;
+  set k(double value) {
+    if (value == _k) return;
+    _k = value;
+    markNeedsLayout();
+  }
+
+  @override
+  double computeMinIntrinsicHeight(double width) =>
+      (child?.getMinIntrinsicHeight(width / _k) ?? 0) * _k;
+
+  @override
+  double computeMaxIntrinsicHeight(double width) =>
+      (child?.getMaxIntrinsicHeight(width / _k) ?? 0) * _k;
+
+  @override
+  double computeMinIntrinsicWidth(double height) =>
+      (child?.getMinIntrinsicWidth(height / _k) ?? 0) * _k;
+
+  @override
+  double computeMaxIntrinsicWidth(double height) =>
+      (child?.getMaxIntrinsicWidth(height / _k) ?? 0) * _k;
+
+  @override
+  void performLayout() {
+    final c = child;
+    if (c == null) {
+      size = constraints.smallest;
+      return;
+    }
+    final width = constraints.maxWidth;
+    c.layout(
+      BoxConstraints(
+        minWidth: width / _k,
+        maxWidth: width / _k,
+        minHeight: constraints.minHeight / _k,
+      ),
+      parentUsesSize: true,
+    );
+    size = constraints.constrain(Size(width, c.size.height * _k));
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final c = child;
+    if (c == null) return;
+    context.pushTransform(
+      needsCompositing,
+      offset,
+      Matrix4.diagonal3Values(_k, _k, 1),
+      (context, offset) => context.paintChild(c, offset),
+    );
+  }
+
+  @override
+  void applyPaintTransform(RenderBox child, Matrix4 transform) =>
+      transform.multiply(Matrix4.diagonal3Values(_k, _k, 1));
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      result.addWithPaintTransform(
+        transform: Matrix4.diagonal3Values(_k, _k, 1),
+        position: position,
+        hitTest: (result, position) =>
+            child?.hitTest(result, position: position) ?? false,
+      );
+}

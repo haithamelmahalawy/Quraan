@@ -10,6 +10,7 @@ import 'package:qiraat_mushaf/data/quran_repository.dart';
 import 'package:qiraat_mushaf/data/variant_repository.dart';
 import 'package:qiraat_mushaf/services/pdf_export.dart';
 import 'package:qiraat_mushaf/state/reader_settings.dart';
+import 'package:qiraat_mushaf/ui/mushaf_lines.dart';
 import 'package:qiraat_mushaf/ui/mushaf_page.dart';
 import 'package:qiraat_mushaf/ui/pdf_view_screen.dart';
 import 'package:qiraat_mushaf/ui/reader_screen.dart';
@@ -193,9 +194,21 @@ void main() {
           'saveDownload' => 'Download/مصحف القراءات/مصحف.pdf',
           // Mail before WhatsApp on the device, WhatsApp first in the sheet.
           'shareTargets' => [
-            {'package': 'com.google.android.gm', 'activity': 'g.Send', 'label': 'Gmail'},
-            {'package': 'org.telegram.messenger', 'activity': 't.Send', 'label': 'Telegram'},
-            {'package': 'com.whatsapp', 'activity': 'w.Send', 'label': 'WhatsApp'},
+            {
+              'package': 'com.google.android.gm',
+              'activity': 'g.Send',
+              'label': 'Gmail',
+            },
+            {
+              'package': 'org.telegram.messenger',
+              'activity': 't.Send',
+              'label': 'Telegram',
+            },
+            {
+              'package': 'com.whatsapp',
+              'activity': 'w.Send',
+              'label': 'WhatsApp',
+            },
           ],
           _ => true,
         };
@@ -238,7 +251,13 @@ void main() {
     await t.tap(find.byKey(const ValueKey('pdf-view-save')));
     await t.pump();
     await t.pump();
-    expect(calls, ['shareTargets', 'share', 'shareTargets', 'share', 'saveDownload']);
+    expect(calls, [
+      'shareTargets',
+      'share',
+      'shareTargets',
+      'share',
+      'saveDownload',
+    ]);
     // None listed (iOS): the system's sheet at once, no sheet of the app's.
     calls.clear();
     shared.clear();
@@ -260,4 +279,79 @@ void main() {
       () => Future<void>.delayed(const Duration(milliseconds: 50)),
     );
   });
+
+  // Its three ways of printing (the user, 2026-12-18): the page smaller, its
+  // usul and farsh in the third beside it; the evidence of each under it.
+  for (final style in [PrintStyle.small, PrintStyle.evidence]) {
+    testWidgets('printed ${style.name}', (t) async {
+      late Mushafs mushafs;
+      late VariantRepository variants;
+      late MutashabihatRepository mut;
+      await t.runAsync(() async {
+        await (FontLoader(
+          'Hafs',
+        )..addFont(rootBundle.load('assets/fonts/hafs.18.ttf'))).load();
+        mushafs = await Mushafs.load();
+        variants = await VariantRepository.discover();
+        mut = await MutashabihatRepository.load();
+        await variants.ensureLoaded(['warsh', 'duri_kisai']);
+      });
+      t.view.physicalSize = const Size(412, 720);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final key = GlobalKey();
+      final s = ReaderSettings.memory(selected: {'warsh', 'duri_kisai'})
+        ..qcfFont = false;
+      await t.pumpWidget(
+        MaterialApp(
+          theme: buildTheme(MushafPalette.light),
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Material(
+              child: MushafPage(
+                page: 5,
+                quran: mushafs.of(MushafEdition.madani),
+                variants: variants,
+                mutashabihat: mut,
+                settings: s,
+                onWordTap: (_, _) {},
+                captureKey: key,
+                printStyle: style,
+              ),
+            ),
+          ),
+        ),
+      );
+      for (var i = 0; i < 10; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      final boundary =
+          key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      // The page and its notes, the evidence shrunk with them.
+      expect(boundary.size.height, greaterThan(400));
+      if (style == PrintStyle.small) {
+        final page = t.getRect(find.byKey(const ValueKey('sequential-reader')));
+        final print = t.getRect(find.byType(MushafLines).first);
+        // The page three fifths of the width, the notes the rest.
+        expect(print.width, lessThan(page.width * 0.62));
+        // Shorter too, on A4: room under it for the usul side by side.
+        expect(print.height, lessThan(720 * 0.6));
+      } else {
+        expect(
+          find.byKey(const ValueKey('print-farsh-evidence')),
+          findsOneWidget,
+        );
+        expect(
+          find.byWidgetPredicate(
+            (w) =>
+                w.key is ValueKey<String> &&
+                (w.key! as ValueKey<String>).value.startsWith(
+                  'print-usul-evidence:',
+                ),
+          ),
+          findsWidgets,
+        );
+      }
+    });
+  }
 }

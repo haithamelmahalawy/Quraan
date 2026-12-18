@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:isolate';
 import 'dart:ui' as ui;
 
@@ -54,6 +55,33 @@ class ShareTarget {
 /// What is exported: the page in sight, its surah, or the whole mushaf.
 enum PdfScope { page, surah, mushaf }
 
+/// The sizes of the notes tried, printed small, largest first.
+const printScales = [0.8, 0.72, 0.65, 0.58, 0.52, 0.47, 0.43];
+
+/// A4's height by its width.
+const a4 = 297 / 210;
+
+/// [rgba] of [w] by [h] cut into A4 sheets, the last filled out with the
+/// paper's colour.
+List<(Uint8List, int)> a4Sheets(Uint8List rgba, int w, int h) {
+  final sh = (w * a4).round();
+  final sheets = <(Uint8List, int)>[];
+  for (var top = 0; top < h; top += sh) {
+    final sheet = Uint8List(w * sh * 4);
+    final rows = math.min(sh, h - top);
+    sheet.setRange(0, rows * w * 4, rgba, top * w * 4);
+    final paper = MushafColors.paper;
+    for (var i = rows * w * 4; i < sheet.length; i += 4) {
+      sheet[i] = (paper.r * 255).round();
+      sheet[i + 1] = (paper.g * 255).round();
+      sheet[i + 2] = (paper.b * 255).round();
+      sheet[i + 3] = 255;
+    }
+    sheets.add((sheet, sh));
+  }
+  return sheets;
+}
+
 /// A PDF of the mushaf as it is shown: the riwaya shown in place of Hafs and
 /// the hamesh of the riwayat chosen, its usul below each page (the user,
 /// 2026-12-02). Each page is drawn off the screen as the reader draws it,
@@ -89,14 +117,21 @@ class PdfExport {
     required VariantRepository variants,
     required MutashabihatRepository mutashabihat,
     required ReaderSettings settings,
+    PrintStyle style = PrintStyle.full,
   }) async {
     final overlay = Overlay.of(context, rootOverlay: true);
     final media = MediaQuery.of(context);
     // A page as tall as the phone's, upright: its hamesh beside it as read.
-    final size = Size(media.size.shortestSide, media.size.shortestSide * 1.75);
+    // Printed small: an A4 sheet (the user, 2026-12-18).
+    final size = Size(
+      media.size.shortestSide,
+      media.size.shortestSide * (style == PrintStyle.full ? 1.75 : a4),
+    );
     final done = ValueNotifier(0);
     var cancelled = false;
     final now = ValueNotifier<int?>(null);
+    // Printed small: the notes' size tried, the largest that fits a sheet.
+    final scale = ValueNotifier<double?>(null);
     final key = GlobalKey();
 
     final progress = OverlayEntry(
@@ -122,13 +157,13 @@ class PdfExport {
             ),
             child: Material(
               color: MushafColors.paper,
-              child: ValueListenableBuilder<int?>(
-                valueListenable: now,
-                builder: (context, page, _) => page == null
+              child: ListenableBuilder(
+                listenable: Listenable.merge([now, scale]),
+                builder: (context, _) => now.value == null
                     ? const SizedBox()
                     : MushafPage(
-                        key: ValueKey('pdf-page-$page'),
-                        page: page,
+                        key: ValueKey('pdf-page-${now.value}'),
+                        page: now.value!,
                         quran: quran,
                         variants: variants,
                         mutashabihat: mutashabihat,
@@ -136,10 +171,12 @@ class PdfExport {
                         onWordTap: (_, _) {},
                         showHamesh: true,
                         captureKey: key,
+                        printStyle: style,
+                        printScale: scale.value,
                         qcf:
                             settings.qcfFont &&
                             quran.edition == MushafEdition.madani &&
-                            QcfFonts.instance.isReady(page),
+                            QcfFonts.instance.isReady(now.value!),
                       ),
               ),
             ),
@@ -173,13 +210,39 @@ class PdfExport {
             // Without its print font: drawn in the Hafs font.
           }
         }
-        now.value = page;
-        // Built, laid out and painted, its fonts in place.
-        for (var i = 0; i < 3; i++) {
+        Future<void> settle() async {
+          // Built, laid out and painted, its fonts in place.
+          for (var i = 0; i < 3; i++) {
+            await WidgetsBinding.instance.endOfFrame;
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 60));
           await WidgetsBinding.instance.endOfFrame;
         }
-        await Future<void>.delayed(const Duration(milliseconds: 60));
-        await WidgetsBinding.instance.endOfFrame;
+
+        now.value = page;
+        if (style == PrintStyle.small) {
+          // The largest size of the notes that keeps it on one sheet; at the
+          // smallest still read, on to a second.
+          for (final s in printScales) {
+            scale.value = s;
+            await settle();
+            for (var i = 0; i < 3; i++) {
+              await Future<void>.delayed(const Duration(milliseconds: 60));
+              await WidgetsBinding.instance.endOfFrame;
+            }
+            final drawn = key.currentContext?.size;
+            if (drawn != null && drawn.height <= size.height + 1) break;
+          }
+        }
+        await settle();
+        // The notes beside the small page measured, and those that do not
+        // fit moved below it; the bayts of the evidence read in.
+        if (style != PrintStyle.full) {
+          for (var i = 0; i < 4; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 80));
+            await WidgetsBinding.instance.endOfFrame;
+          }
+        }
         final boundary = key.currentContext?.findRenderObject();
         if (boundary is! RenderRepaintBoundary) continue;
         final picture = await boundary.toImage(pixelRatio: 2);
@@ -190,8 +253,15 @@ class PdfExport {
         picture.dispose();
         if (raw == null) continue;
         final bytes = raw.buffer.asUint8List();
-        final jpeg = await _jpegApart(bytes, w, h);
-        await pdf.addPage(jpeg, w, h);
+        if (style != PrintStyle.full) {
+          // On A4 sheets: what runs past one goes on to the next.
+          for (final (sheet, sh) in a4Sheets(bytes, w, h)) {
+            await pdf.addPage(await _jpegApart(sheet, w, sh), w, sh);
+          }
+        } else {
+          final jpeg = await _jpegApart(bytes, w, h);
+          await pdf.addPage(jpeg, w, h);
+        }
         done.value++;
       }
       await pdf.close();
@@ -203,6 +273,7 @@ class PdfExport {
       progress.remove();
       done.dispose();
       now.dispose();
+      scale.dispose();
     }
     final drawn = done.value;
     if (cancelled || drawn == 0) {
@@ -232,10 +303,9 @@ class PdfExport {
   /// and mail first; none where they cannot be asked for.
   static Future<List<ShareTarget>> shareTargets() async {
     try {
-      final found = await _channel.invokeMethod<List<Object?>>(
-        'shareTargets',
-        {'mime': 'application/pdf'},
-      );
+      final found = await _channel.invokeMethod<List<Object?>>('shareTargets', {
+        'mime': 'application/pdf',
+      });
       final targets = [
         for (final t in found ?? const <Object?>[])
           if (t is Map)

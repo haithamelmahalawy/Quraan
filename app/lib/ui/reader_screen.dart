@@ -1290,6 +1290,40 @@ class _ReaderScreenState extends State<ReaderScreen>
       ),
     );
     if (scope == null || !mounted) return;
+    // How it is printed (the user, 2026-12-18).
+    final style = await showModalBottomSheet<PrintStyle>(
+      context: context,
+      backgroundColor: MushafColors.paper,
+      builder: (context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Padding(
+                padding: EdgeInsets.all(12),
+                child: Text('طريقة الطباعة', textAlign: TextAlign.center),
+              ),
+              for (final (i, style) in PrintStyle.values.indexed)
+                ListTile(
+                  key: ValueKey('pdf-style-${style.name}'),
+                  leading: CircleAvatar(
+                    radius: 13,
+                    backgroundColor: MushafColors.green,
+                    child: Text(
+                      '${i + 1}',
+                      style: const TextStyle(color: Colors.white, fontSize: 13),
+                    ),
+                  ),
+                  title: Text(style.labelAr),
+                  onTap: () => Navigator.of(context).pop(style),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (style == null || !mounted) return;
     await PdfExport.export(
       context,
       pages: PdfExport.pagesOf(_quran, _page, scope),
@@ -1298,6 +1332,7 @@ class _ReaderScreenState extends State<ReaderScreen>
       variants: widget.variants,
       mutashabihat: widget.mutashabihat,
       settings: widget.settings,
+      style: style,
     );
   }
 
