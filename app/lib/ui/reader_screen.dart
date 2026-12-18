@@ -20,7 +20,7 @@ import '../state/reader_settings.dart';
 import 'ayah_sheet.dart';
 import 'book_pager.dart';
 import 'lamp_settings_screen.dart';
-import 'jam_screen.dart';
+import 'jam_advanced_screen.dart';
 import 'mushaf_page.dart';
 import 'page_side_hint.dart';
 import 'mutashabihat_sheet.dart';
@@ -780,7 +780,7 @@ class _ReaderScreenState extends State<ReaderScreen>
       onJam: () => Navigator.of(context)
           .push(
             MaterialPageRoute<int>(
-              builder: (_) => JamScreen(
+              builder: (_) => JamAdvancedScreen(
                 quran: _quran,
                 variants: widget.variants,
                 page: _page,
@@ -793,7 +793,7 @@ class _ReaderScreenState extends State<ReaderScreen>
       onJamSelected: (chosen) => Navigator.of(context)
           .push(
             MaterialPageRoute<int>(
-              builder: (_) => JamScreen(
+              builder: (_) => JamAdvancedScreen(
                 quran: _quran,
                 variants: widget.variants,
                 page: _page,

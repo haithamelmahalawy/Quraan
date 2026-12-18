@@ -1,11 +1,18 @@
+import 'dart:async';
+import 'dart:math';
+
 import 'package:flutter/material.dart';
+import 'package:just_audio/just_audio.dart';
 
 import '../data/jam.dart';
 import '../data/jam_advanced.dart';
+import '../data/jam_audio.dart';
 import '../data/quran_repository.dart';
 import '../data/variant_repository.dart';
 import '../models/qiraat_catalog.dart';
 import '../models/quran.dart';
+import '../state/reader_settings.dart';
+import 'jam_screen.dart';
 import 'quran_word_text.dart';
 import 'theme.dart';
 
@@ -22,7 +29,11 @@ class JamAdvancedScreen extends StatefulWidget {
     required this.page,
     this.ayah = 0,
     this.riwayat,
+    this.settings,
   });
+
+  /// For the sheikh chosen for a riwaya in «الجمع مع الاستماع»; read only.
+  final ReaderSettings? settings;
 
   final QuranRepository quran;
   final VariantRepository variants;
@@ -61,6 +72,122 @@ class _JamAdvancedScreenState extends State<JamAdvancedScreen> {
   bool _choosing = false;
   int? _chosenFrom;
 
+  /// «الختمة الزاهرة» heard face by face (the user, 2026-12-18).
+  final _player = AudioPlayer();
+  StreamSubscription<PlayerState>? _done;
+  JamAudioPage? _audio;
+  bool _playing = false;
+
+  /// Going on to the next face when one is heard.
+  bool _auto = false;
+
+  /// Putting the pieces of the recording right, face by face.
+  bool _review = false;
+  int? _picked;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAudio();
+    _done = _player.playerStateStream.listen((s) {
+      if (s.processingState == ProcessingState.completed) _onHeard();
+    });
+  }
+
+  @override
+  void dispose() {
+    _done?.cancel();
+    _player.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadAudio() async {
+    final page = _page;
+    final a = await JamAudioPage.load(page);
+    if (mounted && page == _page) setState(() => _audio = a);
+  }
+
+  JamFace get _currentFace => _facesOf(_segment)[_face];
+
+  /// The face read now, from the recording.
+  Future<void> _play() async {
+    final a = await JamAudioPage.load(_page);
+    if (!mounted) return;
+    final span = a?.spanOf(_segment, _currentFace);
+    if (a == null || span == null) {
+      setState(() {
+        _playing = false;
+        _auto = false;
+      });
+      _tell(
+        a == null ? 'لا يوجد تسجيل لهذه الصفحة بعد' : 'لا يوجد صوت لهذا الوجه',
+      );
+      return;
+    }
+    await _hear(a.url, span.$1, span.$2);
+  }
+
+  /// Pieces [first] to [last] of the page's recording.
+  Future<void> _playPieces(int first, int last) async {
+    final a = _audio;
+    if (a == null) return;
+    _auto = false;
+    await _hear(
+      a.url,
+      Duration(milliseconds: (a.pieces[first].$1 * 1000).round()),
+      Duration(milliseconds: (a.pieces[last].$2 * 1000).round()),
+    );
+  }
+
+  Future<void> _hear(String url, Duration start, Duration end) async {
+    setState(() => _playing = true);
+    try {
+      await _player.setAudioSource(
+        ClippingAudioSource(
+          child: AudioSource.uri(Uri.parse(url)),
+          start: start,
+          end: end,
+        ),
+      );
+      await _player.play();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _playing = false;
+        _auto = false;
+      });
+      _tell('تعذّر تشغيل الصوت، تأكد من الاتصال بالإنترنت');
+    }
+  }
+
+  void _onHeard() {
+    if (!mounted) return;
+    if (_auto && !_atEnd) {
+      _forward();
+      _play();
+    } else {
+      setState(() {
+        _playing = false;
+        _auto = false;
+      });
+    }
+  }
+
+  Future<void> _stop() async {
+    _auto = false;
+    await _player.stop();
+    if (mounted) setState(() => _playing = false);
+  }
+
+  void _tell(String text) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(text)));
+
+  Future<void> _fix(JamFace f, int first, int last) async {
+    await _audio?.fix(_segment, f, first, last);
+    if (mounted) setState(() {});
+  }
+
   Ayah get _current => _ayahs[_ayah];
 
   List<JamSegment> get _parts => _custom ?? jamSegments(_current);
@@ -96,6 +223,9 @@ class _JamAdvancedScreenState extends State<JamAdvancedScreen> {
     _ayahs = widget.quran.page(page);
     _faces.clear();
     _read.clear();
+    _audio = null;
+    _picked = null;
+    _loadAudio();
     _toAyah(last ? _ayahs.length - 1 : 0, last: last);
   }
 
@@ -143,54 +273,91 @@ class _JamAdvancedScreenState extends State<JamAdvancedScreen> {
   });
 
   @override
-  Widget build(BuildContext context) => Directionality(
-    textDirection: TextDirection.rtl,
-    child: Scaffold(
-      backgroundColor: MushafColors.page,
-      appBar: AppBar(
-        title: Text(
-          '${widget.riwayat == null ? 'الجمع المتقدم' : 'الجمع المتقدم للروايات المختارة'}'
-          ' • ص $_page',
+  Widget build(BuildContext context) => PopScope<int>(
+    // Back to the mushaf at the page reached here.
+    canPop: false,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) Navigator.of(context).pop(_page);
+    },
+    child: Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: MushafColors.page,
+        appBar: AppBar(
+          title: Text(
+            '${widget.riwayat == null ? 'الجمع المتقدم' : 'الجمع المتقدم للروايات المختارة'}'
+            ' • ص $_page',
+          ),
+          actions: [
+            // «الجمع مع الاستماع»: the jam' heard, face by face with its
+            // sheikh (the user, 2026-12-18); back here, or to the mushaf at
+            // the page it reached.
+            TextButton(
+              key: const ValueKey('jam-listen'),
+              onPressed: () => Navigator.of(context)
+                  .push(
+                    MaterialPageRoute<int>(
+                      builder: (_) => JamScreen(
+                        quran: widget.quran,
+                        variants: widget.variants,
+                        page: _page,
+                        settings: widget.settings,
+                        riwayat: widget.riwayat,
+                      ),
+                    ),
+                  )
+                  .then((page) {
+                    if (page != null && context.mounted) {
+                      Navigator.of(context).pop(page);
+                    }
+                  }),
+              child: const Text('الجمع مع الاستماع'),
+            ),
+          ],
         ),
-      ),
-      body: FutureBuilder(
-        future: _loading,
-        builder: (context, snap) {
-          if (snap.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          final faces = _facesOf(_segment);
-          _face = _face.clamp(0, faces.length - 1);
-          final f = faces[_face];
-          (_read[_segment] ??= {}).add(_face);
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _partsBar(),
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-                  children: [
-                    if (_choosing)
-                      _chooser()
-                    else ...[
-                      _board(faces),
-                      const SizedBox(height: 10),
-                      _header(f, faces.length),
-                      const SizedBox(height: 8),
-                      _text(f, faces),
-                      const SizedBox(height: 10),
-                      _notes(f),
-                      const SizedBox(height: 12),
-                      _list(faces),
+        body: FutureBuilder(
+          future: _loading,
+          builder: (context, snap) {
+            if (snap.connectionState != ConnectionState.done) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            final faces = _facesOf(_segment);
+            _face = _face.clamp(0, faces.length - 1);
+            final f = faces[_face];
+            (_read[_segment] ??= {}).add(_face);
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _partsBar(),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                    children: [
+                      if (_choosing)
+                        _chooser()
+                      else ...[
+                        _board(faces),
+                        const SizedBox(height: 10),
+                        _header(f, faces.length),
+                        if (_review) ...[
+                          const SizedBox(height: 8),
+                          _reviewPanel(f),
+                        ],
+                        const SizedBox(height: 8),
+                        _text(f, faces),
+                        const SizedBox(height: 10),
+                        _notes(f),
+                        const SizedBox(height: 12),
+                        _list(faces),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-              ),
-              _controls(),
-            ],
-          );
-        },
+                _controls(),
+              ],
+            );
+          },
+        ),
       ),
     ),
   );
@@ -588,19 +755,150 @@ class _JamAdvancedScreenState extends State<JamAdvancedScreen> {
         IconButton(
           key: const ValueKey('jam-adv-back'),
           tooltip: 'الوجه السابق',
-          icon: const Icon(Icons.arrow_forward),
-          onPressed: _atStart || _choosing ? null : _back,
+          icon: const Icon(Icons.arrow_back),
+          onPressed: _atStart || _choosing
+              ? null
+              : () {
+                  _stop();
+                  _back();
+                },
+        ),
+        const Spacer(),
+        // The faces heard one after another, from the one read now.
+        IconButton(
+          key: const ValueKey('jam-adv-play'),
+          tooltip: _playing ? 'إيقاف' : 'الاستماع إلى الجمع',
+          icon: Icon(
+            _playing ? Icons.stop_circle_outlined : Icons.play_circle_outline,
+          ),
+          iconSize: 34,
+          onPressed: _choosing
+              ? null
+              : () {
+                  if (_playing) {
+                    _stop();
+                  } else {
+                    _auto = true;
+                    _play();
+                  }
+                },
+        ),
+        IconButton(
+          key: const ValueKey('jam-adv-review'),
+          tooltip: 'مراجعة تقطيع الصوت',
+          isSelected: _review,
+          icon: const Icon(Icons.content_cut),
+          onPressed: _audio == null
+              ? null
+              : () => setState(() {
+                  _review = !_review;
+                  _picked = null;
+                }),
         ),
         const Spacer(),
         IconButton(
           key: const ValueKey('jam-adv-forward'),
           tooltip: 'الوجه التالي',
-          icon: const Icon(Icons.arrow_back),
-          onPressed: _atEnd || _choosing ? null : _forward,
+          icon: const Icon(Icons.arrow_forward),
+          onPressed: _atEnd || _choosing
+              ? null
+              : () {
+                  _stop();
+                  _forward();
+                },
         ),
       ],
     ),
   );
+
+  /// The pieces of the page's recording, and those the face is read in:
+  /// tapped, a piece is heard, then made the face's first or last.
+  Widget _reviewPanel(JamFace f) {
+    final a = _audio;
+    if (a == null) {
+      return const Text('لا يوجد تسجيل لهذه الصفحة بعد');
+    }
+    final p = a.piecesOf(_segment, f);
+    final picked = _picked;
+    return Container(
+      key: const ValueKey('jam-adv-review-panel'),
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        border: Border.all(color: MushafColors.gold),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            p == null
+                ? 'مراجعة التقطيع: لم يُحدَّد لهذا الوجه صوت'
+                : 'مراجعة التقطيع: القطع ${p.$1 + 1} إلى ${p.$2 + 1}'
+                      '${a.reviewed(_segment, f) ? ' (رُوجع)' : ''}',
+            key: const ValueKey('jam-adv-review-title'),
+            style: TextStyle(
+              color: MushafColors.ink,
+              fontSize: 14,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          Text(
+            'اضغط قطعة لتسمعها، ثم اجعلها بداية الوجه أو نهايته.',
+            style: TextStyle(color: MushafColors.ink, fontSize: 12),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 4,
+            runSpacing: 4,
+            children: [
+              for (final (i, piece) in a.pieces.indexed)
+                ChoiceChip(
+                  key: ValueKey('jam-adv-piece-$i'),
+                  label: Text(
+                    '${i + 1} (${(piece.$2 - piece.$1).toStringAsFixed(0)}ث)',
+                  ),
+                  selected: p != null && i >= p.$1 && i <= p.$2,
+                  side: i == picked
+                      ? BorderSide(color: MushafColors.ink, width: 2)
+                      : null,
+                  onSelected: (_) {
+                    setState(() => _picked = i);
+                    _playPieces(i, i);
+                  },
+                ),
+            ],
+          ),
+          Wrap(
+            children: [
+              TextButton(
+                key: const ValueKey('jam-adv-review-first'),
+                onPressed: picked == null
+                    ? null
+                    : () => _fix(f, picked, max(picked, p?.$2 ?? picked)),
+                child: const Text('اجعلها البداية'),
+              ),
+              TextButton(
+                key: const ValueKey('jam-adv-review-last'),
+                onPressed: picked == null
+                    ? null
+                    : () => _fix(f, min(p?.$1 ?? picked, picked), picked),
+                child: const Text('اجعلها النهاية'),
+              ),
+              TextButton(
+                onPressed: p == null ? null : () => _playPieces(p.$1, p.$2),
+                child: const Text('اسمع الوجه'),
+              ),
+              TextButton(
+                key: const ValueKey('jam-adv-review-ok'),
+                onPressed: p == null ? null : () => _fix(f, p.$1, p.$2),
+                child: const Text('صحيح'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 
   /// A word without the stops' signs over it.
   static String _bare(String w) => w.replaceAll(RegExp('[ۖ-ۜ۩]'), '');

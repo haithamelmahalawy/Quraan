@@ -20,7 +20,6 @@ import '../services/ayah_player.dart';
 import '../state/reader_settings.dart';
 import 'mushaf_page.dart';
 import 'page_slider.dart';
-import 'jam_advanced_screen.dart';
 import 'quran_word_text.dart';
 import 'reading_colors.dart';
 import 'theme.dart';
@@ -259,19 +258,10 @@ class _JamScreenState extends State<JamScreen> {
           // And for the riwayat chosen, theirs alone (the user, 2026-12-17).
           TextButton(
             key: const ValueKey('jam-advanced'),
+            // Opened from it now: back to it (the user, 2026-12-18).
             onPressed: () {
               _stopAuto();
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => JamAdvancedScreen(
-                    quran: widget.quran,
-                    variants: widget.variants,
-                    page: _page,
-                    ayah: _ayah,
-                    riwayat: widget.riwayat,
-                  ),
-                ),
-              );
+              Navigator.of(context).pop();
             },
             child: const Text('الجمع المتقدم'),
           ),

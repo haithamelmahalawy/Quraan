@@ -41,6 +41,8 @@ flutter:
     - assets/data/reading_texts/
     # Offline tafsir books (tool/build_tafsir.dart).
     - assets/data/tafsir/
+    # «الختمة الزاهرة» cut for «الجمع المتقدم» (tool/jam_audio/split.mjs).
+    - assets/data/jam_audio/
     # Tesseract Arabic model (tessdata_fast), to recognise a printed page.
     - assets/tessdata/
     - assets/tessdata_config.json

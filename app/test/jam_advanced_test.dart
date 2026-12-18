@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qiraat_mushaf/data/jam_advanced.dart';
+import 'package:qiraat_mushaf/data/jam_audio.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:qiraat_mushaf/data/quran_repository.dart';
 import 'package:qiraat_mushaf/data/variant_repository.dart';
 import 'package:qiraat_mushaf/ui/jam_advanced_screen.dart';
@@ -31,14 +33,10 @@ void main() {
 
   test('الفاتحة ٧ as the jam\' books read it', () {
     final f = faces(1, 7);
-    expect([for (final x in f) x.lead], [
-      'qalun',
-      'qalun',
-      'khallad',
-      'qunbul',
-      'ruways',
-      'khalaf_hamzah',
-    ]);
+    expect(
+      [for (final x in f) x.lead],
+      ['qalun', 'qalun', 'khallad', 'qunbul', 'ruways', 'khalaf_hamzah'],
+    );
     expect(f[0].choices, ['سكون ميم الجمع']);
     expect(f[1].choices, ['صلة ميم الجمع']);
     expect(f[1].agreeing, ['bazzi', 'ibn_wardan', 'ibn_jammaz']);
@@ -50,24 +48,24 @@ void main() {
 
   test('البقرة ٣: Qalun, his silah, Warsh, al-Susi, Abu Ja\'far', () {
     final f = faces(2, 3);
-    expect([for (final x in f) x.lead], [
-      'qalun',
-      'qalun',
-      'warsh',
-      'susi',
-      'ibn_wardan',
-    ]);
+    expect(
+      [for (final x in f) x.lead],
+      ['qalun', 'qalun', 'warsh', 'susi', 'ibn_wardan'],
+    );
     expect(f[1].agreeing, ['bazzi', 'qunbul']);
   });
 
   test('البقرة ٤: Qalun\'s four faces, qasr first, then Hamza, Warsh', () {
     final f = faces(2, 4);
-    expect([for (final x in f.take(4)) x.choices], [
-      ['قصر المنفصل', 'سكون ميم الجمع'],
-      ['قصر المنفصل', 'صلة ميم الجمع'],
-      ['توسط المنفصل', 'سكون ميم الجمع'],
-      ['توسط المنفصل', 'صلة ميم الجمع'],
-    ]);
+    expect(
+      [for (final x in f.take(4)) x.choices],
+      [
+        ['قصر المنفصل', 'سكون ميم الجمع'],
+        ['قصر المنفصل', 'صلة ميم الجمع'],
+        ['توسط المنفصل', 'سكون ميم الجمع'],
+        ['توسط المنفصل', 'صلة ميم الجمع'],
+      ],
+    );
     expect(f[0].agreeing, containsAll(['duri_abuamr', 'ruways', 'rawh']));
     expect(f[2].agreeing, containsAll(['hafs', 'hisham', 'duri_kisai']));
     // Khallad's sakt is Khalaf's: read with him, then without it alone.
@@ -211,5 +209,51 @@ void main() {
       tester.widget<Text>(find.byKey(const ValueKey('jam-adv-choices'))).data,
       'قصر المنفصل',
     );
+  });
+
+  // «الختمة الزاهرة» heard in the jam', its pieces put right on the device
+  // (the user, 2026-12-18).
+  test(
+    'al-Fatiha\'s recording: each face its pieces, the reader\'s kept',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final page = (await JamAudioPage.load(1))!;
+      expect(page.url, contains('archive.org'));
+      expect(page.pieces, isNotEmpty);
+      for (final a in quran.page(1)) {
+        for (final s in jamSegments(a)) {
+          for (final f in jamAdvanced(s, variants)) {
+            expect(page.spanOf(s, f), isNotNull, reason: '${a.number}');
+          }
+        }
+      }
+      final s = jamSegments(quran.ayah(1, 7)).first;
+      final f = jamAdvanced(s, variants)[2];
+      expect(page.reviewed(s, f), isFalse);
+      await page.fix(s, f, 3, 4);
+      expect(page.piecesOf(s, f), (3, 4));
+      expect(page.reviewed(s, f), isTrue);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('jam_audio_1'), contains('1:7:0-8'));
+      expect(await JamAudioPage.load(604), isNull);
+    },
+  );
+
+  testWidgets('the review of the pieces opens under the face', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.binding.setSurfaceSize(const Size(420, 2400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: JamAdvancedScreen(quran: quran, variants: variants, page: 1),
+      ),
+    );
+    await tester.runAsync(() => JamAudioPage.load(1));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('jam-adv-play')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('jam-adv-review')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('jam-adv-review-panel')), findsOneWidget);
+    expect(find.byKey(const ValueKey('jam-adv-piece-0')), findsOneWidget);
   });
 }
