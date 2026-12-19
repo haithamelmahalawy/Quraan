@@ -354,4 +354,58 @@ void main() {
       }
     });
   }
+
+  // Al-Baqara with all the readers' evidence ran past the GPU's largest
+  // picture and came out zoomed: each A4 sheet taken apart, in its place
+  // (the user, 2026-12-18).
+  testWidgets('a long page taken sheet by sheet', (t) async {
+    const width = 100.0;
+    const sheet = width * a4;
+    final key = GlobalKey();
+    await t.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: SingleChildScrollView(
+            child: RepaintBoundary(
+              key: key,
+              child: SizedBox(
+                width: width,
+                height: sheet * 3.5,
+                child: Column(
+                  children: [
+                    for (final c in [Colors.red, Colors.green, Colors.blue])
+                      Container(height: sheet, color: c),
+                    Expanded(child: Container(color: Colors.black)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final boundary =
+        key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final sheets = (await t.runAsync(() => sheetsOf(boundary, pixelRatio: 2)))!;
+    expect(sheets, hasLength(4));
+    for (final (bytes, w, h) in sheets) {
+      expect(w, 200);
+      expect(h, (200 * a4).round());
+      expect(bytes.length, w * h * 4);
+    }
+    // The middle of each sheet: its own stripe, not a zoomed corner.
+    int red(int n) {
+      final (bytes, w, h) = sheets[n];
+      return bytes[((h ~/ 4) * w + w ~/ 2) * 4];
+    }
+
+    expect(red(0), greaterThan(200));
+    expect(red(1), lessThan(100));
+    // The half sheet at the end: black, then the paper.
+    final (last, w, h) = sheets[3];
+    expect(last[((h ~/ 4) * w) * 4], lessThan(30));
+    expect(last[((h - 2) * w) * 4], (MushafColors.printPaper.r * 255).round());
+  });
 }

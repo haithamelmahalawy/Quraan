@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show mapEquals, setEquals;
 import 'package:flutter/material.dart';
 
 import '../data/reading_comparison.dart';
@@ -263,7 +264,19 @@ class ReadingEvidence extends StatefulWidget {
     this.rows = EvidenceRows.all,
     this.placeOf,
     this.byPoem = false,
+    this.claims,
+    this.owner,
+    this.printed = false,
   });
+
+  /// Printed: each bayt once on the page, shown under the first row that
+  /// cites it ([owner] its claim; the stop on the hamza's 236-239 under
+  /// each kind, the user, 2026-12-18).
+  final EvidenceClaims? claims;
+  final Object? owner;
+
+  /// Printed: no button to show more, as nothing can be pressed on paper.
+  final bool printed;
 
   /// The lamp's farsh: all the bayts of all the readers, under the table, a
   /// cell for the Shatibiyya's and one for the Durrah's, each whole (the
@@ -292,7 +305,11 @@ class ReadingEvidence extends StatefulWidget {
   final double fontSize;
 
   static final Future<(Manzumat, Kharouf)> _sources =
-      _ReadingReferencesState._loadSources();
+      _ReadingReferencesState._loadSources()..then((v) => _loaded = v);
+
+  /// The sources once read: drawn at once, not a frame empty first (a row
+  /// moved to the other column printed its number late).
+  static (Manzumat, Kharouf)? _loaded;
 
   @override
   State<ReadingEvidence> createState() => _ReadingEvidenceState();
@@ -472,6 +489,7 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
   @override
   Widget build(BuildContext context) => FutureBuilder(
     future: ReadingEvidence._sources,
+    initialData: ReadingEvidence._loaded,
     builder: (context, snapshot) {
       final data = snapshot.data;
       if (data == null) return const SizedBox.shrink();
@@ -515,7 +533,26 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
           }
         }
       }
-      if (cited.isEmpty) return const SizedBox.shrink();
+      // Printed: the bayts shown before only pointed at, «راجع دليل ١»;
+      // those shown here first under a number (the user, 2026-12-18).
+      int? number;
+      final refs = <int>{};
+      if (widget.claims case final claims?) {
+        // Where it is drawn, for the numbers in the order they are read.
+        claims.place(widget.owner!, this.context);
+        cited.removeWhere((key, _) {
+          final at = claims.claim(key, widget.owner!);
+          if (at == null) return false;
+          refs.add(at);
+          return true;
+        });
+        if (cited.isNotEmpty) number = claims.numberOf(widget.owner!);
+      }
+      if (cited.isEmpty) {
+        return refs.isEmpty
+            ? const SizedBox.shrink()
+            : _pointer(refs, widget.fontSize);
+      }
       // Each poem's bayts in their order (108 then 109، الدرة 10 then 11; the
       // user, 2026-12-15).
       final ordered = [
@@ -861,7 +898,9 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
             for (final j in shown)
               if (!goesOn(j)) j,
           };
-          if (heads.length >= 2) break;
+          // Printed: all of them, five at most, nothing behind a button
+          // (the user, 2026-12-18).
+          if (widget.printed ? shown.length >= 5 : heads.length >= 2) break;
           if (!shown.contains(i) && !goesOn(i)) take(i);
         }
         final first = [
@@ -870,55 +909,285 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
         ];
         final rows = _all ? kept : first;
         final more = kept.length - first.length;
-        return Container(
-          margin: const EdgeInsets.only(top: 3),
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-          decoration: BoxDecoration(
-            color: MushafColors.goldLight.withAlpha(70),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // A small space after each bayt; two bayts in a row side by
-              // side where there is room (the user, 2026-12-08).
-              for (final (i, run) in _consecutive(rows).indexed) ...[
-                if (i > 0) const SizedBox(height: 3),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 3,
-                  children: [for (final g in joined(run)) row(g)],
-                ),
-              ],
-              if (more > 0)
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: TextButton.icon(
-                    key: const ValueKey('lamp-evidence-more'),
-                    style: TextButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    onPressed: () => setState(() => _all = !_all),
-                    icon: Icon(
-                      _all ? Icons.unfold_less : Icons.unfold_more,
-                      size: 16,
-                    ),
-                    label: Text(
-                      _all ? 'إخفاء المزيد' : 'عرض المزيد ($more)',
-                      style: TextStyle(fontSize: size * .85),
+        return _labelled(
+          number,
+          refs,
+          widget.fontSize,
+          Container(
+            margin: const EdgeInsets.only(top: 3),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              color: MushafColors.goldLight.withAlpha(70),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // A small space after each bayt; two bayts in a row side by
+                // side where there is room (the user, 2026-12-08).
+                for (final (i, run) in _consecutive(rows).indexed) ...[
+                  if (i > 0) const SizedBox(height: 3),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 3,
+                    children: [for (final g in joined(run)) row(g)],
+                  ),
+                ],
+                if (more > 0 && !widget.printed)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton.icon(
+                      key: const ValueKey('lamp-evidence-more'),
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      onPressed: () => setState(() => _all = !_all),
+                      icon: Icon(
+                        _all ? Icons.unfold_less : Icons.unfold_more,
+                        size: 16,
+                      ),
+                      label: Text(
+                        _all ? 'إخفاء المزيد' : 'عرض المزيد ($more)',
+                        style: TextStyle(fontSize: size * .85),
+                      ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         );
       }
     },
   );
+}
+
+/// The arabic digits of [n].
+String _digits(int n) => n
+    .toString()
+    .split('')
+    .map((d) => String.fromCharCode(0x0660 + int.parse(d)))
+    .join();
+
+/// «راجع دليل ١، ٢»: the bayts printed before, under those numbers.
+Widget _pointer(Set<int> refs, double size) => Padding(
+  padding: const EdgeInsets.only(top: 2),
+  child: Text(
+    'راجع ${refs.length == 1 ? 'دليل' : 'أدلة'} '
+    '${(refs.toList()..sort()).map(_digits).join('، ')}',
+    key: const ValueKey('evidence-pointer'),
+    style: TextStyle(
+      fontSize: size * .9,
+      fontWeight: FontWeight.bold,
+      color: MushafColors.green,
+    ),
+  ),
+);
+
+/// [body] under its number, «دليل ١», boxed with it; then those shown
+/// before it points at.
+Widget _labelled(int? number, Set<int> refs, double size, Widget body) {
+  if (number == null && refs.isEmpty) return body;
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      if (number == null)
+        body
+      else
+        Container(
+          key: ValueKey('evidence-number-$number'),
+          margin: const EdgeInsets.only(top: 3),
+          padding: const EdgeInsets.fromLTRB(3, 1, 3, 2),
+          decoration: BoxDecoration(
+            border: Border.all(color: MushafColors.green, width: 1),
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  decoration: BoxDecoration(
+                    color: MushafColors.green,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    'دليل ${_digits(number)}',
+                    style: TextStyle(
+                      fontSize: size * .85,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+              body,
+            ],
+          ),
+        ),
+      if (refs.isNotEmpty) _pointer(refs, size),
+    ],
+  );
+}
+
+/// Printed with the evidence: which row shows each bayt, the first to cite
+/// it, and the numbers of those rows, in the order they first showed one.
+///
+/// Drawn once, the rows put in the order they are read ([resolve]): the
+/// first of them to cite a bayt shows it, and the numbers go in that order
+/// (the user, 2026-12-19: «ترقم الأدلة بشكل منتظم»).
+class EvidenceClaims {
+  final _owners = <String, Object>{};
+  final _numbers = <Object, int>{};
+
+  /// The bayts each row cites, and where it is drawn.
+  final _cites = <Object, Set<String>>{};
+  final _places = <Object, List<BuildContext>>{};
+
+  /// [owner]'s row as drawn now, if it is.
+  BuildContext? _placeOf(Object owner) {
+    final all = _places[owner];
+    if (all == null) return null;
+    all.removeWhere((c) => !c.mounted);
+    return all.lastOrNull;
+  }
+
+  /// By [resolve]: each bayt's row, and the rows' numbers, in reading order.
+  Map<String, Object>? _resolvedOwners;
+  Map<Object, int>? _resolvedNumbers;
+
+  /// How many times resolved since [clear]: a few at most.
+  int resolves = 0;
+
+  /// The rows only pointing at the bayts the row just above them on the
+  /// same sheet cites: not drawn, «راجع دليل ١٩» told once, not under each
+  /// word (the user, 2026-12-19: the ten on two sheets).
+  final _quiet = <Object>{};
+
+  bool quiet(Object owner) => _quiet.contains(owner);
+
+  /// [key] taken by [owner] if no other row has it; else that row's number.
+  int? claim(String key, Object owner) {
+    (_cites[owner] ??= {}).add(key);
+    final resolved = _resolvedOwners?[key];
+    if (resolved != null && _placeOf(resolved) != null) {
+      if (resolved == owner) return null;
+      return numberOf(resolved);
+    }
+    final had = _owners.putIfAbsent(key, () => owner);
+    if (had == owner) {
+      numberOf(owner);
+      return null;
+    }
+    return numberOf(had);
+  }
+
+  int numberOf(Object owner) =>
+      _resolvedNumbers?[owner] ??
+      _numbers.putIfAbsent(owner, () => _numbers.length + 1);
+
+  /// [owner]'s row drawn at [context].
+  void place(Object owner, BuildContext context) {
+    final all = _places[owner] ??= [];
+    if (!all.contains(context)) all.add(context);
+  }
+
+  /// The rows ordered by [rankOf] of where they are drawn (each a list of
+  /// numbers compared one after another): each bayt to the first citing
+  /// it, the numbers in that order. True when that changed anything.
+  bool resolve(List<double>? Function(RenderBox box) rankOf) {
+    final ranked = <(Object, List<double>)>[];
+    for (final owner in _places.keys) {
+      final at = _placeOf(owner);
+      if (at == null) continue;
+      if (!at.mounted || !_cites.containsKey(owner)) continue;
+      final box = at.findRenderObject();
+      if (box is! RenderBox || !box.attached || !box.hasSize) continue;
+      final rank = rankOf(box);
+      if (rank != null) ranked.add((owner, rank));
+    }
+    int compare(List<double> a, List<double> b) {
+      for (var i = 0; i < a.length && i < b.length; i++) {
+        final c = a[i].compareTo(b[i]);
+        if (c != 0) return c;
+      }
+      return a.length.compareTo(b.length);
+    }
+
+    ranked.sort((a, b) => compare(a.$2, b.$2));
+    // A few times the rows showing the bayts chosen anew; after that only
+    // numbered again, so that the page, drawn the same, settles.
+    final settled = resolves >= 3 && _resolvedOwners != null;
+    final owners = settled ? _resolvedOwners! : <String, Object>{};
+    final numbers = <Object, int>{};
+    final showing = settled ? owners.values.toSet() : null;
+    final quietWas = {..._quiet};
+    Set<String>? above;
+    double? aboveSheet;
+    for (final (owner, rank) in ranked) {
+      if (showing != null) {
+        if (showing.remove(owner)) numbers[owner] = numbers.length + 1;
+        continue;
+      }
+      var owns = false;
+      final cites = _cites[owner]!;
+      for (final key in cites) {
+        if (owners.containsKey(key)) continue;
+        owners[key] = owner;
+        owns = true;
+      }
+      if (owns) numbers[owner] = numbers.length + 1;
+      if (!owns &&
+          cites.isNotEmpty &&
+          above != null &&
+          aboveSheet == rank.first &&
+          above.containsAll(cites)) {
+        _quiet.add(owner);
+      } else {
+        _quiet.remove(owner);
+      }
+      above = cites;
+      aboveSheet = rank.first;
+    }
+    // Those not drawn just now after the rest, in their old order.
+    if (showing != null && showing.isNotEmpty) {
+      final rest = showing.toList()
+        ..sort(
+          (a, b) =>
+              (_resolvedNumbers?[a] ?? 0).compareTo(_resolvedNumbers?[b] ?? 0),
+        );
+      for (final o in rest) {
+        numbers[o] = numbers.length + 1;
+      }
+    }
+    final same =
+        _resolvedOwners != null &&
+        mapEquals(_resolvedOwners, owners) &&
+        mapEquals(_resolvedNumbers, numbers) &&
+        setEquals(quietWas, _quiet);
+    if (same) return false;
+    _resolvedOwners = owners;
+    _resolvedNumbers = numbers;
+    resolves++;
+    return true;
+  }
+
+  void clear() {
+    _owners.clear();
+    _numbers.clear();
+    // The rows drawn kept: one not built again since still told where.
+    _resolvedOwners = null;
+    _resolvedNumbers = null;
+    _quiet.clear();
+    resolves = 0;
+  }
 }
 
 class _ReadingReference extends StatefulWidget {

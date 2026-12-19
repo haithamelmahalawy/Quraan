@@ -491,7 +491,8 @@ void main() {
       );
       await t.pump();
     }
-    // Qalun in al-Baqarah 6: «عَلَيۡهِمُۥ» and «تُنذِرۡهُمُۥ» with their bayts.
+    // Qalun in al-Baqarah 6: «عَلَيۡهِمُۥ»، «ءَأَنذَرۡتَهُمۡ» (his tasheel) and
+    // «تُنذِرۡهُمُۥ» with their bayts.
     expect(find.byKey(const ValueKey('jam-page')), findsOneWidget);
     final first = quran.page(3).first;
     expect(
@@ -500,13 +501,14 @@ void main() {
     );
     expect(find.byKey(const ValueKey('jam-number-1')), findsOneWidget);
     expect(find.byKey(const ValueKey('jam-number-2')), findsOneWidget);
+    expect(find.byKey(const ValueKey('jam-number-3')), findsOneWidget);
     // In brackets over the word.
     expect(
       t.widget<Text>(find.byKey(const ValueKey('jam-number-1'))).data,
       '(١)',
     );
     expect(
-      find.textContaining('(١، ٢) الشاطبية', findRichText: true),
+      find.textContaining('(١، ٣) الشاطبية', findRichText: true),
       findsWidgets,
     );
     await t.pumpWidget(const SizedBox());

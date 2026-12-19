@@ -5371,6 +5371,64 @@ class Manzumat {
         _ => {},
       };
     }
+    if (poem == Poem.shatibiyya &&
+        const {
+          'qalun',
+          'bazzi',
+          'qunbul',
+          'duri_abuamr',
+          'susi',
+        }.contains(v.riwayaId)) {
+      final ibnKathir = const {'bazzi', 'qunbul'}.contains(v.riwayaId);
+      final abuAmr = const {'duri_abuamr', 'susi'}.contains(v.riwayaId);
+      // The separated madd shortened: «فَإِنْ يَنْفَصِلْ فَالْقَصْرَ بَادِرْهُ
+      // طَالِباً بِخُلْفِهِماَ يُرْوِيكَ دَرًّا» (169) after its 168.
+      if (v.rule.isEmpty && v.description == 'بالقصر') return {168, 169};
+      // Ibn Kathir's silah of the ha after a quiet letter: «وَمَا قَبْلَهُ
+      // التَّسْكِينُ لاِبْنِ كَثِيرِهِمْ».
+      if (ibnKathir && v.rule == 'ha_kinaya' && d.startsWith('بصلة الهاء')) {
+        return {158, 159};
+      }
+      final plain = hafs.replaceAll(RegExp('[ً-ٰٟۖ-ۭـ]'), '');
+      switch (v.rule) {
+        case 'tasheel_word':
+          if (!RegExp('^(بتسهيل|بوجهين: تسهيل) الهمزة الثانية')
+              .hasMatch(v.description)) {
+            break;
+          }
+          // «وَآئِمَّةً ... وَسَهِّلْ سَمَا وَصْفاً» (199).
+          if (plain.contains('أئمة')) return {183, 199};
+          // Three hamzas, no madd between them: «وَلاَ مَدَّ بَيْنَ الْهَمْزَتَيْنِ
+          // هُنَا وَلاَ بِحَيْثُ ثَلاَثٌ يَتَّفِقْنَ» (194).
+          if (plain.contains('ءآلهت') || plain.contains('أآلهت')) {
+            return {183, 194};
+          }
+          if (ibnKathir || !v.description.contains('مع الإدخال')) return {183};
+          // The idkhal of Qalun and Abu Amr: «وَمَدُّكَ قَبْلَ الْفَتْحِ وَالْكَسْرِ
+          // حُجَّةٌ بِهَا لُذُّ» (196); before the damma «لَبَّى حَبِيبُهُ
+          // بِخُلْفهِمَا بَرَّا» (200).
+          return RegExp('^[ءأ]َ[ءؤ]ُ').hasMatch(v.usulText)
+              ? {183, 200}
+              : {183, 196};
+        case 'tasheel_pair_first':
+          // The agreeing pair: Abu Amr drops the first (202-203); Qalun and
+          // al-Bazzi with him in the fatha and easing the rest (204); «بِالسُّوءِ
+          // إِلاَّ» (205); the madd before the altered hamza both ways (208).
+          if (abuAmr) return {202, 203, 208};
+          if (v.description.contains('إدغام')) return {204, 205, 208};
+          return v.description.contains('إسقاط')
+              ? {202, 203, 204, 208}
+              : {204, 208};
+        case 'tasheel_pair':
+          // Qunbul's second of the agreeing pair: «وَالاُخْرَى كَمَدٍّ عِنْدَ وَرْشٍ
+          // وَقُنْبُلٍ» (206); the differing pair: «وَتَسْهِيلُ الاُخْرَى في
+          // اخْتِلاَفِهِماَ سَمَا» (209).
+          return v.description.contains('؛') ? {206, 208} : {209};
+        case 'ibdal_waw':
+        case 'ibdal_ya':
+          return {209, 210, 211};
+      }
+    }
     if (v.riwayaId == 'warsh') {
       // Every «لِئَلَّا» with its hamza a ya: «وَوَرْشٌ لِئَلاَّ» (224) (the user,
       // 2026-12-06).

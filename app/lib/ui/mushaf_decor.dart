@@ -357,8 +357,8 @@ class _FramePainter extends CustomPainter {
       0 =>
         Path()
           ..addRRect(RRect.fromRectAndRadius(window, const Radius.circular(16)))
-          ..addOval(Rect.fromCircle(center: window.topCenter, radius: 22))
-          ..addOval(Rect.fromCircle(center: window.bottomCenter, radius: 22)),
+          ..addOval(Rect.fromCircle(center: window.topCenter, radius: 15))
+          ..addOval(Rect.fromCircle(center: window.bottomCenter, radius: 15)),
       // An arch above, pointed, the foot rounded.
       1 =>
         Path()
@@ -429,21 +429,31 @@ class _FramePainter extends CustomPainter {
         ..strokeWidth = 1
         ..color = colors.motif,
     );
-    // The crests, on the window above and below.
+    // The crests, on the window above and below; small and out on the
+    // field, off the first and last lines (هُمُ ٱلۡمُفۡلِحُونَ, the user,
+    // 2026-12-18).
+    const crest = 8.0;
     for (final c in [
-      Offset(window.center.dx, window.top - 2),
-      Offset(window.center.dx, window.bottom + 2),
+      Offset(window.center.dx, window.top - 5),
+      Offset(window.center.dx, window.bottom + 5),
     ]) {
-      canvas.drawCircle(c, 11, Paint()..color = colors.band);
+      canvas.drawCircle(c, crest, Paint()..color = colors.band);
       canvas.drawCircle(
         c,
-        11,
+        crest,
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2
           ..color = colors.accent,
       );
-      frameMotif(canvas, style.motifShape, c, 8, colors.motif, colors.accent);
+      frameMotif(
+        canvas,
+        style.motifShape,
+        c,
+        crest * .72,
+        colors.motif,
+        colors.accent,
+      );
     }
     // The corners' medallions.
     for (final c in [

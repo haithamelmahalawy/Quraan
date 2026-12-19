@@ -55,8 +55,31 @@ class ShareTarget {
 /// What is exported: the page in sight, its surah, or the whole mushaf.
 enum PdfScope { page, surah, mushaf }
 
-/// The sizes of the notes tried, printed small, largest first.
-const printScales = [0.8, 0.72, 0.65, 0.58, 0.52, 0.47, 0.43];
+/// The sizes of the notes tried, printed small, largest first: a page of
+/// few notes in a large hand, a full one in a small (the user, 2026-12-18).
+const printScales = [
+  1.2, 1.1, 1.0, 0.92, 0.85, 0.8, 0.75, 0.7, 0.65, 0.6, //
+  0.56, 0.52, 0.48, 0.45, 0.43, 0.4, 0.37, 0.35,
+];
+
+/// The largest of [printScales] that [fits], by halves: the sizes are
+/// tried a few at a time, not each; the smallest where none does.
+Future<double> fitScale(Future<bool> Function(double scale) fits) async {
+  var (lo, hi) = (0, printScales.length - 1);
+  while (lo < hi) {
+    final mid = (lo + hi) ~/ 2;
+    if (await fits(printScales[mid])) {
+      hi = mid;
+    } else {
+      lo = mid + 1;
+    }
+  }
+  return printScales[lo];
+}
+
+/// The pictures of the sheets four times the page's size, about 190 dots
+/// to the inch on A4 (the user, 2026-12-18: «جودة عالية»).
+const printRatio = 4.0;
 
 /// A4's height by its width.
 const a4 = 297 / 210;
@@ -70,7 +93,7 @@ List<(Uint8List, int)> a4Sheets(Uint8List rgba, int w, int h) {
     final sheet = Uint8List(w * sh * 4);
     final rows = math.min(sh, h - top);
     sheet.setRange(0, rows * w * 4, rgba, top * w * 4);
-    final paper = MushafColors.paper;
+    const paper = MushafColors.printPaper;
     for (var i = rows * w * 4; i < sheet.length; i += 4) {
       sheet[i] = (paper.r * 255).round();
       sheet[i + 1] = (paper.g * 255).round();
@@ -78,6 +101,59 @@ List<(Uint8List, int)> a4Sheets(Uint8List rgba, int w, int h) {
       sheet[i + 3] = 255;
     }
     sheets.add((sheet, sh));
+  }
+  return sheets;
+}
+
+/// A sheet of [w] by [h] of the paper alone.
+Uint8List _blank(int w, int h) {
+  final sheet = Uint8List(w * h * 4);
+  const paper = MushafColors.printPaper;
+  for (var i = 0; i < sheet.length; i += 4) {
+    sheet[i] = (paper.r * 255).round();
+    sheet[i + 1] = (paper.g * 255).round();
+    sheet[i + 2] = (paper.b * 255).round();
+    sheet[i + 3] = 255;
+  }
+  return sheet;
+}
+
+/// [boundary] on A4 sheets at twice its size, each sheet taken as a picture
+/// of its own, never one taller than a sheet; the last filled out with the
+/// paper's colour.
+Future<List<(Uint8List, int, int)>> sheetsOf(
+  RenderRepaintBoundary boundary, {
+  double pixelRatio = printRatio,
+}) async {
+  // What RenderRepaintBoundary.toImage takes, a part of it at a time.
+  // ignore: invalid_use_of_protected_member
+  final layer = boundary.layer! as OffsetLayer;
+  final size = boundary.size;
+  // As OffsetLayer.toImage makes it: the size by the ratio, rounded up.
+  final w = (size.width * pixelRatio).ceil();
+  final sh = (w * a4).round();
+  final step = sh / pixelRatio;
+  final sheets = <(Uint8List, int, int)>[];
+  // Less than two points left over: within the sheet's rounding, no sheet
+  // of its own.
+  for (var top = 0.0; top < size.height - 2; top += step) {
+    final rect = Rect.fromLTWH(
+      0,
+      top,
+      size.width,
+      math.min(step, size.height - top),
+    );
+    final picture = await layer.toImage(rect, pixelRatio: pixelRatio);
+    final raw = await picture.toByteData(format: ui.ImageByteFormat.rawRgba);
+    final (pw, ph) = (picture.width, picture.height);
+    picture.dispose();
+    if (raw == null || pw != w) continue;
+    final (sheet, _) = a4Sheets(
+      raw.buffer.asUint8List(),
+      w,
+      math.min(ph, sh),
+    ).first;
+    sheets.add((sheet, w, sh));
   }
   return sheets;
 }
@@ -133,6 +209,19 @@ class PdfExport {
     // Printed small: the notes' size tried, the largest that fits a sheet.
     final scale = ValueNotifier<double?>(null);
     final key = GlobalKey();
+    // Printed small: a page on one sheet, the ten's on two facing (the
+    // user, 2026-12-19: «صفحتين فقط في القراءات العشر وصفحة لكل راوي»).
+    final most = style != PrintStyle.full && settings.selected.length > 6
+        ? 2
+        : 1;
+    // Printed small: every reader's hamesh, Hafs's with them (the user,
+    // 2026-12-19), the reader's own choice back after.
+    final (hafsWas, farshWas) = (settings.compareHafs, settings.farshShow);
+    if (style != PrintStyle.full) {
+      settings
+        ..compareHafs = true
+        ..farshShow = FarshShow.all;
+    }
 
     final progress = OverlayEntry(
       builder: (_) => _Progress(
@@ -220,48 +309,75 @@ class PdfExport {
         }
 
         now.value = page;
-        if (style == PrintStyle.small) {
+        if (style != PrintStyle.full) {
           // The largest size of the notes that keeps it on one sheet; at the
           // smallest still read, on to a second.
-          for (final s in printScales) {
+          Future<void> drawAt(double s) async {
             scale.value = s;
             await settle();
             for (var i = 0; i < 3; i++) {
               await Future<void>.delayed(const Duration(milliseconds: 60));
               await WidgetsBinding.instance.endOfFrame;
             }
+          }
+
+          bool fits() {
             final drawn = key.currentContext?.size;
-            if (drawn != null && drawn.height <= size.height + 1) break;
+            return drawn != null && drawn.height <= most * size.height - 2;
+          }
+
+          var best = await fitScale((s) async {
+            await drawAt(s);
+            return fits();
+          });
+          if (scale.value != best) await drawAt(best);
+          // Drawn afresh it may settle taller than measured: a step
+          // smaller until it fits.
+          while (!fits() && best != printScales.last) {
+            best = printScales[printScales.indexOf(best) + 1];
+            await drawAt(best);
           }
         }
         await settle();
         // The notes beside the small page measured, and those that do not
         // fit moved below it; the bayts of the evidence read in.
+        // The rows kept off the sheets' edges and the evidence numbered in
+        // the order it is read: a few frames more.
         if (style != PrintStyle.full) {
-          for (var i = 0; i < 4; i++) {
+          for (var i = 0; i < 12; i++) {
             await Future<void>.delayed(const Duration(milliseconds: 80));
             await WidgetsBinding.instance.endOfFrame;
           }
         }
         final boundary = key.currentContext?.findRenderObject();
         if (boundary is! RenderRepaintBoundary) continue;
-        final picture = await boundary.toImage(pixelRatio: 2);
+        if (style != PrintStyle.full) {
+          // Each A4 sheet taken apart: the whole of a long page (al-Baqara
+          // with all the readers' evidence) in one picture passed the GPU's
+          // largest and came out zoomed (the user, 2026-12-18).
+          final sheets = await sheetsOf(boundary);
+          for (final (sheet, w, sh) in sheets) {
+            await pdf.addPage(await _jpegApart(sheet, w, sh), w, sh);
+          }
+          // The ten: each page a whole spread, the next on the next one.
+          if (sheets.isNotEmpty) {
+            final (_, w, sh) = sheets.first;
+            for (var n = sheets.length; n % most != 0; n++) {
+              await pdf.addPage(await _jpegApart(_blank(w, sh), w, sh), w, sh);
+            }
+          }
+          done.value++;
+          continue;
+        }
+        final picture = await boundary.toImage(pixelRatio: 3);
         final raw = await picture.toByteData(
           format: ui.ImageByteFormat.rawRgba,
         );
         final (w, h) = (picture.width, picture.height);
         picture.dispose();
         if (raw == null) continue;
-        final bytes = raw.buffer.asUint8List();
-        if (style != PrintStyle.full) {
-          // On A4 sheets: what runs past one goes on to the next.
-          for (final (sheet, sh) in a4Sheets(bytes, w, h)) {
-            await pdf.addPage(await _jpegApart(sheet, w, sh), w, sh);
-          }
-        } else {
-          final jpeg = await _jpegApart(bytes, w, h);
-          await pdf.addPage(jpeg, w, h);
-        }
+        final jpeg = await _jpegApart(raw.buffer.asUint8List(), w, h);
+        await pdf.addPage(jpeg, w, h);
         done.value++;
       }
       await pdf.close();
@@ -269,6 +385,11 @@ class PdfExport {
       cancelled = true;
       tell('تعذّر إنشاء ملف PDF: $e');
     } finally {
+      if (style != PrintStyle.full) {
+        settings
+          ..compareHafs = hafsWas
+          ..farshShow = farshWas;
+      }
       drawing.remove();
       progress.remove();
       done.dispose();
@@ -404,7 +525,7 @@ Uint8List jpegOf(Uint8List rgba, int w, int h) => img.encodeJpg(
     numChannels: 4,
     order: img.ChannelOrder.rgba,
   ),
-  quality: 80,
+  quality: 92,
 );
 
 /// A PDF of JPEG pages, each written as it comes, one page to a picture.

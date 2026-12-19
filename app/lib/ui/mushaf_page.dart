@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -386,6 +387,9 @@ List<HameshEntry> _ayahsTold(
   return entries;
 }
 
+/// A4's height by its width: the sheets a printed page is cut into.
+const _a4 = 297 / 210;
+
 class _MushafPageState extends State<MushafPage>
     with SingleTickerProviderStateMixin {
   /// The opening pages (al-Fatiha, the first of al-Baqara): the text in a
@@ -414,7 +418,13 @@ class _MushafPageState extends State<MushafPage>
       // On the mushaf's paper, not see-through (the user, 2026-12-18).
       : RepaintBoundary(
           key: widget.captureKey,
-          child: ColoredBox(color: MushafColors.paper, child: child),
+          child: ColoredBox(
+            color: MushafColors.printPaper,
+            // Printed small, its tables kept off the sheets' edges.
+            child: _printSmall
+                ? _PrintSheets(sheet: widget.captureKey!, child: child)
+                : child,
+          ),
         );
 
   /// A word in the editable font among the print's words is drawn this much
@@ -483,6 +493,7 @@ class _MushafPageState extends State<MushafPage>
       MushafPage.built.add(widget.page);
       return true;
     }());
+    if (_printEvidence && widget.captureKey != null) _orderEvidence();
     _disposeRecognizers();
     // The riwayat or their data may have changed since the last build.
     _readingsMemo.clear();
@@ -565,18 +576,26 @@ class _MushafPageState extends State<MushafPage>
 
   /// About how many lines [of] takes: its titles, each row's words, readers
   /// and description.
-  static double _weightOf(List<_UsulGroup> of, {bool evidence = false}) {
+  static double _weightOf(
+    List<_UsulGroup> of, {
+    bool evidence = false,
+    Set<String>? told,
+  }) {
     var lines = 0.0;
     for (final g in of) {
       lines += 2 + (g.note == null ? 0 : 1);
       // Printed with the evidence: its bayts under each row, those of the
-      // stop on the hamza twice as many.
+      // stop on the hamza twice as many; an asl's bayts told already only
+      // pointed to, «راجع دليل».
       if (evidence) {
         final rows = {
           for (final i in g.items.values)
             i.readings.map((v) => v.description).join('|'),
         }.length;
-        lines += rows * (g.label.startsWith('الوقف على الهمز') ? 13 : 6);
+        final waqf = g.label.startsWith('الوقف على الهمز');
+        final asl = waqf ? 'الوقف على الهمز' : g.label;
+        final again = told != null && !told.add(asl);
+        lines += again ? rows : rows * (waqf ? 13 : 6);
       }
       for (final i in g.items.values) {
         final told = i.readings
@@ -818,6 +837,7 @@ class _MushafPageState extends State<MushafPage>
       columns: small ? 2 : 1,
       packed: small,
       evidence: _printEvidence,
+      mark: small ? const _PrintMark() : null,
       // Printed small: the usul below the page in one table across it.
       together: small
           ? (groups) => Padding(
@@ -959,8 +979,12 @@ class _MushafPageState extends State<MushafPage>
   /// chosen: one touched shows the page in it, without opening the riwayat.
   /// Each is built along the band it is set on, with its length along it.
   List<_FrameRiwaya> _riwayaStrip() {
-    final show = widget.onShowRiwaya;
     final s = widget.settings;
+    // Printed too, the riwaya shown pressed in, as in the mushaf (the user,
+    // 2026-12-19); nothing to press on paper.
+    final show =
+        widget.onShowRiwaya ??
+        (widget.captureKey == null ? null : (String? _) {});
     if (show == null || s.selected.isEmpty) return const [];
     // In the order of the readers, Hafs among them (after Shu'bah) when he
     // is chosen; not without it.
@@ -1697,6 +1721,72 @@ class _MushafPageState extends State<MushafPage>
 
   bool get _printEvidence => widget.printStyle == PrintStyle.evidence;
 
+  /// Printed with the evidence: which row shows each bayt, the first to
+  /// cite it; anew for each page and size of the notes.
+  final _claims = EvidenceClaims();
+
+  @override
+  void didUpdateWidget(MushafPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.page != widget.page ||
+        oldWidget.printScale != widget.printScale ||
+        oldWidget.printStyle != widget.printStyle) {
+      _claims.clear();
+      _ordering = 0;
+    }
+  }
+
+  /// The frames left to watch the evidence's order in, after a build.
+  int _ordering = 0;
+  bool _watching = false;
+
+  /// Printed with the evidence: after each frame drawn, the rows citing
+  /// bayts put in the order they are read, and drawn again if that moves a
+  /// number or a bayt.
+  void _orderEvidence() {
+    _ordering = 40;
+    if (_watching) return;
+    _watching = true;
+    void after(Duration _) {
+      if (!mounted || _ordering-- <= 0 || _claims.resolves >= 20) {
+        _watching = false;
+        return;
+      }
+      if (_claims.resolve(_readingRank)) setState(() {});
+      WidgetsBinding.instance.addPostFrameCallback(after);
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback(after);
+  }
+
+  /// Where [box] is read on the printed page: its sheet; above the two
+  /// columns below (0), in the right one (1) or the left (2); then from the
+  /// top down, and from the right.
+  List<double>? _readingRank(RenderBox box) {
+    final sheet = widget.captureKey?.currentContext?.findRenderObject();
+    if (sheet is! RenderBox || !sheet.hasSize) return null;
+    final at = box.localToGlobal(Offset.zero, ancestor: sheet);
+    final high = sheet.size.width * _a4;
+    var region = 0;
+    RenderObject child = box;
+    for (var o = box.parent; o != null && o != sheet; o = o.parent) {
+      if (o is _RenderEqualColumns) {
+        var i = 0;
+        for (
+          var c = o.firstChild;
+          c != null && c != child;
+          c = o.childAfter(c)
+        ) {
+          i++;
+        }
+        region = 1 + i;
+        break;
+      }
+      child = o;
+    }
+    return [(at.dy / high).floorToDouble(), region.toDouble(), at.dy, -at.dx];
+  }
+
   /// An asl's row printed with its bayts under it, shown at once.
   Widget? _usulEvidenceOf(List<Variant> readings, double width) {
     final told = [
@@ -1711,17 +1801,21 @@ class _MushafPageState extends State<MushafPage>
     // Printed small: drawn wider and shrunk to its cell, its bayts as small
     // as the rest.
     final k = _printSmall ? _evidenceShrink : 1.0;
+    final key = ValueKey(
+      'print-usul-evidence:${v.surah}:${v.ayah}:${v.word}:'
+      '${v.shownDescription}',
+    );
+    // Only «راجع دليل» to the bayts of the row just above: not again.
+    if (_printEvidence && _claims.quiet(key)) return null;
     final evidence = _UsulEvidence(
-      key: ValueKey(
-        'print-usul-evidence:${v.surah}:${v.ayah}:${v.word}:'
-        '${v.shownDescription}',
-      ),
+      key: key,
       readers: told,
       word: words[v.word],
       after: words.skip(v.word + 1).toList(),
       surahNames: [for (final s in widget.quran.surahs) s.nameAr],
       hidden: false,
       width: width / k,
+      claims: _printEvidence ? _claims : null,
     );
     return k == 1 ? evidence : _shrunk(evidence, width, k);
   }
@@ -1955,8 +2049,11 @@ class _MushafPageState extends State<MushafPage>
       shown: r.shown,
       colors: r.colors,
       color: r.color,
+      // Never printed: the PDF without the mutashabihat's highlight (the
+      // user, 2026-12-18).
       mutashabih:
           s.showMutashabihat &&
+          widget.captureKey == null &&
           widget.mutashabihat.isShared(ayah.surah, ayah.number, w),
     );
   }
@@ -6735,10 +6832,20 @@ class _PageFrame extends StatelessWidget {
                       top: 0,
                       left: corner,
                       right: corner,
-                      child: _RiwayatWheel(
-                        key: const ValueKey('frame-riwayat'),
-                        riwayat: squares,
-                      ),
+                      // Printed small: as small as the page, more of them in
+                      // sight (the user, 2026-12-19).
+                      child: numberInside
+                          ? _Shrunk(
+                              0.75,
+                              child: _RiwayatWheel(
+                                key: const ValueKey('frame-riwayat'),
+                                riwayat: squares,
+                              ),
+                            )
+                          : _RiwayatWheel(
+                              key: const ValueKey('frame-riwayat'),
+                              riwayat: squares,
+                            ),
                     ),
                 ],
               );
@@ -7238,6 +7345,7 @@ class _SequentialMarginPage extends StatefulWidget {
     this.together,
     this.packed = false,
     this.evidence = false,
+    this.mark,
   });
 
   /// Printed: the notes one under another from the top of the margin, no
@@ -7246,6 +7354,9 @@ class _SequentialMarginPage extends StatefulWidget {
 
   /// The tables below with their evidence, weighed with it.
   final bool evidence;
+
+  /// Printed: the app's name, faint, over the notes beside the page's head.
+  final Widget? mark;
 
   /// The usul below the page in one table, when given.
   final Widget Function(List<_UsulGroup> groups)? together;
@@ -7268,6 +7379,35 @@ class _SequentialMarginPage extends StatefulWidget {
 class _SequentialMarginPageState extends State<_SequentialMarginPage> {
   Set<int>? _fit;
 
+  /// The groups below in the right column, the rest in the left; for the
+  /// groups named in [_sign], the taller column's height of each split
+  /// tried in [_tried].
+  int _split = 1;
+  String? _sign;
+  final _tried = <int, double>{};
+
+  /// The columns' heights drawn as they are: a group moved to the shorter
+  /// while that lowers the taller, else back to the best split tried.
+  void _balance(List<double> heights, int count) {
+    final k = _split;
+    _tried[k] = heights.reduce(math.max);
+    final next = heights[0] > heights[1] + 0.5
+        ? k - 1
+        : heights[1] > heights[0] + 0.5
+        ? k + 1
+        : k;
+    var to = k;
+    if (next != k && next >= 1 && next < count && !_tried.containsKey(next)) {
+      to = next;
+    } else {
+      to = _tried.entries.reduce((a, b) => b.value < a.value ? b : a).key;
+    }
+    if (to == k) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _split == k) setState(() => _split = to);
+    });
+  }
+
   /// The notes not beside the page, in order, the first half in the right
   /// column and the rest in the left one.
   Widget _below(Set<int> shown) {
@@ -7279,31 +7419,82 @@ class _SequentialMarginPageState extends State<_SequentialMarginPage> {
       ];
       // In [widget.columns] tables side by side, each asl to the one
       // shortest yet (the user, 2026-12-18).
-      final cols = List.generate(widget.columns, (_) => <_UsulGroup>[]);
-      final sums = List.filled(widget.columns, 0.0);
       // By each kind of an asl, the kinds of «الوقف على الهمز» shared out
       // too, the asl's name over each part.
-      for (final g in [for (final n in notes) ...?n.groups]) {
-        var c = 0;
-        for (var k = 1; k < cols.length; k++) {
-          if (sums[k] < sums[c]) c = k;
+      final all = [for (final n in notes) ...?n.groups];
+      final cols = List.generate(widget.columns, (_) => <_UsulGroup>[]);
+      if (widget.columns == 2 && all.length > 1) {
+        // In their order, the first in the right column and the rest in
+        // the left: the split guessed by the weights, then moved a group at
+        // a time by the heights drawn until the taller is the shortest.
+        final told = <String>{};
+        final weights = [
+          for (final g in all)
+            _MushafPageState._weightOf(
+              [g],
+              evidence: widget.evidence,
+              told: told,
+            ),
+        ];
+        final sign = [for (final g in all) g.label].join('|');
+        if (sign != _sign) {
+          _sign = sign;
+          _tried.clear();
+          final total = weights.fold(0.0, (a, b) => a + b);
+          var (best, run) = (1, 0.0);
+          var least = double.infinity;
+          for (var k = 1; k < all.length; k++) {
+            run += weights[k - 1];
+            final high = math.max(run, total - run);
+            if (high < least) (least, best) = (high, k);
+          }
+          _split = best;
         }
-        cols[c].add(g);
-        sums[c] += _MushafPageState._weightOf([g], evidence: widget.evidence);
+        final k = _split.clamp(1, all.length - 1);
+        cols[0].addAll(all.take(k));
+        cols[1].addAll(all.skip(k));
+      } else {
+        final sums = List.filled(widget.columns, 0.0);
+        for (final g in all) {
+          var c = 0;
+          for (var k = 1; k < cols.length; k++) {
+            if (sums[k] < sums[c]) c = k;
+          }
+          cols[c].add(g);
+          sums[c] += _MushafPageState._weightOf([g], evidence: widget.evidence);
+        }
       }
+      final farsh = [
+        for (final n in notes)
+          if (n.groups == null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 1),
+              child: n.child,
+            ),
+      ];
+      final sheet = _PrintSheets.of(context);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final n in notes)
-            if (n.groups == null)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 1),
-                child: n.child,
-              ),
+          // Printed: no farsh cut at a sheet's edge (the user, 2026-12-19).
+          if (sheet != null && farsh.isNotEmpty)
+            _SheetFlow(
+              sheet: sheet,
+              parts: [
+                for (final f in farsh) (null, [f], const <int>{}),
+              ],
+              gap: 0,
+              frame: false,
+            )
+          else
+            ...farsh,
           // The shorter drawn down to the other's end (the user,
           // 2026-12-18).
           _EqualColumns(
             gap: 3,
+            onHeights: widget.columns == 2 && all.length > 1
+                ? (h) => _balance(h, all.length)
+                : null,
             children: [
               for (final groups in cols)
                 groups.isEmpty ? const SizedBox() : together(groups),
@@ -7410,6 +7601,8 @@ class _SequentialMarginPageState extends State<_SequentialMarginPage> {
                   ),
                   children: [
                     LayoutId(id: 'page', child: widget.page),
+                    if (widget.mark case final mark?)
+                      LayoutId(id: 'mark', child: mark),
                     for (final i in shown)
                       LayoutId(id: i, child: widget.notes[i].child),
                   ],
@@ -7431,20 +7624,329 @@ class _SequentialMarginPageState extends State<_SequentialMarginPage> {
 
 /// Columns side by side, right to left, each as wide and as high as the
 /// highest of them.
-class _EqualColumns extends MultiChildRenderObjectWidget {
-  const _EqualColumns({required this.gap, super.children});
+/// «مصحف خذ الكتاب بقوة» faint over the printed sheet, a watermark (the user,
+/// 2026-12-18).
+class _PrintMark extends StatelessWidget {
+  const _PrintMark();
 
+  @override
+  Widget build(BuildContext context) => Center(
+    key: const ValueKey('print-mark'),
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.menu_book_rounded,
+            size: 16,
+            color: MushafColors.green.withAlpha(90),
+          ),
+          const SizedBox(width: 5),
+          Text(
+            'مصحف «خذ الكتاب بقوة»',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 1,
+              color: MushafColors.green.withAlpha(90),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Printed: the picture [sheet] is cut into A4 sheets, its width across.
+class _PrintSheets extends InheritedWidget {
+  const _PrintSheets({required this.sheet, required super.child});
+
+  final GlobalKey sheet;
+
+  static GlobalKey? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_PrintSheets>()?.sheet;
+
+  @override
+  bool updateShouldNotify(_PrintSheets old) => old.sheet != sheet;
+}
+
+/// Parts one under another, each a head and its rows, kept off the lines
+/// the printed picture is cut at: a row that would be cut moved whole to
+/// the next sheet, its part's head told again over it, each part framed on
+/// each sheet (the user, 2026-12-19: «تجنب ان يقسم من منتصف الكلمة»).
+/// Given a height, the last row drawn down to it.
+class _SheetFlow extends MultiChildRenderObjectWidget {
+  _SheetFlow({
+    required this.sheet,
+    required List<(Widget?, List<Widget>, Set<int>)> parts,
+    required this.gap,
+    this.frame = true,
+  }) : roles = [
+         for (final (p, (head, rows, sticky)) in parts.indexed) ...[
+           if (head != null) ...[(p, 0), (p, 1)],
+           for (var r = 0; r < rows.length; r++)
+             (p, sticky.contains(r) ? 3 : 2),
+         ],
+       ],
+       super(
+         children: [
+           for (final (head, rows, _) in parts) ...[
+             if (head != null) ...[head, head],
+             ...rows,
+           ],
+         ],
+       );
+
+  final GlobalKey sheet;
+
+  /// Each child's part, and whether it is the head (0), the head told
+  /// again on the next sheet (1), a row (2), or a row kept with the next
+  /// (3: a kind's name over its rows).
+  final List<(int, int)> roles;
   final double gap;
+  final bool frame;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderEqualColumns(gap);
+      _RenderSheetFlow(sheet, roles, gap, frame);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderSheetFlow r) => r
+    ..sheet = sheet
+    ..roles = roles
+    ..gap = gap
+    ..frame = frame;
+}
+
+class _RenderSheetFlow extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _EqualColumnsData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _EqualColumnsData> {
+  _RenderSheetFlow(this._sheet, this._roles, this._gap, this._frame);
+
+  GlobalKey _sheet;
+  set sheet(GlobalKey v) {
+    if (v == _sheet) return;
+    _sheet = v;
+    markNeedsLayout();
+  }
+
+  List<(int, int)> _roles;
+  set roles(List<(int, int)> v) {
+    if (listEquals(v, _roles)) return;
+    _roles = v;
+    markNeedsLayout();
+  }
+
+  double _gap;
+  set gap(double v) {
+    if (v == _gap) return;
+    _gap = v;
+    markNeedsLayout();
+  }
+
+  bool _frame;
+  set frame(bool v) {
+    if (v == _frame) return;
+    _frame = v;
+    markNeedsPaint();
+  }
+
+  /// Where this was drawn in the picture last, and its sheets' height.
+  double? _top, _high;
+
+  /// The heads told again, at these heights; each part's frame on each
+  /// sheet.
+  final _again = <RenderBox, List<double>>{};
+  final _frames = <Rect>[];
+  final _shown = <RenderBox>{};
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _EqualColumnsData) {
+      child.parentData = _EqualColumnsData();
+    }
+  }
+
+  @override
+  void performLayout() {
+    final w = constraints.maxWidth;
+    final kids = getChildrenAsList();
+    for (final c in kids) {
+      c.layout(BoxConstraints.tightFor(width: w), parentUsesSize: true);
+    }
+    _again.clear();
+    _frames.clear();
+    _shown.clear();
+    const margin = 3.0;
+    final top = _top, high = _high;
+    // The first line the picture is cut at below [y], in this one's terms.
+    double? cutBelow(double y) {
+      if (top == null || high == null || high < 50) return null;
+      final k = ((top + y) / high).floor() + 1;
+      return k * high - top;
+    }
+
+    // [y]'s box of [h] moved below the cut it would cross, else kept.
+    double? moved(double y, double h) {
+      final cut = cutBelow(y);
+      if (cut == null || y + h <= cut - margin) return null;
+      if (h > high! - 2 * margin) return null;
+      return cut + margin;
+    }
+
+    void put(RenderBox c, double y) {
+      (c.parentData! as _EqualColumnsData).offset = Offset(0, y);
+      _shown.add(c);
+    }
+
+    var y = 0.0;
+    RenderBox? last;
+    var i = 0;
+    var part = -1;
+    while (i < kids.length) {
+      final p = _roles[i].$1;
+      if (part >= 0) y += _gap;
+      part = p;
+      final head = _roles[i].$2 == 0 ? kids[i] : null;
+      final again = head == null ? null : kids[i + 1];
+      if (head != null) i += 2;
+      var from = y;
+      var rows = 0;
+      if (head != null) {
+        final to = moved(y, head.size.height);
+        if (to != null) from = y = to;
+        put(head, y);
+        y += head.size.height;
+      }
+      while (i < kids.length && _roles[i].$1 == p) {
+        final row = kids[i];
+        final h = row.size.height;
+        // A kind's name moved with the row under it.
+        final withNext =
+            _roles[i].$2 == 3 && i + 1 < kids.length && _roles[i + 1].$1 == p
+            ? kids[i + 1].size.height
+            : 0.0;
+        i++;
+        final to = moved(y, h + withNext);
+        if (to != null) {
+          if (rows == 0 && head != null) {
+            // Its head alone above the cut: moved down with its first row.
+            from = y = to;
+            put(head, y);
+            y += head.size.height;
+          } else {
+            _frames.add(Rect.fromLTRB(0, from, w, y));
+            from = y = to;
+            if (again != null) {
+              (_again[again] ??= []).add(y);
+              y += again.size.height;
+            }
+          }
+        }
+        put(row, y);
+        y += h;
+        rows++;
+        last = row;
+      }
+      _frames.add(Rect.fromLTRB(0, from, w, y));
+    }
+    // Drawn down to the height given: the last row longer.
+    if (last != null && constraints.minHeight > y + 0.5) {
+      final extra = constraints.minHeight - y;
+      last.layout(
+        BoxConstraints.tightFor(width: w, height: last.size.height + extra),
+        parentUsesSize: true,
+      );
+      y += extra;
+      final f = _frames.removeLast();
+      _frames.add(Rect.fromLTRB(f.left, f.top, f.right, y));
+    }
+    size = constraints.constrain(Size(w, y));
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    // Where it is in the picture now: laid out again if that moved.
+    final sheet = _sheet.currentContext?.findRenderObject();
+    if (sheet is RenderBox && sheet.hasSize) {
+      final top = localToGlobal(Offset.zero, ancestor: sheet).dy;
+      final high = sheet.size.width * _a4;
+      if (_top == null ||
+          (top - _top!).abs() > 0.5 ||
+          (high - (_high ?? 0)).abs() > 0.5) {
+        _top = top;
+        _high = high;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (attached) markNeedsLayout();
+        });
+      }
+    }
+    for (final c in _shown) {
+      context.paintChild(
+        c,
+        offset + (c.parentData! as _EqualColumnsData).offset,
+      );
+    }
+    for (final MapEntry(key: c, value: ys) in _again.entries) {
+      for (final y in ys) {
+        context.paintChild(c, offset + Offset(0, y));
+      }
+    }
+    if (_frame) {
+      final pen = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = MushafColors.gold;
+      for (final f in _frames) {
+        context.canvas.drawRect(f.shift(offset).deflate(0.5), pen);
+      }
+    }
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    for (final c in _shown.toList().reversed) {
+      final at = (c.parentData! as _EqualColumnsData).offset;
+      final hit = result.addWithPaintOffset(
+        offset: at,
+        position: position,
+        hitTest: (r, p) => c.hitTest(r, position: p),
+      );
+      if (hit) return true;
+    }
+    return false;
+  }
+
+  @override
+  void applyPaintTransform(RenderBox child, Matrix4 transform) {
+    final at = (child.parentData! as _EqualColumnsData).offset;
+    final again = _again[child];
+    final dy = _shown.contains(child) || again == null ? at.dy : again.first;
+    transform.translateByDouble(at.dx, dy, 0, 1);
+  }
+}
+
+class _EqualColumns extends MultiChildRenderObjectWidget {
+  const _EqualColumns({required this.gap, this.onHeights, super.children});
+
+  final double gap;
+
+  /// Told each column's own height, before the shorter is drawn down.
+  final void Function(List<double>)? onHeights;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderEqualColumns(gap)..onHeights = onHeights;
 
   @override
   void updateRenderObject(
     BuildContext context,
     _RenderEqualColumns renderObject,
-  ) => renderObject.gap = gap;
+  ) => renderObject
+    ..gap = gap
+    ..onHeights = onHeights;
 }
 
 class _EqualColumnsData extends ContainerBoxParentData<RenderBox> {}
@@ -7462,6 +7964,8 @@ class _RenderEqualColumns extends RenderBox
     markNeedsLayout();
   }
 
+  void Function(List<double>)? onHeights;
+
   @override
   void setupParentData(RenderBox child) {
     if (child.parentData is! _EqualColumnsData) {
@@ -7478,12 +7982,15 @@ class _RenderEqualColumns extends RenderBox
     }
     final w = (width - _gap * (childCount - 1)) / childCount;
     var high = 0.0;
+    final heights = <double>[];
     var child = firstChild;
     while (child != null) {
       child.layout(BoxConstraints.tightFor(width: w), parentUsesSize: true);
+      heights.add(child.size.height);
       high = math.max(high, child.size.height);
       child = childAfter(child);
     }
+    onHeights?.call(heights);
     child = firstChild;
     var x = width - w;
     while (child != null) {
@@ -7545,6 +8052,14 @@ class _SequentialNotesLayout extends MultiChildLayoutDelegate {
       ),
     );
     positionChild('page', Offset(right ? 0 : rail, 0));
+    // Over the notes, beside the page's head: never on its ayahs.
+    if (hasChild('mark')) {
+      layoutChild(
+        'mark',
+        BoxConstraints.tightFor(width: math.max(1.0, rail - 4), height: 24),
+      );
+      positionChild('mark', Offset(right ? size.width - rail + 2 : 2, 1));
+    }
     final heights = {
       for (final i in shown)
         i: layoutChild(
@@ -7559,10 +8074,33 @@ class _SequentialNotesLayout extends MultiChildLayoutDelegate {
       // From the frame's top to its bottom, level with it, under the
       // page's head (4 + 22; the user, 2026-12-18).
       var y = 26.0;
+      final fit = <int>[];
       for (final i in shown.toList()..sort()) {
         if (y + heights[i]! > size.height - 4) continue;
-        placed[i] = y;
+        fit.add(i);
         y += heights[i]! + 1;
+      }
+      // Those that fit placed: the usul at the margin's foot, the farsh
+      // above them each beside its word's line where there is room, else as
+      // near as it can be, in their order (the user, 2026-12-19: «اولوية
+      // للفرش ان يأتي بجوار الكلمة مباشرة اذا امكن»).
+      var foot = size.height - 4;
+      for (final i in fit.reversed.where((i) => !notes[i].farsh)) {
+        foot -= heights[i]!;
+        placed[i] = foot;
+        foot -= 1;
+      }
+      final farsh = [...fit.where((i) => notes[i].farsh)];
+      var low = 26.0;
+      for (final i in farsh) {
+        final want = math.max(26.0, tops[i] - heights[i]! / 2);
+        placed[i] = math.max(want, low);
+        low = placed[i]! + heights[i]! + 1;
+      }
+      var high = foot + 1;
+      for (final i in farsh.reversed) {
+        placed[i] = math.min(placed[i]!, high - 1 - heights[i]!);
+        high = placed[i]!;
       }
       for (final i in shown) {
         positionChild(
@@ -7984,8 +8522,15 @@ class _UsulBox extends StatelessWidget {
     // Each asl its own table, an empty line between them; the columns of
     // all alike (the user, 2026-12-01).
     final tables = <Widget>[];
+    // Printed narrow: the rows kept off the sheets' edges, the asl's name
+    // again over those moved to the next sheet (the user, 2026-12-19).
+    final sheet = grid && width < _gridMinWidth
+        ? _PrintSheets.of(context)
+        : null;
+    final parts = <(Widget?, List<Widget>, Set<int>)>[];
     for (final MapEntry(key: chapter, value: of) in chapters.entries) {
       final lines = <Widget>[];
+      final sticky = <int>{};
       final color = of.first.color;
       final tint = _tint(color);
       final labels = {for (final g in of) g.label}.toList();
@@ -8014,6 +8559,8 @@ class _UsulBox extends StatelessWidget {
         // A sub-asl set apart from the words: its own deeper band, a mark
         // before it (the user, 2026-12-01).
         if (label != chapter && label.length > chapter.length + 2) {
+          // Printed: kept on the sheet of the row under it.
+          sticky.add(lines.length);
           lines.add(
             _gridLine(_tint(color, sub: true), [
               _gridCell(
@@ -8132,6 +8679,17 @@ class _UsulBox extends StatelessWidget {
       }
       // Narrow, printed small: the asl's name over its rows, the rows the
       // whole width.
+      if (sheet != null) {
+        parts.add((
+          ColoredBox(
+            color: _tint(color, head: true),
+            child: Padding(padding: _cellPadding, child: nameCell),
+          ),
+          lines,
+          sticky,
+        ));
+        continue;
+      }
       if (grid && width < _gridMinWidth) {
         tables.add(
           _lampTagged(
@@ -8148,7 +8706,8 @@ class _UsulBox extends StatelessWidget {
                     color: _tint(color, head: true),
                     child: Padding(padding: _cellPadding, child: nameCell),
                   ),
-                  ...lines.take(lines.length - 1),
+                  // A chapter of no rows (all told elsewhere) has no last.
+                  ...lines.take(lines.isEmpty ? 0 : lines.length - 1),
                   // Flexible either way, of no flex unless stretched: the
                   // same tree measured and stretched, the evidence's state
                   // kept (the user, 2026-12-18).
@@ -8204,7 +8763,8 @@ class _UsulBox extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          ...lines.take(lines.length - 1),
+                          // A chapter of no rows (all told elsewhere) has no last.
+                          ...lines.take(lines.isEmpty ? 0 : lines.length - 1),
                           if (lines.isNotEmpty) Expanded(child: lines.last),
                         ],
                       ),
@@ -8216,6 +8776,9 @@ class _UsulBox extends StatelessWidget {
           ),
         ),
       );
+    }
+    if (sheet != null) {
+      return _SheetFlow(sheet: sheet, parts: parts, gap: 3 * scale);
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -9613,6 +10176,8 @@ class _EntryView extends StatelessWidget {
       fontSize: size,
       rows: rows,
       byPoem: byPoem,
+      // Printed: all its bayts, five at most.
+      printed: below,
     );
   }
 
@@ -9852,7 +10417,17 @@ class _EntryView extends StatelessWidget {
       child: Padding(padding: _cellPadding, child: child),
     );
     return Table(
-      columnWidths: const {0: IntrinsicColumnWidth(), 1: FlexColumnWidth()},
+      // Printed, the readers one after another, a third of the width at
+      // most, not a reader to a line (the ten: a tall row of names).
+      columnWidths: below
+          ? const {
+              0: MinColumnWidth(
+                IntrinsicColumnWidth(),
+                FractionColumnWidth(0.3),
+              ),
+              1: FlexColumnWidth(),
+            }
+          : const {0: IntrinsicColumnWidth(), 1: FlexColumnWidth()},
       defaultVerticalAlignment: TableCellVerticalAlignment.middle,
       // Its frame the lamp's where the bayts' column is beside it.
       border: framed
@@ -9880,7 +10455,9 @@ class _EntryView extends StatelessWidget {
                         TextSpan(
                           // A reader to a line: the column as wide as one
                           // name, the word beside it whole (ٱلۡمَيۡتَةَ).
-                          text: i == 0 ? g.names[i].$1 : '\n${g.names[i].$1}',
+                          text: i == 0
+                              ? g.names[i].$1
+                              : '${below ? '، ' : '\n'}${g.names[i].$1}',
                           style: label.copyWith(
                             color: g.names[i].$2,
                             fontWeight: FontWeight.w600,
@@ -10861,9 +11438,13 @@ class _UsulEvidence extends StatefulWidget {
     required this.surahNames,
     required this.hidden,
     this.width,
+    this.claims,
   });
 
   final double? width;
+
+  /// Printed: the page's bayts each once (see [ReadingEvidence.claims]).
+  final EvidenceClaims? claims;
 
   final List<Variant> readers;
   final String word;
@@ -10913,6 +11494,9 @@ class _UsulEvidenceState extends State<_UsulEvidence> {
             after: widget.after,
             fontSize: 13,
             width: widget.width,
+            claims: widget.claims,
+            owner: widget.key,
+            printed: widget.claims != null,
           ),
       ],
     ),
