@@ -652,7 +652,8 @@ class _MushafPageState extends State<MushafPage>
                         ),
                       ),
                       box.maxWidth,
-                      _evidenceShrink * 1.4,
+                      // The farsh a little larger (the user, 2026-12-19).
+                      _evidenceShrink * 1.75,
                     ),
                   )
                 : _EntryView(
@@ -850,7 +851,8 @@ class _MushafPageState extends State<MushafPage>
           ? (context, width, groups) => _UsulBox(
               groups: groups,
               onTap: _openUsulReference,
-              scale: _noteScale,
+              // A little larger than the evidence (the user, 2026-12-19).
+              scale: _noteScale * 1.45,
               fill: true,
               grid: true,
               evidence: _printEvidence ? _usulEvidenceOf : null,
@@ -8630,6 +8632,9 @@ class _UsulBox extends StatelessWidget {
   /// The columns of the one table: the word, its readers, their face, and
   /// those told beside them with theirs.
   static const _gridFlex = _tellRest ? [25, 15, 28, 13, 19] : [25, 15, 40];
+  // Printed: the readers wider, the ways narrower, no row tall for its
+  // readers wrapped and its ways half empty (the user, 2026-12-19).
+  static const _printFlex = [24, 24, 32];
 
   /// The column of the asl's name, before its rows (the user, 2026-12-08).
   static const _nameFlex = 17;
@@ -8720,7 +8725,8 @@ class _UsulBox extends StatelessWidget {
       final chapter = _isUnifiedGroup(g) ? usulGuideLabel(g.label) : g.label;
       (chapters[chapter] ??= []).add(g);
     }
-    final all = _gridFlex.reduce((a, b) => a + b);
+    final flex = into != null ? _printFlex : _gridFlex;
+    final all = flex.reduce((a, b) => a + b);
     // Each asl its own table, an empty line between them; the columns of
     // all alike (the user, 2026-12-01).
     final tables = <Widget>[];
@@ -8803,13 +8809,13 @@ class _UsulBox extends StatelessWidget {
           final beside = data.beside[n];
           lines.add(
             _gridLine(tint, [
-              _gridCell(_gridFlex[0], _gridWords(g, items), first: true),
+              _gridCell(flex[0], _gridWords(g, items), first: true),
               _gridCell(
-                _gridFlex[1],
+                flex[1],
                 told ? _restWho(readers) : _gridReaders(readers),
               ),
               _gridCell(
-                _gridFlex[2],
+                flex[2],
                 told
                     ? _gridFace(g, _restFace(readers, faces), keyed: false)
                     : _countWhere(items) != null
@@ -10666,13 +10672,13 @@ class _EntryView extends StatelessWidget {
       child: Padding(padding: _cellPadding, child: child),
     );
     return Table(
-      // Printed, the readers one after another, a third of the width at
+      // Printed, the readers one after another, near half the width at
       // most, not a reader to a line (the ten: a tall row of names).
       columnWidths: below
           ? const {
               0: MinColumnWidth(
                 IntrinsicColumnWidth(),
-                FractionColumnWidth(0.3),
+                FractionColumnWidth(0.45),
               ),
               1: FlexColumnWidth(),
             }
@@ -10949,12 +10955,14 @@ class _EntryView extends StatelessWidget {
     final byRiwaya = <String, _Reading>{};
     final out = <_Reading>[];
     void add(String name, Color color, String font, Variant v) {
-      final key = readingVariantKey(v, baseline: baseline);
+      final key = readingVariantKey(v, baseline: baseline, usulFree: true);
       // The farsh without the sakt drawn on it (فِتۡنَتَهُمۡۜ, the user,
       // 2026-11-30): told under its own usul.
+      // Nor the silah of the mim (فَنُوَفِّيهِمُۥ): told in its usul, the
+      // readers of the farsh one line (the user, 2026-12-19).
       final text = withoutFarshSakt(
         v.marginText.isNotEmpty ? v.marginText : v.text,
-      );
+      ).replaceAll(RegExp('مُۥٓ?(?=[ۖ-ۜ]*( |\$))'), 'مۡ');
       // A farsh read alike but for the silah of the ha (نَنكُسۡهُ، ولابن كثير
       // بالصلة): one line, the silah told of its readers.
       final bare = withoutHaSilah(text);
@@ -11011,18 +11019,23 @@ class _EntryView extends StatelessWidget {
     }
 
     for (final q in qiraat) {
+      // A riwaya's reading told twice, its own row and the comparison's
+      // («دَكًّا» of Qalun, الكهف ٩٨): once (the user, 2026-12-19).
+      final told = <String>{};
       final mine = [
         for (final r in q.riwayat)
           for (final v in vs)
-            if (v.riwayaId == r.id) (r, v),
+            if (v.riwayaId == r.id &&
+                told.add('${r.id}|${readingVariantKey(v, baseline: baseline, usulFree: true)}'))
+              (r, v),
       ];
       if (mine.isEmpty) continue;
       final sameReading =
           mine.length == q.riwayat.length &&
           mine.every(
             (m) =>
-                readingVariantKey(m.$2, baseline: baseline) ==
-                    readingVariantKey(mine.first.$2, baseline: baseline) &&
+                readingVariantKey(m.$2, baseline: baseline, usulFree: true) ==
+                    readingVariantKey(mine.first.$2, baseline: baseline, usulFree: true) &&
                 // Al-Bazzi's two faces, Qunbul's one (لَأُقۡسِمُ): apart.
                 (_brief(m.$2).startsWith('بخلف') ||
                         _brief(mine.first.$2).startsWith('بخلف')

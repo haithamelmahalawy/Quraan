@@ -720,6 +720,9 @@ String _withoutMadd(String description) {
       .map((c) => c.trim())
       .where((c) => c.isNotEmpty)
       .toList();
+  // «بزيادة الهمزة والمد» (زكرياء): the madd the added hamza brings, worded
+  // as every reader's, not a length to drop.
+  if (description.contains('زيادة الهمزة')) return description;
   final kept = clauses.where((c) => !madd.hasMatch(c)).toList();
   if (kept.length == clauses.length) return description;
   return kept.join(' و');

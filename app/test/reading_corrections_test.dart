@@ -212,7 +212,7 @@ void main() {
       ]) {
         final v = shubah.at(['shubah'], 33, a, w).single;
         expect(v.text, word);
-        expect(v.shownDescription, 'بإثبات الألف وصلاً ووقفاً');
+        expect(v.shownDescription, 'بإثبات الألف وصلاً ووقفًا');
         expect(v.kind, VariantKind.farsh);
         expect(v.isUsul, isFalse);
         expect(v.inHamesh, isTrue);
@@ -223,7 +223,7 @@ void main() {
         final reading = note.readings.firstWhere(
           (r) => r.riwayat.contains('shubah'),
         );
-        expect(reading.how, 'بإثبات الألف وصلاً ووقفاً');
+        expect(reading.how, 'بإثبات الألف وصلاً ووقفًا');
         expect(reading.stopOnly, isFalse);
         if (a != 10) {
           expect(quran.pageOf(33, a), 427);
@@ -368,7 +368,7 @@ void main() {
     for (final (page, description, count) in [
       (413, 'بإسكان العين وإبدال الهاء تاء مربوطة منونة بالفتح', 1),
       (425, 'بإبدال الياء همزة مضمومة', 1),
-      (427, 'بإثبات الألف وصلاً ووقفاً', 2),
+      (427, 'بإثبات الألف وصلاً ووقفًا', 2),
       (438, 'بإبدال الهمزة الأولى واوًا ساكنة مدية', 1),
       (472, 'فعل أمر بهمزة وصل وضم الخاء، ويُبدأ بها بهمزة مضمومة', 1),
       (532, 'بوجهين: الأول بكسر الشين وهو المقدم، والثاني بفتح الشين', 1),

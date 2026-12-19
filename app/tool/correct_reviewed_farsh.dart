@@ -367,7 +367,7 @@ void correctReviewedFarsh(String id, Map quran, List rows) {
     final text = (a[4] as String)
         .split(' ')[word]
         .replaceAll(RegExp('[۠۟]'), '');
-    put([33, ayah, word, 1, text, 'f', 'بإثبات الألف وصلاً ووقفاً']);
+    put([33, ayah, word, 1, text, 'f', 'بإثبات الألف وصلاً ووقفًا']);
   }
   put([
     35,

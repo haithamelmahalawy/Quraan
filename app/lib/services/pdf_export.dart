@@ -82,7 +82,7 @@ Future<double> fitScale(Future<bool> Function(double scale) fits) async {
   // A size or two larger tried too: one more farsh beside the page may
   // leave less below it, the sheet filled the more (the user, 2026-12-19).
   var best = lo;
-  for (var up = lo - 1; up >= 0 && up >= lo - 2; up--) {
+  for (var up = lo - 1; up >= 0 && up >= lo - 5; up--) {
     if (await fits(printScales[up])) best = up;
   }
   return printScales[best];

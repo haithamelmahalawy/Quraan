@@ -338,6 +338,9 @@ void main() {
         }
         final own = (v[4] as String).split(RegExp(r'\s+'));
         if (own.length != v[3]) continue;
+        // «أَن لَّعۡنَتُ» (النور ٧): its nun bare, merged into the lam, as
+        // Qalun's (the user, 2026-12-19); not Hafs's shadda filled in.
+        if (v[0] == 24 && v[1] == 7) continue;
         final source = (ayahs['${v[0]}:${v[1]}']![4] as String)
             .split(' ')
             .sublist(v[2] as int, (v[2] as int) + (v[3] as int))

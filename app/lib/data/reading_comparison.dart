@@ -132,9 +132,49 @@ String withoutHaSilah(String text) => text.replaceAllMapped(
   (m) => 'ه${m[1]}',
 );
 
+/// A farsh's text without the usul written in it, for telling who reads it
+/// alike (the user, 2026-12-19): the silah of the mim of the plural
+/// («فَنُوَفِّيهِمُۥ»), a quiet hamza eased into its letter («يَامُرُكُمۡ»), and
+/// a hamza's vowel moved back by naql («اُكۡلَهَا»). Each is told in its usul.
+String withoutFarshUsul(String text) => text
+    .replaceAllMapped(
+      RegExp('مُ[ۥ]ٓ?(?=[ۖ-ۜ]*( |\$))'),
+      (_) => 'مۡ',
+    )
+    .replaceAll(RegExp('م(?=[ۖ-ۜ]*( |\$))'), 'مۡ')
+    .replaceAll('مۡۡ', 'مۡ')
+    .replaceAll('أۡ', 'ا')
+    .replaceAll('ؤۡ', 'و')
+    .replaceAll('ئۡ', 'ي')
+    .replaceAllMapped(
+      RegExp('(^| )([وفبل]?)ا([َُِ])'),
+      (m) => '${m[1]}${m[2]}أ${m[3]}',
+    );
+
 /// Group equal readings by their actual vowels, not just bare letters or
 /// a generic description such as "بضم الميم".
-String readingVariantKey(Variant v, {String? baseline}) {
+String readingVariantKey(
+  Variant v, {
+  String? baseline,
+  bool usulFree = false,
+}) {
+  if (usulFree && !v.isUsul && !v.isMarginNote && v.text.isNotEmpty) {
+    final text = withoutFarshUsul(v.text);
+    if (text != v.text) {
+      v = Variant(
+        riwayaId: v.riwayaId,
+        surah: v.surah,
+        ayah: v.ayah,
+        word: v.word,
+        count: v.count,
+        text: text,
+        kind: v.kind,
+        description: v.description,
+        rule: v.rule,
+        bookWujuh: v.bookWujuh,
+      );
+    }
+  }
   final marks = units(madinahScript(v.text)).indexed
       .expand(
         (e) => e.$2.marks
@@ -142,7 +182,11 @@ String readingVariantKey(Variant v, {String? baseline}) {
             .map((m) => '${e.$1}:$m'),
       )
       .join(';');
-  if (v.isUsul || v.isMarginNote) {
+  // A farsh told in the hamesh alone («دَكًّا» of Qalun, الكهف ٩٨) is one
+  // row with the others who read it alike (the user, 2026-12-19).
+  final hameshFarsh =
+      v.hamesh && !v.isUsul && v.kind == VariantKind.farsh && v.text.isNotEmpty;
+  if (v.isUsul || v.isMarginNote && !hameshFarsh) {
     return 'rule:${v.count}:${v.shownDescription.isNotEmpty ? _descriptionKey(v.shownDescription) : '${v.rule}:${readingTextKey(v.text)}:$marks'}';
   }
   // A comparison's silah of the ha is told in the usul: Ibn Kathir's
@@ -152,7 +196,9 @@ String readingVariantKey(Variant v, {String? baseline}) {
       // A doubled letter told in the words (al-Bazzi's «تاءً مفتوحة مشددة»
       // of تَّنَزَّلُ) apart from those who read it light (the user, 2026-12-04).
       // And a rasm told by its city's mushaf (وَأَن لَّوِ: المدني، البصري).
-      '${v.description.startsWith('بوجهين') || v.description.contains('بخلف عنه') || v.description.contains('مشددة') || v.description.contains('المصحف') || v.description.contains('إدغام') ? _descriptionKey(v.description) : ''}:'
+      // And an alif kept or dropped joined and at the stop (ٱلظُّنُونَا،
+      // الأحزاب ١٠): written alike, read otherwise (the user, 2026-12-19).
+      '${v.description.startsWith('بوجهين') || v.description.contains('بخلف عنه') || v.description.contains('مشددة') || v.description.contains('المصحف') || v.description.contains('إدغام') || v.description.contains('الألف وصلاً ووقف') ? _descriptionKey(v.description) : ''}:'
       '${v.text.isEmpty ? _descriptionKey(v.description) : ''}:'
       // The book's wording of faces the description already names (فَنِعۡمَّا,
       // Shu'ba's one with Qalun's and Abu Amr's, the user, 2026-12-16).
@@ -377,7 +423,15 @@ String _lexicalKey(Ayah ayah, List<Variant> rows, int from, int to) {
           .where(
             (v) =>
                 !v.stopOnly &&
-                !(v.rule == 'tasheel_word' && v.text.contains('۬')),
+                !(v.rule == 'tasheel_word' && v.text.contains('۬')) &&
+                // Two hamzas of two words (أَوۡلِيَآءَۚ إِنَّآ): told under
+                // their usul, never a farsh (the user, 2026-12-19).
+                !const {
+                  'tasheel_pair',
+                  'tasheel_pair_first',
+                  'ibdal_waw',
+                  'ibdal_ya',
+                }.contains(v.rule),
           )
           .toList(),
       from,

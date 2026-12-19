@@ -1155,7 +1155,7 @@ void main() {
           .singleWhere((v) => v.inHamesh);
       expect(farsh.text, 'يَرۡتَدِدۡ');
       expect(farsh.shownDescription, isNot(contains('بالإدغام')));
-      expect(farsh.shownDescription, contains('زيادة الدال'));
+      expect(farsh.shownDescription, contains('بدالين'));
       expect(variants.sourceTextAt('warsh', 5, 54, 4), 'يَرۡتَدِدۡ');
       expect(variants.sourceTextAt('warsh', 5, 54, 3), 'مَن');
     },
@@ -1458,7 +1458,7 @@ void main() {
   test('sayyiatan on page 285 and liyasu on page 282', () {
     expect(
       variants.at(['warsh'], 17, 38, 3).single.description,
-      'بفتح الهمزة وإبدال الهاء تاءً منونة مفتوحة',
+      'بفتح الهمزة وبعدها تاء منونة بالفتح',
     );
     expect(
       variants.sourceTextAt('warsh', 17, 7, 11),

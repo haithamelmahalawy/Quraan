@@ -1289,7 +1289,47 @@ Map<String, int> buildAshabUsul(
   laTara(data['variants'] as List, id);
   maliyah(data['variants'] as List, id);
   _userRasm(data['variants'] as List);
+  _verifiedWording(data['variants'] as List, sources);
   return counts;
+}
+
+/// A farsh read as a verified reader reads it, the same words in the same
+/// place: told in his wording, the readers in one row (the user, 2026-12-19).
+void _verifiedWording(List variants, AshabSources sources) {
+  // An alif dropped (ٱلظُّنُونَاْ, Hamza's) is not the alif kept (ٱلظُّنُونَا).
+  String norm(String t) => t
+      .replaceAll(RegExp('ا[ْ۟]'), '∅')
+      // Only the pause signs and the sukun's shapes: the small waw and ya of
+      // a silah (أَرۡجِهِۦ) are the reading.
+      .replaceAll(RegExp('[ْۖ-ۜ۞ۡ۩]'), '')
+      .replaceAll('ٱ', 'ا')
+      .replaceAll('ٖ', 'ٍ')
+      .replaceAll('ٗ', 'ً')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+  for (final v in variants.cast<List>()) {
+    if (v.length < 7 || v[5] != 'f' || (v[4] as String).isEmpty) continue;
+    // Two faces or a khulf are the reader's own (يبصط، بصطة، ويتقه).
+    if (RegExp('وجه|خلف').hasMatch(v[6] as String)) continue;
+    final own = norm(v[4] as String);
+    for (final r in _verifiedOrder) {
+      final same = sources.verified[r]?[_key(v[0], v[1], v[2])]?.where(
+        (o) =>
+            o.length >= 7 &&
+            o[5] == 'f' &&
+            o[3] == v[3] &&
+            (o[4] as String).isNotEmpty &&
+            norm(o[4] as String) == own &&
+            (o[6] as String).isNotEmpty,
+      );
+      if (same == null || same.isEmpty) continue;
+      // Kept when it says more of the same reading (ضُعۡفٗا «بضم الضاد
+      // وإسكان العين وتنوين الفاء بالفتح», pinned).
+      if ((v[6] as String).startsWith('${same.first[6]} ')) break;
+      v[6] = same.first[6];
+      break;
+    }
+  }
 }
 
 /// The user's own corrections, run last.
@@ -3742,11 +3782,30 @@ void _finishRows(
     }
   }
   // «بَٰلِغٌ أَمۡرَهُۥ» (الطلاق ٣): the ha raised after the fatha, told by its
-  // tanween and ra alone (the user, 2026-11-17).
-  for (final v in (data['variants'] as List).cast<List>()) {
-    if (v[0] == 65 && v[1] == 3 && v[2] == 13 && v[5] == 'f') {
-      v[4] = 'بَٰلِغٌ أَمۡرَهُۥ';
-      v[6] = 'بتنوين الغين بالضم وفتح الراء';
+  // tanween and ra alone (the user, 2026-11-17); since Shu'ba's review
+  // (2026-12-07), every reader's two rows as his: «بتنوين الغين بالضم» and
+  // «بفتح الراء وضم الهاء» (the user, 2026-12-19).
+  {
+    final list = data['variants'] as List;
+    final i = list.indexWhere(
+      (v) => v[0] == 65 && v[1] == 3 && v[2] == 13 && v[5] == 'f',
+    );
+    if (i >= 0) {
+      final meta = (list[i] as List).length > 8 ? list[i][8] : null;
+      list.removeWhere(
+        (v) =>
+            v[0] == 65 &&
+            v[1] == 3 &&
+            (v[2] == 13 || v[2] == 14) &&
+            v[5] == 'f',
+      );
+      list
+        ..insert(i, <dynamic>[
+          65, 3, 13, 1, 'بَٰلِغٌ', 'f', 'بتنوين الغين بالضم', '', ?meta, //
+        ])
+        ..insert(i + 1, <dynamic>[
+          65, 3, 14, 1, 'أَمۡرَهُۥۚ', 'f', 'بفتح الراء وضم الهاء', '', ?meta,
+        ]);
     }
   }
   // «أَفَتَمۡرُونَهُۥ» (النجم ١٢) told with its ta and mim (the user,
