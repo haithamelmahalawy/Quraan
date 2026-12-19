@@ -102,6 +102,13 @@ class Manzumat {
     Variant v,
     int n, [
     String hafs = '',
+  ]) => _evidenceFor(poem, _ownWording(v), n, hafs);
+
+  List<EvidenceSpan>? _evidenceFor(
+    Poem poem,
+    Variant v,
+    int n, [
+    String hafs = '',
   ]) =>
       // Abu 'Amr's heads of the ayat: «وَآخِرُ آيِ مَا تَقَدَّمَ لِلبَصْرِيْ سِوَى
       // رَاهُمَا اعْتَلَا», not «وَكَيْفَ أَتَتْ فَعْلَى».
@@ -521,6 +528,7 @@ class Manzumat {
     List<String> surahNames, {
     Iterable<KharoufEntry> entries = const [],
   }) {
+    reading = _ownWording(reading);
     // Each word's witnesses found once: a word opened again shows at once.
     final key = [
       identityHashCode(reading),
@@ -1234,6 +1242,46 @@ class Manzumat {
 
   /// [v] as Qalun's: Abu Ja'far's reading where the Durrah leaves him to Nafi'.
   static Variant _asQalun(Variant v) => _as(v, 'qalun');
+
+  /// The shown riwaya's reading in the hamesh, «بتشديد الذال، كالرواية
+  /// المعروضة»: its bayts sought by its own wording, «بتشديد الذال» (تَذَّكَّرُونَ،
+  /// النور ١; the user, 2026-12-19).
+  static Variant _ownWording(Variant v) {
+    const shown = 'كالرواية المعروضة';
+    if (!v.description.endsWith(shown)) return v;
+    final own = v.description
+        .substring(0, v.description.length - shown.length)
+        .replaceAll(RegExp(r'[،,]\s*$'), '')
+        .trim();
+    final as = _as(v, v.riwayaId);
+    return Variant(
+      riwayaId: as.riwayaId,
+      surah: as.surah,
+      ayah: as.ayah,
+      word: as.word,
+      count: as.count,
+      text: as.text,
+      kind: as.kind,
+      description: own,
+      rule: as.rule,
+      certified: as.certified,
+      bookHow: as.bookHow,
+      bookFarsh: as.bookFarsh,
+      bookWujuh: as.bookWujuh,
+      stopOnly: as.stopOnly,
+      stopText: as.stopText,
+      marginText: as.marginText,
+      ownWays: as.ownWays,
+      bandOnly: as.bandOnly,
+      noBand: as.noBand,
+      bandNote: as.bandNote,
+      omission: as.omission,
+      usulText: as.usulText,
+      usulWays: as.usulWays,
+      usulKind: as.usulKind,
+      hamesh: as.hamesh,
+    );
+  }
 
   /// [v] as [id]'s: read as the riwaya of the Shatibiyya it follows.
   static Variant _as(Variant v, String id) => Variant(

@@ -1290,40 +1290,100 @@ class _ReaderScreenState extends State<ReaderScreen>
       ),
     );
     if (scope == null || !mounted) return;
-    // How it is printed (the user, 2026-12-18).
-    final style = await showModalBottomSheet<PrintStyle>(
+    // How it is printed: the bayts with it or not, and whose farsh; all
+    // on the page small (the user, 2026-12-19).
+    var printStyle = PrintStyle.small;
+    var farshShow = FarshShow.all;
+    final chosen = await showModalBottomSheet<(PrintStyle, FarshShow)>(
       context: context,
       backgroundColor: MushafColors.paper,
+      isScrollControlled: true,
       builder: (context) => Directionality(
         textDirection: TextDirection.rtl,
         child: SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Padding(
-                padding: EdgeInsets.all(12),
-                child: Text('طريقة الطباعة', textAlign: TextAlign.center),
-              ),
-              for (final (i, style) in PrintStyle.values.indexed)
-                ListTile(
-                  key: ValueKey('pdf-style-${style.name}'),
-                  leading: CircleAvatar(
-                    radius: 13,
-                    backgroundColor: MushafColors.green,
+          child: StatefulBuilder(
+            builder: (context, setSheet) => SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.all(12),
+                    child: Text('طريقة الطباعة', textAlign: TextAlign.center),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 16),
                     child: Text(
-                      '${i + 1}',
-                      style: const TextStyle(color: Colors.white, fontSize: 13),
+                      'الأدلة',
+                      style: TextStyle(fontWeight: FontWeight.bold),
                     ),
                   ),
-                  title: Text(style.labelAr),
-                  onTap: () => Navigator.of(context).pop(style),
-                ),
-            ],
+                  RadioGroup<PrintStyle>(
+                    groupValue: printStyle,
+                    onChanged: (v) => setSheet(() => printStyle = v!),
+                    child: Column(
+                      children: [
+                        for (final style in const [
+                          PrintStyle.small,
+                          PrintStyle.farsh,
+                          PrintStyle.evidence,
+                        ])
+                          RadioListTile<PrintStyle>(
+                            key: ValueKey('pdf-style-${style.name}'),
+                            value: style,
+                            activeColor: MushafColors.green,
+                            title: Text(style.labelAr),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const Divider(),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 16),
+                    child: Text(
+                      'الفرش',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  RadioGroup<FarshShow>(
+                    groupValue: farshShow,
+                    onChanged: (v) => setSheet(() => farshShow = v!),
+                    child: Column(
+                      children: [
+                        for (final (show, label) in const [
+                          (FarshShow.all, 'عرض فرش جميع الروايات المختارة'),
+                          (FarshShow.hamesh, 'عرض المخالف فقط'),
+                        ])
+                          RadioListTile<FarshShow>(
+                            key: ValueKey('pdf-farsh-${show.name}'),
+                            value: show,
+                            activeColor: MushafColors.green,
+                            title: Text(label),
+                          ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: FilledButton(
+                      key: const ValueKey('pdf-print'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: MushafColors.green,
+                      ),
+                      onPressed: () =>
+                          Navigator.of(context).pop((printStyle, farshShow)),
+                      child: const Text('طباعة'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
     );
-    if (style == null || !mounted) return;
+    if (chosen == null || !mounted) return;
+    final (style, farsh) = chosen;
     await PdfExport.export(
       context,
       pages: PdfExport.pagesOf(_quran, _page, scope),
@@ -1333,6 +1393,7 @@ class _ReaderScreenState extends State<ReaderScreen>
       mutashabihat: widget.mutashabihat,
       settings: widget.settings,
       style: style,
+      farsh: farsh,
     );
   }
 

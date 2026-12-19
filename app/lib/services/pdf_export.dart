@@ -58,12 +58,17 @@ enum PdfScope { page, surah, mushaf }
 /// The sizes of the notes tried, printed small, largest first: a page of
 /// few notes in a large hand, a full one in a small (the user, 2026-12-18).
 const printScales = [
-  1.2, 1.1, 1.0, 0.92, 0.85, 0.8, 0.75, 0.7, 0.65, 0.6, //
-  0.56, 0.52, 0.48, 0.45, 0.43, 0.4, 0.37, 0.35,
+  // A step a twentieth smaller each, the sheet filled close to its foot
+  // (the user, 2026-12-19: «يرجي استغلال المساحات ويرجي تكبير الخط»).
+  1.5, 1.43, 1.35, 1.29, 1.22, 1.16, 1.1, 1.05, 1.0, 0.95, //
+  0.9, 0.86, 0.81, 0.77, 0.74, 0.7, 0.66, 0.63, 0.6, 0.57, //
+  0.54, 0.51, 0.49, 0.46, 0.44, 0.42, 0.4, 0.38, 0.36, 0.34, //
+  0.32, 0.3, 0.29, 0.27, 0.26, 0.25,
 ];
 
 /// The largest of [printScales] that [fits], by halves: the sizes are
-/// tried a few at a time, not each; the smallest where none does.
+/// tried a few at a time, not each, then two larger; the smallest where
+/// none does.
 Future<double> fitScale(Future<bool> Function(double scale) fits) async {
   var (lo, hi) = (0, printScales.length - 1);
   while (lo < hi) {
@@ -74,7 +79,13 @@ Future<double> fitScale(Future<bool> Function(double scale) fits) async {
       lo = mid + 1;
     }
   }
-  return printScales[lo];
+  // A size or two larger tried too: one more farsh beside the page may
+  // leave less below it, the sheet filled the more (the user, 2026-12-19).
+  var best = lo;
+  for (var up = lo - 1; up >= 0 && up >= lo - 2; up--) {
+    if (await fits(printScales[up])) best = up;
+  }
+  return printScales[best];
 }
 
 /// The pictures of the sheets four times the page's size, about 190 dots
@@ -194,6 +205,7 @@ class PdfExport {
     required MutashabihatRepository mutashabihat,
     required ReaderSettings settings,
     PrintStyle style = PrintStyle.full,
+    FarshShow farsh = FarshShow.all,
   }) async {
     final overlay = Overlay.of(context, rootOverlay: true);
     final media = MediaQuery.of(context);
@@ -220,7 +232,7 @@ class PdfExport {
     if (style != PrintStyle.full) {
       settings
         ..compareHafs = true
-        ..farshShow = FarshShow.all;
+        ..farshShow = farsh;
     }
 
     final progress = OverlayEntry(
