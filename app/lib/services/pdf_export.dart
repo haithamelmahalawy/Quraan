@@ -66,11 +66,18 @@ const printScales = [
   0.32, 0.3, 0.29, 0.27, 0.26, 0.25,
 ];
 
+/// The largest size of the notes printed.
+const maxPrintScale = 0.7;
+
 /// The largest of [printScales] that [fits], by halves: the sizes are
 /// tried a few at a time, not each, then two larger; the smallest where
 /// none does.
 Future<double> fitScale(Future<bool> Function(double scale) fits) async {
-  var (lo, hi) = (0, printScales.length - 1);
+  // No larger than the ten's page shows its notes, a few asls drawn no
+  // bigger than «فواتح السور» there (the user, 2026-12-19: «يرجي وضع حد
+  // للخط بحيث لا يكبر كثيرا»).
+  final top = printScales.indexWhere((s) => s <= maxPrintScale);
+  var (lo, hi) = (top, printScales.length - 1);
   while (lo < hi) {
     final mid = (lo + hi) ~/ 2;
     if (await fits(printScales[mid])) {
@@ -82,7 +89,7 @@ Future<double> fitScale(Future<bool> Function(double scale) fits) async {
   // A size or two larger tried too: one more farsh beside the page may
   // leave less below it, the sheet filled the more (the user, 2026-12-19).
   var best = lo;
-  for (var up = lo - 1; up >= 0 && up >= lo - 5; up--) {
+  for (var up = lo - 1; up >= top && up >= lo - 5; up--) {
     if (await fits(printScales[up])) best = up;
   }
   return printScales[best];
@@ -220,6 +227,7 @@ class PdfExport {
     final now = ValueNotifier<int?>(null);
     // Printed small: the notes' size tried, the largest that fits a sheet.
     final scale = ValueNotifier<double?>(null);
+    final columns = ValueNotifier<int?>(null);
     final key = GlobalKey();
     // Printed small: a page on one sheet, the ten's on two facing (the
     // user, 2026-12-19: «صفحتين فقط في القراءات العشر وصفحة لكل راوي»).
@@ -259,7 +267,7 @@ class PdfExport {
             child: Material(
               color: MushafColors.paper,
               child: ListenableBuilder(
-                listenable: Listenable.merge([now, scale]),
+                listenable: Listenable.merge([now, scale, columns]),
                 builder: (context, _) => now.value == null
                     ? const SizedBox()
                     : MushafPage(
@@ -274,6 +282,7 @@ class PdfExport {
                         captureKey: key,
                         printStyle: style,
                         printScale: scale.value,
+                        printColumns: columns.value,
                         qcf:
                             settings.qcfFont &&
                             quran.edition == MushafEdition.madani &&
@@ -338,6 +347,8 @@ class PdfExport {
             return drawn != null && drawn.height <= most * size.height - 2;
           }
 
+          // Measured in two columns, then tried in one.
+          columns.value = null;
           var best = await fitScale((s) async {
             await drawAt(s);
             return fits();
@@ -347,6 +358,14 @@ class PdfExport {
           // smaller until it fits.
           while (!fits() && best != printScales.last) {
             best = printScales[printScales.indexOf(best) + 1];
+            await drawAt(best);
+          }
+          // The notes below in one column where it fits the sheets so; two
+          // only where one runs past them (the user, 2026-12-19).
+          columns.value = 1;
+          await drawAt(best);
+          if (!fits()) {
+            columns.value = 2;
             await drawAt(best);
           }
         }
@@ -407,6 +426,7 @@ class PdfExport {
       done.dispose();
       now.dispose();
       scale.dispose();
+      columns.dispose();
     }
     final drawn = done.value;
     if (cancelled || drawn == 0) {

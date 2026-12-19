@@ -357,8 +357,8 @@ class _FramePainter extends CustomPainter {
       0 =>
         Path()
           ..addRRect(RRect.fromRectAndRadius(window, const Radius.circular(16)))
-          ..addOval(Rect.fromCircle(center: window.topCenter, radius: 15))
-          ..addOval(Rect.fromCircle(center: window.bottomCenter, radius: 15)),
+          ..addOval(Rect.fromCircle(center: window.topCenter, radius: 9))
+          ..addOval(Rect.fromCircle(center: window.bottomCenter, radius: 9)),
       // An arch above, pointed, the foot rounded.
       1 =>
         Path()
@@ -431,11 +431,12 @@ class _FramePainter extends CustomPainter {
     );
     // The crests, on the window above and below; small and out on the
     // field, off the first and last lines (هُمُ ٱلۡمُفۡلِحُونَ, the user,
-    // 2026-12-18).
-    const crest = 8.0;
+    // 2026-12-18); smaller still, the swelling with them (the user,
+    // 2026-12-19: «تصغير دائرتين الزخرفه»).
+    const crest = 5.0;
     for (final c in [
-      Offset(window.center.dx, window.top - 5),
-      Offset(window.center.dx, window.bottom + 5),
+      Offset(window.center.dx, window.top - 3),
+      Offset(window.center.dx, window.bottom + 3),
     ]) {
       canvas.drawCircle(c, crest, Paint()..color = colors.band);
       canvas.drawCircle(

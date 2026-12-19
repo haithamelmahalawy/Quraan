@@ -1042,7 +1042,7 @@ void main() {
       final v = at(id, 16, 79, 1, 'f')!;
       expect(v[4], 'تَرَوۡاْ', reason: id);
       expect('${v[6]}', isNot(contains('همزة')), reason: id);
-      expect('${v[6]}', startsWith('بالتاء وإسكان الواو'), reason: id);
+      expect('${v[6]}', equals('بالتاء'), reason: id);
     }
     for (final id in [
       'khalaf_hamzah',

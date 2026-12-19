@@ -47,7 +47,7 @@ void main() {
       expect(readingText(repo, 'rawh', ayah, 1, 2), endsWith('ةُ'));
       expect(readingText(repo, 'ruways', ayah, 1, 2), endsWith('ةَ'));
       final row = repo.at(['rawh'], 16, 2, 1).singleWhere((v) => v.inHamesh);
-      expect(row.description, 'برفع التاء');
+      expect(row.description, 'بضم التاء');
       expect(row.isUsul, isFalse);
       expect(
         compareReadings(

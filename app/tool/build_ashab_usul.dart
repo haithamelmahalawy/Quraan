@@ -1309,6 +1309,9 @@ void _verifiedWording(List variants, AshabSources sources) {
       .trim();
   for (final v in variants.cast<List>()) {
     if (v.length < 7 || v[5] != 'f' || (v[4] as String).isEmpty) continue;
+    // «غَيۡرِهِۦ» (الأعراف ٧٣): the silah told by the rasm, as «وَنِصۡفِهِۦ»
+    // (the user, 2026-12-07); worded as the word's other places.
+    if (v[6] == 'بكسر الراء وكسر الهاء والياء') v[6] = 'بكسر الراء والهاء';
     // Two faces or a khulf are the reader's own (يبصط، بصطة، ويتقه).
     if (RegExp('وجه|خلف').hasMatch(v[6] as String)) continue;
     final own = norm(v[4] as String);

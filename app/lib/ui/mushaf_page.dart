@@ -221,6 +221,7 @@ class MushafPage extends StatefulWidget {
     this.captureKey,
     this.printStyle = PrintStyle.full,
     this.printScale,
+    this.printColumns,
     this.onZoomChanged,
     this.onEdgeTurn,
     this.onDoubleTap,
@@ -278,6 +279,11 @@ class MushafPage extends StatefulWidget {
   /// Printed small: the notes' size, smaller the more they are, so the page
   /// fits one A4 sheet (the user, 2026-12-18).
   final double? printScale;
+
+  /// Printed small: the notes below the page in this many columns, one
+  /// where they fit the sheets so, two only where one runs past them (the
+  /// user, 2026-12-19: «لا تجعل صفين الا اذا كانت الصفوف كثيره»).
+  final int? printColumns;
 
   /// Told when the page is zoomed in (so turning pages pauses) or back.
   final ValueChanged<bool>? onZoomChanged;
@@ -843,7 +849,7 @@ class _MushafPageState extends State<MushafPage>
       height: height,
       zoomed: _zoomed,
       capture: _captured,
-      columns: small ? 2 : 1,
+      columns: small ? (widget.printColumns ?? 2) : 1,
       packed: small,
       evidence: _printEvidence,
       mark: small ? const _PrintMark() : null,
@@ -9091,25 +9097,42 @@ class _UsulBox extends StatelessWidget {
           _gridFace(g, faces),
           // «لم يعدّها رأس آية، ولكن الآية (… )» (the user, 2026-12-01).
           Text(
-            '، ولكن الآية (',
+            '، ولكن الآية ',
             style: TextStyle(fontSize: 8.5 * scale, color: g.color),
           ),
-          for (final (n, part) in where.split(' ... ').indexed) ...[
-            if (n > 0)
-              Text(
-                ' … ',
-                style: TextStyle(
-                  fontSize: 11 * scale,
-                  color: g.color,
-                  fontFamilyFallback: const ['Arial', 'Roboto'],
-                ),
+          // Word by word, the brackets and the dots each held to a word,
+          // never on a line of their own (the user, 2026-12-19: «رفع القوس
+          // بعد الايه»).
+          for (final (n, part) in where.split(' ... ').indexed)
+            for (final (i, word) in part.trim().split(' ').indexed)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (n == 0 && i == 0)
+                    Text(
+                      '(',
+                      style: TextStyle(fontSize: 9 * scale, color: g.color),
+                    ),
+                  if (n > 0 && i == 0)
+                    Text(
+                      '… ',
+                      style: TextStyle(
+                        fontSize: 11 * scale,
+                        color: g.color,
+                        fontFamilyFallback: const ['Arial', 'Roboto'],
+                      ),
+                    ),
+                  _usulWord(_UsulItem(ayah, 0, word, false, null), g.color),
+                  if (n == where.split(' ... ').length - 1 &&
+                      i == part.trim().split(' ').length - 1)
+                    Text(
+                      ')',
+                      style: TextStyle(fontSize: 9 * scale, color: g.color),
+                    )
+                  else
+                    SizedBox(width: 3 * scale),
+                ],
               ),
-            _usulWord(_UsulItem(ayah, 0, part, false, null), g.color),
-          ],
-          Text(
-            ')',
-            style: TextStyle(fontSize: 9 * scale, color: g.color),
-          ),
         ],
       );
 
