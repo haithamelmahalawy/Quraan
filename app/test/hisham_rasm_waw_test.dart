@@ -19,7 +19,7 @@ void main() {
   test('the wording of the twelve', () {
     final told = numberedWays([...qiyasFive, ...rasmSevenWaw]);
     expect(told, startsWith('باثني عشر وجهًا: أولًا الخمس القياس ('));
-    expect(told, contains('تسهيلها بالروم مع المد (على مذهبه في مد المتصل)'));
+    expect(told, contains(rawmMaddOwn));
     expect(told, contains('، ثانيًا السبع على الرسم (إبدالها واوًا مع'));
     // Any other faces numbered as before.
     expect(numberedWays(['أ', 'ب']), '1- أ؛ 2- ب');
@@ -31,7 +31,9 @@ void main() {
         if (v.length > 8 &&
             v[7] == 'hisham_waqf' &&
             '${v[6]}'.contains('باثني عشر'))
-          '${v[0]}:${v[1]}:${v[2]}': (v[8] as Map)['ways'] as List,
+          '${v[0]}:${v[1]}:${v[2]}': [
+            for (final w in (v[8] as Map)['ways'] as List) rawmMaddShared('$w'),
+          ],
     };
     final hisham = of('hisham');
     expect(hisham, hasLength(19));

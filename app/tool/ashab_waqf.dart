@@ -55,8 +55,9 @@ int _waqfFinal(
     }
     // Hisham's rawm with the tawassut (the user, 2026-11-16); Hamza's as it
     // was, with the madd.
-    String his(String s) =>
-        s.replaceAll('تسهيلها بالروم مع التوسط', 'تسهيلها بالروم مع المد');
+    String his(String s) => s
+        .replaceAll(rawmMaddHisham, rawmMaddHamza)
+        .replaceAll('تسهيلها بالروم مع التوسط', rawmMaddHamza);
     final v = [
       ...raw.take(6),
       his('${raw[6]}'),
@@ -111,7 +112,8 @@ int _waqfFinal(
       // The twelve: the rawm's madd by each one's joined madd.
       if (ways.where(rasmSevenWaw.contains).length == 7) {
         ways = [
-          for (final w in ways) w == 'تسهيلها بالروم مع المد' ? rawmMaddOwn : w,
+          for (final w in ways)
+            w == 'تسهيلها بالروم مع المد' ? rawmMaddHamza : w,
         ];
       }
       put([

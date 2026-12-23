@@ -436,7 +436,12 @@ String _byHamza(List<List<String>> parts) {
     final before = parts.take(i).expand((p) => p).toSet();
     parts[i] = [
       for (final f in parts[i])
-        if (f == '$rawmالمد' && before.contains('$easedالقصر'))
+        // The rawm's madd by the reader's joined madd («على مذهب …») told
+        // plainly where barred.
+        if ((f == '$rawmالمد' || rawmMaddShared(f) == rawmMaddOwn) &&
+            before.contains('$easedالقصر'))
+          '$rawmالمد (ممتنع عند تسهيل ${_ordinals[i - 1]} مع القصر $why)'
+        else if (f == '$rawmالمد' && before.contains('$easedالقصر'))
           '$f (ممتنع عند تسهيل ${_ordinals[i - 1]} مع القصر $why)'
         else if (f == '$rawmالقصر' && before.contains('$easedالمد'))
           '$f (ممتنع عند تسهيل ${_ordinals[i - 1]} مع المد $why)'

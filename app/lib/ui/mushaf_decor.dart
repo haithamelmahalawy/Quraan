@@ -553,6 +553,9 @@ class _BannerPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
     final rose = frame.motif, gold = frame.accent;
+    // Drawn for a 46 high banner: every line and gap grows or shrinks with
+    // the height, so on a short mushaf line the name stays clear of them.
+    final u = size.height / 46;
 
     // Panel with a fine diagonal lattice.
     canvas.drawRect(rect, Paint()..color = frame.band);
@@ -560,7 +563,7 @@ class _BannerPainter extends CustomPainter {
     canvas.clipRect(rect);
     final lattice = Paint()
       ..color = rose.withAlpha(70)
-      ..strokeWidth = 0.8;
+      ..strokeWidth = 0.8 * u;
     final step = size.height / 3;
     for (var x = -size.height; x < size.width + size.height; x += step) {
       canvas.drawLine(
@@ -583,7 +586,7 @@ class _BannerPainter extends CustomPainter {
     }
 
     // The cartouche: a frame with pointed ends for the name.
-    final w = size.width * 0.52, hh = size.height - 8;
+    final w = size.width * 0.52, hh = size.height - 8 * u;
     final c = rect.center;
     Path cartouche(double grow) {
       final left = c.dx - w / 2 - grow, right = c.dx + w / 2 + grow;
@@ -600,32 +603,32 @@ class _BannerPainter extends CustomPainter {
         ..close();
     }
 
-    canvas.drawPath(cartouche(3), Paint()..color = gold);
+    canvas.drawPath(cartouche(3 * u), Paint()..color = gold);
     canvas.drawPath(cartouche(0), Paint()..color = MushafColors.page);
     final stroke = Paint()..style = PaintingStyle.stroke;
     canvas.drawPath(
       cartouche(0),
       stroke
         ..color = rose
-        ..strokeWidth = 1.2,
+        ..strokeWidth = 1.2 * u,
     );
     canvas.drawPath(
-      cartouche(3),
+      cartouche(3 * u),
       stroke
         ..color = rose
-        ..strokeWidth = 0.8,
+        ..strokeWidth = 0.8 * u,
     );
     canvas.drawRect(
-      rect.deflate(0.6),
+      rect.deflate(0.6 * u),
       stroke
         ..color = rose
-        ..strokeWidth = 1.2,
+        ..strokeWidth = 1.2 * u,
     );
     canvas.drawRect(
-      rect.deflate(2.5),
+      rect.deflate(2.5 * u),
       stroke
         ..color = gold
-        ..strokeWidth = 0.8,
+        ..strokeWidth = 0.8 * u,
     );
   }
 

@@ -67,7 +67,7 @@ const printScales = [
 ];
 
 /// The largest size of the notes printed.
-const maxPrintScale = 0.7;
+double maxPrintScale = 0.7;
 
 /// The largest of [printScales] that [fits], by halves: the sizes are
 /// tried a few at a time, not each, then two larger; the smallest where
@@ -105,13 +105,13 @@ const a4 = 297 / 210;
 /// [rgba] of [w] by [h] cut into A4 sheets, the last filled out with the
 /// paper's colour.
 List<(Uint8List, int)> a4Sheets(Uint8List rgba, int w, int h) {
-  final sh = (w * a4).round();
+  final sh = (w * printSheetRatio).round();
   final sheets = <(Uint8List, int)>[];
   for (var top = 0; top < h; top += sh) {
     final sheet = Uint8List(w * sh * 4);
     final rows = math.min(sh, h - top);
     sheet.setRange(0, rows * w * 4, rgba, top * w * 4);
-    const paper = MushafColors.printPaper;
+    final paper = MushafColors.printPaper;
     for (var i = rows * w * 4; i < sheet.length; i += 4) {
       sheet[i] = (paper.r * 255).round();
       sheet[i + 1] = (paper.g * 255).round();
@@ -126,7 +126,7 @@ List<(Uint8List, int)> a4Sheets(Uint8List rgba, int w, int h) {
 /// A sheet of [w] by [h] of the paper alone.
 Uint8List _blank(int w, int h) {
   final sheet = Uint8List(w * h * 4);
-  const paper = MushafColors.printPaper;
+  final paper = MushafColors.printPaper;
   for (var i = 0; i < sheet.length; i += 4) {
     sheet[i] = (paper.r * 255).round();
     sheet[i + 1] = (paper.g * 255).round();
@@ -149,7 +149,7 @@ Future<List<(Uint8List, int, int)>> sheetsOf(
   final size = boundary.size;
   // As OffsetLayer.toImage makes it: the size by the ratio, rounded up.
   final w = (size.width * pixelRatio).ceil();
-  final sh = (w * a4).round();
+  final sh = (w * printSheetRatio).round();
   final step = sh / pixelRatio;
   final sheets = <(Uint8List, int, int)>[];
   // Less than two points left over: within the sheet's rounding, no sheet

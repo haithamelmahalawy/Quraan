@@ -4581,6 +4581,37 @@ void _userFarsh(String id, List variants) {
     variants.insert(i < 0 ? variants.length : i, row);
   }
 
+  // «أَنَّ ٱلدِّينَ» (آل عمران ١٩): al-Kisa'i's fatha, «وَبَعْدُ وَأَنَّ الدِّينَ
+  // بِالْفَتْحِ رُفِّلَا» (548).
+  if (kisai.contains(id)) {
+    put([
+      3,
+      19,
+      0,
+      1,
+      'أَنَّ',
+      'f',
+      'بفتح الهمزة',
+      '',
+      {'source': 'shatibiyya_548'},
+    ]);
+  }
+  // «وَٱلۡخَٰمِسَةُ» (النور ٩) one row with every reader who reads it alike,
+  // Shu'bah's (the user, 2026-12-19).
+  if (at(24, 9, 0) case final v? when v[3] == 1) {
+    variants[variants.indexOf(v)] = [
+      24,
+      9,
+      0,
+      4,
+      'وَٱلۡخَٰمِسَةُ أَنَّ غَضَبَ ٱللَّهِ',
+      'f',
+      'بضم التاء في «والخامسة»',
+      '',
+      {'source': ashabSource, 'farshFrom': 'shubah'},
+    ];
+  }
+
   // «تُمَٰٓسُّوهُنَّ»: the madd over the dagger alif, the madd lazim.
   for (final v in variants.cast<List>()) {
     final letters = '${v[4]}'.replaceAll(RegExp('[ً-ٰٟۖ-ۭ]'), '');

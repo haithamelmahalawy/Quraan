@@ -90,6 +90,9 @@ void main() {
           if (v.length > 8 && (v[8] as Map).containsKey('marginText')) {
             continue;
           }
+          // One row with the readers who read the phrase alike, its word
+          // named («بضم التاء في «والخامسة»»، النور ٩; the user, 2026-12-19).
+          if ('${v[6]}'.contains('في «')) continue;
           if (sameAsHafs(own.first, first) || sameAsHafs(own.last, last)) {
             wrong.add('${v[0]}:${v[1]}:${v[2]}+$count ${v[4]}');
           }

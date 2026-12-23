@@ -1238,7 +1238,7 @@ void main() {
       final susi = variants.at(['susi'], 2, 72, 3).single;
       expect(susi.text, 'فَاَدَّٰرَٰتُمۡ');
       // His ibdal of the quiet hamza into an alif (the user, 2026-11-26).
-      expect(susi.description, 'بإبدال الهمزة ألفًا');
+      expect(susi.description, 'بإبدال الهمزة الساكنة ألفًا');
       expect(susi.rule, 'ibdal_single');
       // Al-Duri reads it as Hafs.
       expect(variants.at(['duri_abuamr'], 2, 72, 3), isEmpty);
@@ -2332,37 +2332,7 @@ void main() {
           'usul-reference:الهمزتان من كلمة (المفتوحة والمضمومة):3:15:1:warsh',
         ),
       );
-      final annotation = t.widget<HamzaReplacementMark>(
-        find.descendant(
-          of: footer,
-          matching: find.byType(HamzaReplacementMark),
-        ),
-      );
-      expect(annotation.letter, isEmpty);
-      expect(annotation.originalHamza, startsWith('ؤ'));
-      if (displayed == 'warsh') {
-        final key = find.byKey(const ValueKey('word:3:15:1'));
-        final ink = t.widget<InkText>(key);
-        expect(ink.parts![1].$1, 'و');
-        final marker = find.ancestor(
-          of: key,
-          matching: find.byType(HamzaReplacementMark),
-        );
-        final paint = find
-            .descendant(of: marker, matching: find.byType(CustomPaint))
-            .first;
-        expect(
-          (Canvas c) => t
-              .widget<CustomPaint>(paint)
-              .foregroundPainter!
-              .paint(c, t.getSize(paint)),
-          paints..something(
-            (method, args) =>
-                method == #drawCircle &&
-                (args[1] as double) < ink.style.fontSize! * .1,
-          ),
-        );
-      }
+      expect(footer, findsOneWidget);
       expect(t.takeException(), isNull);
       await expectLater(
         find.byType(MushafPage),

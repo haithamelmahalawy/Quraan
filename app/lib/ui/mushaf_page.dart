@@ -9,6 +9,7 @@ import 'package:flutter/rendering.dart';
 import '../data/arabic.dart';
 import '../data/audio_numbering.dart';
 import '../data/lin_hamz.dart';
+import '../data/manhaj.dart';
 import '../data/mutashabihat_repository.dart';
 import '../data/quran_repository.dart';
 import '../data/variant_repository.dart';
@@ -82,6 +83,19 @@ const _israilNote = 'ملحوظة: كلمة إسرائيل: لا ترقق راؤ
 const _imranNote = 'ملحوظة: كلمة عمران: لا ترقق راؤه لأنه اسم أعجمي';
 
 /// Hafs's «عِمۡرَٰنَ».
+/// Each word of the usul a row of its own, its evidence beside it (the
+/// print of al-Kisa'i, the user, 2026-12-20).
+bool usulRowPerWord = false;
+
+/// With [usulRowPerWord]: the words of an asl whose rows' bayts are the same
+/// told in one row, «و» between them (the user, 2026-12-23); the bayts of
+/// a row's readings, by [evidenceSignature].
+String? Function(List<Variant> readings)? usulEvidenceKey;
+
+/// The manhaj below the first pages; off where it is printed on a sheet of
+/// its own at the head of each volume (the user, 2026-12-21).
+bool manhajBelowPages = true;
+
 bool isImran(String word) => _lettersOf(word) == 'عمرن';
 
 /// Hafs's «إِسۡرَٰٓءِيلَ», with a letter before it or not.
@@ -396,8 +410,11 @@ List<HameshEntry> _ayahsTold(
   return entries;
 }
 
-/// A4's height by its width: the sheets a printed page is cut into.
-const _a4 = 297 / 210;
+/// The sheets a printed page is cut into, their height by their width: A4's,
+/// or the part of it inside the margins left blank for the binding (the
+/// user, 2026-12-21: 2 cm on the inner side, 1 cm on the others).
+double printSheetRatio = 297 / 210;
+double get _a4 => printSheetRatio;
 
 class _MushafPageState extends State<MushafPage>
     with SingleTickerProviderStateMixin {
@@ -692,7 +709,8 @@ class _MushafPageState extends State<MushafPage>
         final key =
             '${item.stopOnly}:'
             '${item.text.replaceAll(RegExp('[ۖ-ۜ]'), '')}:'
-            '${item.replacement}${told ? ':told' : ''}';
+            '${item.replacement}${told ? ':told' : ''}'
+            '${item.readings.any((v) => v.fathPreferred) ? ':fath' : ''}';
         var existing = group.items.putIfAbsent(key, () => item);
         // Another place of the word read by other readers: told apart, not
         // joined to it («إِنِّيَ» of الأنعام ١٤ for Nafi' and Abu Ja'far,
@@ -816,10 +834,12 @@ class _MushafPageState extends State<MushafPage>
     ], entries);
     // Printed small: the page half the sheet, the notes beside and below.
     final small = _printSmall;
-    final rail = notes.isEmpty
-        ? 0.0
-        : small
+    // Printed small: the page as large as on every other sheet, though
+    // nothing is beside it (الفاتحة، the user, 2026-12-20).
+    final rail = small
         ? size.width * 0.5
+        : notes.isEmpty
+        ? 0.0
         : (size.width * 0.20).clamp(60.0, 220.0);
     // Printed small on A4: the page shorter too, the room under it for the
     // usul side by side (the user, 2026-12-18).
@@ -853,6 +873,7 @@ class _MushafPageState extends State<MushafPage>
       packed: small,
       evidence: _printEvidence,
       mark: small ? const _PrintMark() : null,
+      intro: small && manhajBelowPages ? _manhajParts() : const [],
       usulParts: small
           ? (context, width, groups) => _UsulBox(
               groups: groups,
@@ -1846,6 +1867,12 @@ class _MushafPageState extends State<MushafPage>
       hidden: false,
       width: width / k,
       claims: _printEvidence ? _claims : null,
+      placeOf: (r) {
+        final at = widget.quran.ayah(r.surah, r.ayah).words;
+        return r.word < at.length
+            ? (at[r.word], at.skip(r.word + 1).toList())
+            : (words[v.word], words.skip(v.word + 1).toList());
+      },
     );
     return k == 1 ? evidence : _shrunk(evidence, width, k);
   }
@@ -1882,6 +1909,61 @@ class _MushafPageState extends State<MushafPage>
         setState(() => _split = fit);
       }
     });
+  }
+
+  /// The mushaf's manhaj of the riwaya shown, below its first pages when
+  /// printed (the user, 2026-12-19).
+  List<(Widget?, List<Widget>, Set<int>)> _manhajParts() {
+    final manhaj = manhajOf(
+      widget.settings.displayed,
+      widget.settings.selected,
+    );
+    final parts = manhajOnPage(manhaj, widget.page);
+    if (parts.isEmpty) return const [];
+    final scale = _noteScale * 1.45;
+    final ink = MushafColors.ink;
+    final head = Container(
+      color: const Color(0xFFE9DCC0),
+      padding: EdgeInsets.symmetric(horizontal: 6 * scale, vertical: 3 * scale),
+      child: Text(
+        widget.page == 1 ? manhaj!.$1 : '${manhaj!.$1} (تتمة)',
+        style: TextStyle(
+          fontSize: 11 * scale,
+          fontWeight: FontWeight.bold,
+          color: const Color(0xFF7A4B00),
+        ),
+      ),
+    );
+    return [
+      (
+        head,
+        [
+          for (final (title, words) in parts)
+            Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: 6 * scale,
+                vertical: 2 * scale,
+              ),
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: '$title: ',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF7A4B00),
+                      ),
+                    ),
+                    TextSpan(text: words),
+                  ],
+                ),
+                style: TextStyle(fontSize: 9 * scale, color: ink, height: 1.5),
+              ),
+            ),
+        ],
+        const <int>{},
+      ),
+    ];
   }
 
   Widget _flowingText(List<Ayah> ayahs, bool narrow) {
@@ -5012,7 +5094,8 @@ List<_UsulGroup> _usulNotes(
                     (v.usulWays.length > 1 ||
                         v.rule == 'tasheel_pair' ||
                         v.rule == 'tasheel_word')
-            ? v.usulWays
+            // Hisham's and Hamza's rawm with the madd one face to group by.
+            ? [for (final w in v.usulWays) rawmMaddShared(w)]
             : const <String>[];
         // A verified reader's two hamzas told only in the row's wording.
         final ways =
@@ -5063,7 +5146,11 @@ List<_UsulGroup> _usulNotes(
               : '${ayah.surah}:${ayah.number}:$w:${v.stopOnly || v.bandNote.startsWith(_susiWaslKhulf)}:$same:${v.hamzaReplacement}'
                     // Hafs told beside (أَخَذۡتُمۡ) an item of his own, not
                     // one with the merging reader's (أَخَذتُّمۡ).
-                    '${told ? ':told' : ''}',
+                    '${told ? ':told' : ''}'
+                    // Qalun's two faces of «ٱلتَّوۡرَىٰةَ» a row of his own,
+                    // not with Warsh's and Hamza's taqlil alone (the user,
+                    // 2026-12-20).
+                    '${v.fathPreferred ? ':fath' : ''}',
           () => _UsulItem(
             ayah,
             w,
@@ -6146,6 +6233,29 @@ List<_UsulItem> _placesApart(Iterable<_UsulItem> items) {
               ..riwayat.addAll(rows.map((v) => v.riwayaId))
               ..readings.addAll(rows)
               ..ways.addAll(i.ways),
+  ];
+}
+
+/// Qalun's two faces of «ٱلتَّوۡرَىٰةَ», the fath preferred: an item apart
+/// from the taqlil alone of Warsh and Hamza (the user, 2026-12-20).
+Iterable<_UsulItem> _fathApart(_UsulItem i) {
+  final fath = [
+    for (final v in i.readings)
+      if (v.fathPreferred && v.usulKind != toldBeside) v,
+  ];
+  if (fath.isEmpty || fath.length == i.readings.length) return [i];
+  _UsulItem part(List<Variant> rows) =>
+      _UsulItem(i.ayah, i.word, i.text, i.stopOnly, i.replacement)
+        ..spots.addAll(i.spots)
+        ..riwayat.addAll(rows.map((v) => v.riwayaId))
+        ..readings.addAll(rows)
+        ..ways.addAll(i.ways);
+  return [
+    part(fath),
+    part([
+      for (final v in i.readings)
+        if (!fath.contains(v)) v,
+    ]),
   ];
 }
 
@@ -7374,6 +7484,7 @@ class _SequentialMarginPage extends StatefulWidget {
     this.columns = 1,
     this.together,
     this.usulParts,
+    this.intro = const [],
     this.packed = false,
     this.evidence = false,
     this.mark,
@@ -7400,6 +7511,9 @@ class _SequentialMarginPage extends StatefulWidget {
     List<_UsulGroup> groups,
   )?
   usulParts;
+
+  /// Printed below the notes: the mushaf's manhaj, each part framed.
+  final List<(Widget?, List<Widget>, Set<int>)> intro;
   final String section;
 
   /// The notes below the page in so many columns side by side.
@@ -7418,6 +7532,22 @@ class _SequentialMarginPage extends StatefulWidget {
 
 class _SequentialMarginPageState extends State<_SequentialMarginPage> {
   Set<int>? _fit;
+
+  /// Printed: where the notes beside the page end, the flow below going on
+  /// from there in that column.
+  double? _besideEnd;
+
+  bool get _flowBeside =>
+      widget.usulParts != null && widget.packed && widget.columns == 2;
+
+  void _onBottom(double y) {
+    if (_besideEnd != null && (_besideEnd! - y).abs() < 0.5) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && (_besideEnd == null || (_besideEnd! - y).abs() >= 0.5)) {
+        setState(() => _besideEnd = y);
+      }
+    });
+  }
 
   /// The groups below in the right column, the rest in the left; for the
   /// groups named in [_sign], the taller column's height of each split
@@ -7450,7 +7580,7 @@ class _SequentialMarginPageState extends State<_SequentialMarginPage> {
 
   /// The notes not beside the page, in order, the first half in the right
   /// column and the rest in the left one.
-  Widget _below(Set<int> shown) {
+  Widget _below(Set<int> shown, {List<double>? starts}) {
     // Printed: all the farsh in their order, then the usul, down the right
     // column and on down the left, sheet after sheet (the user,
     // 2026-12-19: «اولا كتابة كل الفرش بالترتيب ثم نبدأ بالأصول»).
@@ -7466,7 +7596,9 @@ class _SequentialMarginPageState extends State<_SequentialMarginPage> {
       final groups = [for (final n in notes) ...?n.groups];
       return LayoutBuilder(
         builder: (context, box) {
-          const gap = 4.0;
+          // The two columns touching, a thick rule between them (the user,
+          // 2026-12-21: «الصاق الجدولين في المنتصف ببعض مع فاصل بينهما سميك»).
+          const gap = 1.0;
           final cols = widget.columns;
           final width = (box.maxWidth - gap * (cols - 1)) / cols;
           final usul = groups.isEmpty
@@ -7477,11 +7609,17 @@ class _SequentialMarginPageState extends State<_SequentialMarginPage> {
             parts: [
               for (final f in farsh) (null, [f], const <int>{}),
               ...usul,
+              ...widget.intro,
             ],
-            framed: [for (final _ in farsh) false, for (final _ in usul) true],
+            framed: [
+              for (final _ in farsh) false,
+              for (final _ in usul) true,
+              for (final _ in widget.intro) true,
+            ],
             gap: 2,
             columns: cols,
             columnGap: gap,
+            starts: cols == 2 ? starts : null,
           );
         },
       );
@@ -7648,6 +7786,67 @@ class _SequentialMarginPageState extends State<_SequentialMarginPage> {
   @override
   Widget build(BuildContext context) {
     final shown = _fit ?? {for (var i = 0; i < widget.notes.length; i++) i};
+    final more = shown.length < widget.notes.length || widget.intro.isNotEmpty;
+    // Printed in two columns: the flow from the page's top, the column
+    // beside it begun under the notes there (the user, 2026-12-19).
+    final beside = _besideEnd;
+    final flowUp =
+        widget.usulParts != null &&
+        widget.packed &&
+        widget.columns == 2 &&
+        beside != null &&
+        more;
+    final notesBox = SizedBox(
+      height: widget.height,
+      child: ClipRect(
+        key: ValueKey(
+          widget.right ? 'sequential-right-margin' : 'sequential-left-margin',
+        ),
+        child: CustomMultiChildLayout(
+          delegate: _SequentialNotesLayout(
+            widget.notes,
+            widget.tops,
+            shown,
+            _onFit,
+            widget.right,
+            widget.rail,
+            widget.packed,
+            _onBottom,
+            _flowBeside,
+          ),
+          children: [
+            LayoutId(id: 'page', child: widget.page),
+            if (widget.mark case final mark?) LayoutId(id: 'mark', child: mark),
+            for (final i in shown)
+              LayoutId(id: i, child: widget.notes[i].child),
+          ],
+        ),
+      ),
+    );
+    if (flowUp) {
+      final under = widget.height + 2;
+      final side = beside + 1;
+      return SingleChildScrollView(
+        key: const ValueKey('sequential-reader'),
+        primary: false,
+        physics: widget.zoomed ? const NeverScrollableScrollPhysics() : null,
+        child: (widget.capture ?? (c) => c)(
+          Stack(
+            children: [
+              notesBox,
+              Padding(
+                key: const ValueKey('sequential-bottom-notes'),
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: _below(
+                  shown,
+                  starts: widget.right ? [side, under] : [under, side],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return SingleChildScrollView(
       key: const ValueKey('sequential-reader'),
       primary: false,
@@ -7673,6 +7872,8 @@ class _SequentialMarginPageState extends State<_SequentialMarginPage> {
                     widget.right,
                     widget.rail,
                     widget.packed,
+                    _onBottom,
+                    _flowBeside,
                   ),
                   children: [
                     LayoutId(id: 'page', child: widget.page),
@@ -7684,7 +7885,7 @@ class _SequentialMarginPageState extends State<_SequentialMarginPage> {
                 ),
               ),
             ),
-            if (shown.length < widget.notes.length)
+            if (shown.length < widget.notes.length || widget.intro.isNotEmpty)
               Padding(
                 key: const ValueKey('sequential-bottom-notes'),
                 padding: EdgeInsets.all(widget.packed ? 2 : 6),
@@ -7751,6 +7952,9 @@ class _PrintSheets extends InheritedWidget {
 /// the next sheet, its part's head told again over it, each part framed on
 /// each sheet (the user, 2026-12-19: «تجنب ان يقسم من منتصف الكلمة»).
 /// Given a height, the last row drawn down to it.
+/// Temporary: the sheet flow's layout told on the console.
+bool debugSheetFlow = false;
+
 class _SheetFlow extends MultiChildRenderObjectWidget {
   _SheetFlow({
     required this.sheet,
@@ -7760,6 +7964,7 @@ class _SheetFlow extends MultiChildRenderObjectWidget {
     List<bool>? framed,
     this.columns = 1,
     this.columnGap = 4,
+    this.starts,
   }) : roles = [
          for (final (p, (head, rows, sticky)) in parts.indexed) ...[
            if (head != null) ...[(p, 0), (p, 1)],
@@ -7796,9 +8001,15 @@ class _SheetFlow extends MultiChildRenderObjectWidget {
   final int columns;
   final double columnGap;
 
+  /// Where each column begins on the first sheet: the one beside the page
+  /// under the farsh there, the other under the page (the user,
+  /// 2026-12-19: «يوجد مساحة كافية في الاسفل يمكن استغلالها»).
+  final List<double>? starts;
+
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderSheetFlow(sheet, roles, gap, framed, columns, columnGap);
+      _RenderSheetFlow(sheet, roles, gap, framed, columns, columnGap)
+        ..starts = starts;
 
   @override
   void updateRenderObject(BuildContext context, _RenderSheetFlow r) => r
@@ -7807,7 +8018,8 @@ class _SheetFlow extends MultiChildRenderObjectWidget {
     ..gap = gap
     ..framed = framed
     ..columns = columns
-    ..columnGap = columnGap;
+    ..columnGap = columnGap
+    ..starts = starts;
 }
 
 class _RenderSheetFlow extends RenderBox
@@ -7865,6 +8077,13 @@ class _RenderSheetFlow extends RenderBox
     markNeedsLayout();
   }
 
+  List<double>? _starts;
+  set starts(List<double>? v) {
+    if (listEquals(v, _starts)) return;
+    _starts = v;
+    markNeedsLayout();
+  }
+
   /// Where this was drawn in the picture last, and its sheets' height.
   double? _top, _high;
 
@@ -7898,11 +8117,30 @@ class _RenderSheetFlow extends RenderBox
     final paged = top != null && high != null && high >= 50;
     // The first cut below this one's top, in its terms.
     final cut1 = paged ? ((top / high).floor() + 1) * high - top : 0.0;
-    double regionTop(int s) =>
-        !paged || s == 0 ? 0 : cut1 + (s - 1) * high + margin;
+    final starts = _starts;
+    double startOf(int c) =>
+        starts == null || c >= starts.length ? 0 : starts[c];
+    double regionTop(int s, [int? c]) => s == 0
+        ? (c == null
+              ? (starts == null
+                    ? 0
+                    : starts.take(cols).fold(double.infinity, math.min))
+              : startOf(c))
+        : !paged
+        ? 0
+        : cut1 + (s - 1) * high + margin;
     double regionBottom(int s) =>
         !paged ? double.infinity : cut1 + s * high - margin;
     double xOf(int c) => w - cw - c * (cw + _columnGap);
+    // A column begun low on the first sheet, under the page or its notes,
+    // too short for [h] where a whole sheet's column is not: there it is
+    // moved on, not cut at the sheet's foot (the user, 2026-12-21: page 1's
+    // «الصراط» cut).
+    bool shortRegion(int s, int c, double h) =>
+        paged &&
+        s == 0 &&
+        regionBottom(0) - regionTop(0, c) < high - 2 * margin - 0.5 &&
+        h <= high - 2 * margin;
 
     // Laid out with the last sheet [last]'s columns cut at [cap]; false if
     // that leaves some for a sheet after it.
@@ -7914,7 +8152,7 @@ class _RenderSheetFlow extends RenderBox
         _frames.clear();
         _shown.clear();
       }
-      var (s, c, y) = (0, 0, 0.0);
+      var (s, c, y) = (0, 0, startOf(0));
       end = 0;
       var fits = true;
       double bottom() => s == last && cap != null
@@ -7928,7 +8166,7 @@ class _RenderSheetFlow extends RenderBox
           s++;
           if (last != null && s > last) fits = false;
         }
-        y = regionTop(s);
+        y = regionTop(s, c);
       }
 
       void put(RenderBox b, double at) {
@@ -7942,7 +8180,7 @@ class _RenderSheetFlow extends RenderBox
       var i = 0;
       while (i < kids.length) {
         final p = _roles[i].$1;
-        if (y > regionTop(s) + 0.5) y += _gap;
+        if (y > regionTop(s, c) + 0.5) y += _gap;
         final head = _roles[i].$2 == 0 ? kids[i] : null;
         final again = head == null ? null : kids[i + 1];
         if (head != null) i += 2;
@@ -7957,7 +8195,9 @@ class _RenderSheetFlow extends RenderBox
         if (head != null && i >= kids.length ||
             head != null && _roles[i].$1 != p) {
           // A head without rows.
-          if (y + head.size.height > bottom() && y > regionTop(s) + 0.5) {
+          if (y + head.size.height > bottom() &&
+              (y > regionTop(s, c) + 0.5 ||
+                  shortRegion(s, c, head.size.height))) {
             next();
           }
           from = y;
@@ -7973,7 +8213,8 @@ class _RenderSheetFlow extends RenderBox
           i++;
           final lead = rows == 0 && head != null ? head.size.height : 0.0;
           final h = lead + row.size.height + withNext;
-          if (y + h > bottom() + 0.01 && y > regionTop(s) + 0.5) {
+          if (y + h > bottom() + 0.01 &&
+              (y > regionTop(s, c) + 0.5 || shortRegion(s, c, h))) {
             if (rows > 0) close();
             next();
             from = y;
@@ -7984,6 +8225,15 @@ class _RenderSheetFlow extends RenderBox
               y += again.size.height;
             }
           }
+          // Still too tall for the short room it was moved to (the column
+          // under the page): on again, to a whole sheet's column.
+          while (rows == 0 &&
+              y + h > bottom() + 0.01 &&
+              shortRegion(s, c, h) &&
+              s == 0) {
+            next();
+            from = y;
+          }
           if (rows == 0 && head != null) {
             from = y;
             put(head, y);
@@ -7992,6 +8242,16 @@ class _RenderSheetFlow extends RenderBox
           put(row, y);
           y += row.size.height;
           rows++;
+          // The lowest of any column on the last sheet, not only where the
+          // part ended: a part begun in one column and ended higher in the
+          // next left the first one's foot uncounted, and the columns were
+          // evened short of it.
+          if (s > lastSheet) {
+            lastSheet = s;
+            end = y;
+          } else if (s == lastSheet && y > end) {
+            end = y;
+          }
         }
         close();
         if (s > lastSheet || s == lastSheet && y > end) {
@@ -8025,15 +8285,23 @@ class _RenderSheetFlow extends RenderBox
       cap = hi;
     }
     lastSheet = 0;
-    place(last: cols > 1 ? last : null, cap: cap, commit: true);
-    // On the last sheet the shorter columns drawn down to the tallest: their
-    // last row longer, empty below (the user, 2026-12-19).
-    if (cols > 1) {
-      final from = regionTop(last) - 0.5;
+    final okFinal = place(last: cols > 1 ? last : null, cap: cap, commit: true);
+    if (debugSheetFlow && cols > 1) {
+      debugPrint(
+        'flow top=$top high=$high cut1=$cut1 starts=$_starts last=$last cap=$cap fits=$okFinal end=$end lastSheet=$lastSheet',
+      );
+    }
+    // On each sheet the shorter columns drawn down to the tallest: their
+    // last row longer, empty below (the user, 2026-12-19; on every sheet,
+    // the one with the page too, 2026-12-21: «مع مراعاة تساوي الصفين في
+    // الأصول في الصفحة التي فيها صورة المصحف»).
+    int sheetOf(double dy) =>
+        !paged || dy < cut1 ? 0 : ((dy - cut1) / high).floor() + 1;
+    for (var sh = 0; cols > 1 && sh <= last; sh++) {
       final ends = <int, RenderBox>{};
       for (final c in _shown) {
         final d = c.parentData! as _EqualColumnsData;
-        if (d.offset.dy < from) continue;
+        if (sheetOf(d.offset.dy + 0.5) != sh) continue;
         final had = ends[d.column];
         if (had == null ||
             d.offset.dy + c.size.height >
@@ -8109,6 +8377,20 @@ class _RenderSheetFlow extends RenderBox
       ..color = MushafColors.gold;
     for (final f in _frames) {
       context.canvas.drawRect(f.shift(offset).deflate(0.5), pen);
+    }
+    // Between the columns, where a table is, a thick rule filling the gap.
+    if (_columns > 1 && _columnGap > 0) {
+      final rule = Paint()..color = MushafColors.gold;
+      final cw = (size.width - _columnGap * (_columns - 1)) / _columns;
+      for (final f in _frames) {
+        for (var c = 1; c < _columns; c++) {
+          final x = size.width - c * (cw + _columnGap);
+          context.canvas.drawRect(
+            Rect.fromLTRB(x, f.top, x + _columnGap, f.bottom).shift(offset),
+            rule,
+          );
+        }
+      }
     }
   }
 
@@ -8242,8 +8524,16 @@ class _SequentialNotesLayout extends MultiChildLayoutDelegate {
     this.onFit,
     this.right,
     this.rail,
-    this.packed,
-  );
+    this.packed, [
+    this.onBottom,
+    this.farshOnly = false,
+  ]);
+
+  /// Packed: only the farsh beside the page, the usul all in the flow.
+  final bool farshOnly;
+
+  /// Packed: where the notes beside the page end.
+  final ValueChanged<double>? onBottom;
   final List<_SequentialNote> notes;
   final List<double> tops;
   final Set<int> shown;
@@ -8270,11 +8560,19 @@ class _SequentialNotesLayout extends MultiChildLayoutDelegate {
       );
       positionChild('mark', Offset(right ? size.width - rail + 2 : 2, 1));
     }
+    // Printed, the notes beside the page close against it and the sheet's
+    // edge (the user, 2026-12-21: «ازالة الهامش في المنتصف بين صفحة
+    // المصحف والهامش»).
+    final packedInset = packed ? 2.0 : 0.0;
+    // And over the page's own blank edge, against its frame.
+    final overPage = packed ? 4.0 : 0.0;
     final heights = {
       for (final i in shown)
         i: layoutChild(
           i,
-          BoxConstraints(maxWidth: math.max(1.0, rail - 4)),
+          BoxConstraints(
+            maxWidth: math.max(1.0, rail - 4 + 2 * packedInset + overPage),
+          ),
         ).height,
     };
     final placed = <int, double>{};
@@ -8289,7 +8587,8 @@ class _SequentialNotesLayout extends MultiChildLayoutDelegate {
       var y = 26.0;
       final order = [
         ...(shown.where((i) => notes[i].farsh).toList()..sort()),
-        ...(shown.where((i) => !notes[i].farsh).toList()..sort()),
+        if (!farshOnly)
+          ...(shown.where((i) => !notes[i].farsh).toList()..sort()),
       ];
       for (final i in order) {
         if (y + heights[i]! > size.height - 4) break;
@@ -8300,12 +8599,15 @@ class _SequentialNotesLayout extends MultiChildLayoutDelegate {
         positionChild(
           i,
           Offset(
-            right ? size.width - rail + 2 : 2,
+            right
+                ? size.width - rail + 2 - packedInset - overPage
+                : 2 - packedInset,
             placed[i] ?? size.height + heights[i]!,
           ),
         );
       }
       onFit(placed.keys.toSet());
+      onBottom?.call(y);
       return;
     }
     // Each note's middle on the middle of its word's line.
@@ -9065,19 +9367,23 @@ class _UsulBox extends StatelessWidget {
     );
   }
 
-  Widget _gridWords(_UsulGroup g, List<_UsulItem> items) => Wrap(
-    crossAxisAlignment: WrapCrossAlignment.center,
-    children: [
-      for (final (n, (i, places)) in _together(items).indexed) ...[
-        if (n > 0)
-          Text(
-            '، ',
-            style: TextStyle(fontSize: 9 * scale, color: g.color),
-          ),
-        _item(g, i, named: false, places: places, inTable: true),
+  Widget _gridWords(_UsulGroup g, List<_UsulItem> items) {
+    final all = _together(items);
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        for (final (n, (i, places)) in all.indexed) ...[
+          if (n > 0)
+            Text(
+              // Told by their bayts: «و» before the last (the user, 2026-12-23).
+              usulEvidenceKey != null && n == all.length - 1 ? ' و ' : '، ',
+              style: TextStyle(fontSize: 9 * scale, color: g.color),
+            ),
+          _item(g, i, named: false, places: places, inTable: true),
+        ],
       ],
-    ],
-  );
+    );
+  }
 
   /// Where a reader's ayah ends, an end Hafs counts not counted by him.
   static String? _countWhere(List<_UsulItem> items) {
@@ -9319,7 +9625,7 @@ class _UsulBox extends StatelessWidget {
     for (final g in of) {
       // One word of one face, however each reader's text writes it.
       final places = <String, (_UsulItem, Set<String>)>{};
-      for (final i in _placesApart(g.items.values)) {
+      for (final i in _placesApart(g.items.values.expand(_fathApart))) {
         final place = places.putIfAbsent(
           // One word for all who share it, the madd of one reader's text too
           // (\u0635\u0644\u0629 \u0645\u064a\u0645 \u0627\u0644\u062c\u0645\u0639 before a hamza: \u0648\u0631\u0634\u060c \u0642\u0627\u0644\u0648\u0646\u060c \u0627\u0628\u0646 \u0643\u062b\u064a\u0631\u060c \u0623\u0628\u0648 \u062c\u0639\u0641\u0631 in
@@ -9327,6 +9633,7 @@ class _UsulBox extends StatelessWidget {
           '${(i.spots.toList()..sort()).join(',')}:${i.stopOnly}:'
           // Hafs told beside (facesTold) never one with the reader's face.
           '${i.readings.every((v) => v.usulKind == toldBeside)}:'
+          '${i.readings.any((v) => v.fathPreferred)}:'
           // Its letters and hamza: Warsh's «أَرۡجِهِۦ» never told under Ibn
           // Kathir's «أَرۡجِـٔۡهُۥ» (the user, 2026-12-03).
           // Under هاء الكناية alone: one ibdal of Warsh's «أَلَآ» and Ruways's
@@ -9371,7 +9678,9 @@ class _UsulBox extends StatelessWidget {
           ..sort((a, b) => _riwayaRank(a).compareTo(_riwayaRank(b)));
         // Told by its faces, or else by the wording of its row.
         // Numbered where there are several; one told as it is.
-        final told = i.readings.every((v) => v.usulKind == toldBeside)
+        final told =
+            i.readings.every((v) => v.usulKind == toldBeside) ||
+                i.readings.every((v) => v.fathPreferred)
             ? i.readings.first.description.replaceFirst(RegExp('^ب'), '')
             : _khalladSakt(g)
             ? 'بوجهين: السكت، وعدم السكت وهو المقدّم'
@@ -9387,16 +9696,33 @@ class _UsulBox extends StatelessWidget {
         // sakin after a kasra: his own in wasl only, all read it soft at the
         // stop (خَبِيرٞ بَصِيرٞ), these words a row of their own (the user,
         // 2026-12-01).
-        final faces =
-            g.label == 'ترقيق الراء' &&
-                told == 'ترقيق الراء' &&
-                endsInSoftRaa(i.text) &&
-                !_stilledRaa(i.text)
-            ? '$told وصلًا، أما وقفًا فيرققها جميع الرواة'
-            : told;
+        final faces = rawmMaddOf(
+          g.label == 'ترقيق الراء' &&
+                  told == 'ترقيق الراء' &&
+                  endsInSoftRaa(i.text) &&
+                  !_stilledRaa(i.text)
+              ? '$told وصلًا، أما وقفًا فيرققها جميع الرواة'
+              : told,
+          ordered,
+        );
+        // A word a row, or by its bayts: those alike in one row.
+        final bayts = usulRowPerWord && usulEvidenceKey != null
+            ? usulEvidenceKey!([
+                for (final v in [...i.readings, ...i.joined])
+                  if (readers.contains(v.riwayaId) &&
+                      v.riwayaId != hafsId &&
+                      v.rule != 'ayah_count')
+                    _ofAsl(v, g.label),
+              ])
+            : null;
+        final where = bayts != null && bayts.isNotEmpty
+            ? 'bayts $bayts:'
+            : usulRowPerWord
+            ? '${i.ayah.surah}:${i.ayah.number}:${i.word}:'
+            : '';
         byRow
             .putIfAbsent(
-              '${ordered.join(',')}:$faces:${_khalladSakt(g) ? i.readings.first.description : ''}',
+              '$where${ordered.join(',')}:$faces:${_khalladSakt(g) ? i.readings.first.description : ''}',
               () => ([], ordered, faces),
             )
             .$1
@@ -10069,7 +10395,8 @@ class _UsulBox extends StatelessWidget {
             style: TextStyle(fontSize: 9 * scale, color: g.color),
           ),
         // Qalun's ٱلتَّوۡرَىٰةَ: its two faces, the fath preferred.
-        for (final v in i.readings.where((v) => v.fathPreferred))
+        // In a table its faces in their own column.
+        for (final v in i.readings.where((v) => v.fathPreferred && !inTable))
           Text(
             ' (${v.description})',
             style: TextStyle(fontSize: 9 * scale, color: g.color),
@@ -10515,7 +10842,9 @@ class _EntryView extends StatelessWidget {
       ),
       onTap: () => onTap(e.ayah, e.word),
       child: (line ? _noteLine : (Widget w) => w)(
-        (below ? (Widget w) => _withAyah(e, reading * 1.4, w) : (Widget w) => w)(
+        (below
+            ? (Widget w) => _withAyah(e, reading * 1.4, w)
+            : (Widget w) => w)(
           LayoutBuilder(
             builder: (context, box) =>
                 box.maxWidth >= _tableMinWidth &&
@@ -11049,7 +11378,9 @@ class _EntryView extends StatelessWidget {
         for (final r in q.riwayat)
           for (final v in vs)
             if (v.riwayaId == r.id &&
-                told.add('${r.id}|${readingVariantKey(v, baseline: baseline, usulFree: true)}'))
+                told.add(
+                  '${r.id}|${readingVariantKey(v, baseline: baseline, usulFree: true)}',
+                ))
               (r, v),
       ];
       if (mine.isEmpty) continue;
@@ -11058,7 +11389,11 @@ class _EntryView extends StatelessWidget {
           mine.every(
             (m) =>
                 readingVariantKey(m.$2, baseline: baseline, usulFree: true) ==
-                    readingVariantKey(mine.first.$2, baseline: baseline, usulFree: true) &&
+                    readingVariantKey(
+                      mine.first.$2,
+                      baseline: baseline,
+                      usulFree: true,
+                    ) &&
                 // Al-Bazzi's two faces, Qunbul's one (لَأُقۡسِمُ): apart.
                 (_brief(m.$2).startsWith('بخلف') ||
                         _brief(mine.first.$2).startsWith('بخلف')
@@ -11497,6 +11832,12 @@ Widget? flashlightPanel({
               // (the user, 2026-12-10).
               hidden: settings.evidenceShow == EvidenceShow.farsh,
               width: width,
+              placeOf: (r) {
+                final at = quran.ayah(r.surah, r.ayah).words;
+                return r.word < at.length
+                    ? (at[r.word], at.skip(r.word + 1).toList())
+                    : (words[v.word], words.skip(v.word + 1).toList());
+              },
             );
           },
         ),
@@ -11724,9 +12065,15 @@ class _UsulEvidence extends StatefulWidget {
     required this.hidden,
     this.width,
     this.claims,
+    this.placeOf,
   });
 
   final double? width;
+
+  /// Each reading's own word and those after it, when the row tells several
+  /// words (إِحۡدَىٰهُمَا، ٱلۡأُخۡرَىٰ، وَأَدۡنَىٰٓ: each by its own bayt, the user,
+  /// 2026-12-20).
+  final (String, List<String>) Function(Variant)? placeOf;
 
   /// Printed: the page's bayts each once (see [ReadingEvidence.claims]).
   final EvidenceClaims? claims;
@@ -11780,6 +12127,7 @@ class _UsulEvidenceState extends State<_UsulEvidence> {
             fontSize: 13,
             width: widget.width,
             claims: widget.claims,
+            placeOf: widget.placeOf,
             owner: widget.key,
             printed: widget.claims != null,
           ),

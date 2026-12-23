@@ -252,6 +252,57 @@ class _ReadingReferencesState extends State<ReadingReferences> {
 /// farsh (the user, 2026-12-09).
 enum EvidenceRows { all, named, unnamed }
 
+/// Printed with each row's own bayts, never «راجع دليل» to another's, even
+/// on the same page (the user, 2026-12-23).
+bool evidenceEveryRow = false;
+
+/// The bayts shown under a row of [readings], and the words of each boxed:
+/// two rows of an asl alike in this one row (the user, 2026-12-23); null
+/// while the poems are not read yet.
+String? evidenceSignature(
+  List<Variant> readings,
+  (String, List<String>) Function(Variant) placeOf,
+  List<String> surahNames,
+) {
+  final data = ReadingEvidence._loaded;
+  if (data == null) {
+    ReadingEvidence._sources;
+    return null;
+  }
+  final (manzumat, book) = data;
+  final keys = <String>{};
+  for (final v in readings) {
+    final (word, after) = placeOf(v);
+    final r = manzumat.referenceOf(
+      v,
+      word,
+      v.surah,
+      surahNames,
+      entries: book.at(v.surah, v.ayah, v.word),
+    );
+    for (final poem in [r.poem, if (r.asl.isNotEmpty) Poem.durrah]) {
+      final of = [
+        if (poem == Poem.durrah) ...r.asl,
+        if (poem == r.poem)
+          for (final b in r.verses)
+            if (r.mention.contains(b.n)) b,
+      ];
+      for (final b in of) {
+        if (poem == Poem.durrah && _durrahAsl(b)) continue;
+        final ev = evidenceOf(
+          b,
+          word,
+          after: after,
+          evidence: manzumat.evidenceFor(poem, v, b.n, word),
+          description: v.shownDescription,
+        );
+        keys.add('${poem.name}:${b.n}:${ev.from}:${ev.words.join(' ')}');
+      }
+    }
+  }
+  return (keys.toList()..sort()).join('|');
+}
+
 class ReadingEvidence extends StatefulWidget {
   const ReadingEvidence({
     super.key,
@@ -1075,6 +1126,8 @@ class EvidenceClaims {
 
   /// [key] taken by [owner] if no other row has it; else that row's number.
   int? claim(String key, Object owner) {
+    // Each row its own bayts, those of the rows before it too.
+    if (evidenceEveryRow) key = '$key@$owner';
     (_cites[owner] ??= {}).add(key);
     final resolved = _resolvedOwners?[key];
     if (resolved != null && _placeOf(resolved) != null) {
@@ -1131,6 +1184,10 @@ class EvidenceClaims {
     final quietWas = {..._quiet};
     Set<String>? above;
     double? aboveSheet;
+    // Whether the row just above shows its bayts itself: the row after it
+    // points at them, «راجع دليل ٣» (فَنَظِرَةٌ under مَيۡسَرَةٖ's, the user,
+    // 2026-12-20); only the rows after that one are quiet.
+    var aboveOwns = false;
     for (final (owner, rank) in ranked) {
       if (showing != null) {
         if (showing.remove(owner)) numbers[owner] = numbers.length + 1;
@@ -1144,9 +1201,11 @@ class EvidenceClaims {
         owns = true;
       }
       if (owns) numbers[owner] = numbers.length + 1;
-      if (!owns &&
+      if (!evidenceEveryRow &&
+          !owns &&
           cites.isNotEmpty &&
           above != null &&
+          !aboveOwns &&
           aboveSheet == rank.first &&
           above.containsAll(cites)) {
         _quiet.add(owner);
@@ -1155,6 +1214,7 @@ class EvidenceClaims {
       }
       above = cites;
       aboveSheet = rank.first;
+      aboveOwns = owns;
     }
     // Those not drawn just now after the rest, in their old order.
     if (showing != null && showing.isNotEmpty) {

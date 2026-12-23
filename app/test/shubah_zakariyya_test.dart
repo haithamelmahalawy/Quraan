@@ -1,14 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qiraat_mushaf/data/variant_repository.dart';
-import 'package:qiraat_mushaf/ui/usul_labels.dart';
 
-/// Shu'bah's «زكرياء», its seven places: all in the usul, «الهمز المفرد» by
-/// its added hamza, one description, none in the hamesh (the user,
+/// Shu'bah's «زكرياء», its seven places: a farsh in the hamesh, never under
+/// «زيادة الهمزة» in the usul (the user, 2026-12-23; in the usul from
 /// 2026-11-13).
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('Shubah reads Zakariyya with the added hamza in the usul', () async {
+  test('Shubah reads Zakariyya with the added hamza as a farsh', () async {
     final variants = VariantRepository({'shubah'});
     await variants.ensureLoaded(['shubah']);
     final rows = variants
@@ -20,8 +19,7 @@ void main() {
       ['3:37:8', '3:37:12', '3:38:2', '6:85:0', '19:2:4', '19:7:0', '21:89:0'],
     );
     for (final v in rows) {
-      expect(v.isUsul, isTrue, reason: '${v.surah}:${v.ayah}');
-      expect(usulOf(v), ['الهمز المفرد (زيادة الهمزة)']);
+      expect(v.isUsul, isFalse, reason: '${v.surah}:${v.ayah}');
       expect(v.description, 'بزيادة الهمزة والمد');
     }
   });

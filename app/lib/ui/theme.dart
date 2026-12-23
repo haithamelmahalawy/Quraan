@@ -470,7 +470,9 @@ abstract final class MushafColors {
 
   /// The printed sheet's ground: a calm cream, not white (the user,
   /// 2026-12-18).
-  static const printPaper = Color(0xFFFBF4DE);
+  /// The printed sheet's paper: cream, or white where it is asked for (the
+  /// user, 2026-12-21).
+  static Color printPaper = const Color(0xFFFBF4DE);
   static Color get page => _p.page;
   static Color get ink => _p.ink;
   static Color get frame => _p.frame;

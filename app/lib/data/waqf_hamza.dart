@@ -130,7 +130,29 @@ const khalladSaktWays = ['السكت', 'عدم السكت، وهو المقدّ�
 /// The rawm's easing with the madd of a final hamza after an alif, for
 /// Hamza and Hisham each by his own length of the joined madd (Hamza's six,
 /// Hisham's less): one wording for both (the user, 2026-12-02).
-const rawmMaddOwn = 'تسهيلها بالروم مع المد (على مذهبه في مد المتصل)';
+/// Hisham and Hamza in one row: «على مذهب الراوي»; each alone by his own
+/// (السَّمَاءِ، يَشَاءُ, the user, 2026-12-20).
+const rawmMaddOwn =
+    'تسهيلها بالروم مع المد (على مذهب الراوي في المد المتصل: فلهشام التوسط، ولحمزة الإشباع)';
+const rawmMaddHisham =
+    'تسهيلها بالروم مع المد (على مذهب هشام في المد المتصل وهو التوسط)';
+const rawmMaddHamza =
+    'تسهيلها بالروم مع المد (على مذهب حمزة في المد المتصل وهو الإشباع)';
+
+/// A reader's own rawm with the madd as the shared one, to group by.
+String rawmMaddShared(String way) =>
+    way == rawmMaddHisham || way == rawmMaddHamza ? rawmMaddOwn : way;
+
+/// [told] of a row of [readers]: the shared rawm with the madd each one's
+/// own where he is alone.
+String rawmMaddOf(String told, Iterable<String> readers) {
+  if (!told.contains(rawmMaddOwn)) return told;
+  final hisham = readers.contains('hisham');
+  final hamza = readers.any((r) => r == 'khalaf_hamzah' || r == 'khallad');
+  if (hisham && !hamza) return told.replaceAll(rawmMaddOwn, rawmMaddHisham);
+  if (hamza && !hisham) return told.replaceAll(rawmMaddOwn, rawmMaddHamza);
+  return told;
+}
 
 /// A final hamza on a waw after an alif (أَبۡنَٰٓؤُاْ، ٱلۡعُلَمَٰٓؤُاْ،
 /// جَزَٰٓؤُاْ): its five faces of the qiyas, then its seven of the rasm, for

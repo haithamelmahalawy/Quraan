@@ -248,6 +248,13 @@ Map<int, List<Variant>> _index((String, String, String?, String?) input) {
     // Its farsh or added-hamza row only, not a sakt on it (هُزۡؤًۜا).
     final huzu =
         isHuzuwan(v[4] as String) && const {'', 'hamza_zaida'}.contains(rule);
+    // «زَكَرِيَّآءُ» wherever it comes, for every reader of its hamza: a farsh
+    // alone, never under «زيادة الهمزة» in the usul (the user, 2026-12-23).
+    final zakariyya =
+        const {'', 'hamza_zaida'}.contains(rule) &&
+        (v[4] as String)
+            .replaceAll(RegExp('[\u064B-\u065F\u0670\u06D6-\u06ED]'), '')
+            .contains('زكرياء');
     final variant = Variant(
       riwayaId: id,
       surah: v[0] as int,
@@ -274,7 +281,7 @@ Map<int, List<Variant>> _index((String, String, String?, String?) input) {
       ),
       kind: yaChapter
           ? VariantKind.usul
-          : huzu
+          : huzu || zakariyya
           ? VariantKind.farsh
           : VariantKind.fromCode(v[5] as String),
       description: huzu
@@ -284,7 +291,7 @@ Map<int, List<Variant>> _index((String, String, String?, String?) input) {
           : how,
       rule: yaChapter
           ? 'ya_idafa'
-          : huzu
+          : huzu || zakariyya
           ? ''
           : rule,
       bookWujuh: v.length > 8 ? (v[8] as Map)['wujuh'] as String? ?? '' : '',
