@@ -255,6 +255,15 @@ Map<int, List<Variant>> _index((String, String, String?, String?) input) {
         (v[4] as String)
             .replaceAll(RegExp('[\u064B-\u065F\u0670\u06D6-\u06ED]'), '')
             .contains('زكرياء');
+    // «ٱلنَّبِيٓءُ، ٱلنَّبِيٓـِٔينَ، ٱلنُّبُوٓءَةَ» wherever they come, for every
+    // reader of the hamza: a farsh alone «بإثبات الهمزة مع المد المتصل», never
+    // under «زيادة الهمزة» in the usul; Qalun's stop alone (الأحزاب ٥٠، ٥٣)
+    // keeps its wording (the user, 2026-12-24).
+    final nabiyy =
+        rule == 'hamza_zaida' &&
+        (isNabiyyHamz(v[4] as String) ||
+            how.startsWith('وقفًا فقط') &&
+                (v[4] as String).contains('نَّبِيِّ'));
     final variant = Variant(
       riwayaId: id,
       surah: v[0] as int,
@@ -281,17 +290,19 @@ Map<int, List<Variant>> _index((String, String, String?, String?) input) {
       ),
       kind: yaChapter
           ? VariantKind.usul
-          : huzu || zakariyya
+          : huzu || zakariyya || nabiyy
           ? VariantKind.farsh
           : VariantKind.fromCode(v[5] as String),
       description: huzu
           ? RegExp('^هُز[ْۡ]').hasMatch(v[4] as String)
                 ? 'بإسكان الزاي وبالهمز'
                 : 'بالهمز'
+          : nabiyy && !how.startsWith('وقفًا فقط')
+          ? 'بإثبات الهمزة مع المد المتصل'
           : how,
       rule: yaChapter
           ? 'ya_idafa'
-          : huzu || zakariyya
+          : huzu || zakariyya || nabiyy
           ? ''
           : rule,
       bookWujuh: v.length > 8 ? (v[8] as Map)['wujuh'] as String? ?? '' : '',

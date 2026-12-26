@@ -1312,6 +1312,11 @@ void _verifiedWording(List variants, AshabSources sources) {
     // «غَيۡرِهِۦ» (الأعراف ٧٣): the silah told by the rasm, as «وَنِصۡفِهِۦ»
     // (the user, 2026-12-07); worded as the word's other places.
     if (v[6] == 'بكسر الراء وكسر الهاء والياء') v[6] = 'بكسر الراء والهاء';
+    // «وَلَا يَأۡمُرَكُمۡ» (آل عمران ٨٠): «برفع الراء», as Nafi' and Ibn Kathir
+    // (the user, 2026-12-25).
+    if (v[0] == 3 && v[1] == 80 && v[2] == 1 && v[6] == 'بضم الراء') {
+      v[6] = 'برفع الراء';
+    }
     // Two faces or a khulf are the reader's own (يبصط، بصطة، ويتقه).
     if (RegExp('وجه|خلف').hasMatch(v[6] as String)) continue;
     final own = norm(v[4] as String);
@@ -3807,7 +3812,15 @@ void _finishRows(
           65, 3, 13, 1, 'بَٰلِغٌ', 'f', 'بتنوين الغين بالضم', '', ?meta, //
         ])
         ..insert(i + 1, <dynamic>[
-          65, 3, 14, 1, 'أَمۡرَهُۥۚ', 'f', 'بفتح الراء وضم الهاء', '', ?meta,
+          65,
+          3,
+          14,
+          1,
+          'أَمۡرَهُۥۚ',
+          'f',
+          'بفتح الراء وضم الهاء',
+          '',
+          ?meta,
         ]);
     }
   }

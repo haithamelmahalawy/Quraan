@@ -2960,7 +2960,7 @@ void main() {
   });
 
   test(
-    'Nafi\'s hamza of «النبيء» and without it in «الصابئين»: usul',
+    'Nafi\'s hamza of «النبيء» a farsh, without it in «الصابئين» usul',
     () async {
       final quran = await QuranRepository.load();
       final variants = await VariantRepository.discover();
@@ -2973,16 +2973,14 @@ void main() {
       for (final id in ['qalun', 'warsh']) {
         final nabiyyin = variants
             .at([id], 2, 61, 51)
-            .where((v) => v.rule == 'hamza_zaida')
+            .where((v) => !v.isUsul)
             .single;
-        expect(nabiyyin.isUsul, isTrue, reason: id);
-        expect(nabiyyin.inHamesh, isFalse, reason: id);
-        expect(nabiyyin.description, isNot(contains('والمد')), reason: id);
+        // A farsh only (the user, 2026-12-24).
+        expect(nabiyyin.inHamesh, isTrue, reason: id);
         expect(
           nabiyyin.description,
-          id == 'warsh'
-              ? 'بحذف الياء المشددة وإضافة همزة بعد الياء الساكنة مع ياء مدية بعد الهمزة مع ثلاثة البدل'
-              : 'بحذف الياء المشددة وإضافة همزة بعد الياء الساكنة مع ياء مدية بعد الهمزة',
+          'بإثبات الهمزة مع المد المتصل',
+          reason: id,
         );
         // Its small ya after the hamza, apart from it.
         expect(nabiyyin.text, matches(RegExp('ـ[ِٕ]+ـۧ')), reason: id);
@@ -2991,12 +2989,6 @@ void main() {
               .referenceOf(nabiyyin, quran.ayah(2, 61).words[51], 2, surahs)
               .mention,
           {458},
-        );
-        // No farsh of the book beside it.
-        expect(
-          variants.at([id], 2, 61, 51).where((v) => v.inHamesh),
-          isEmpty,
-          reason: id,
         );
       }
       for (final id in ['qalun', 'warsh', 'ibn_wardan', 'ibn_jammaz']) {

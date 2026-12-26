@@ -300,7 +300,9 @@ void main() {
         const ['bazzi'],
         const [],
       );
-      expect(singular.map((v) => v.riwayaId), ['bazzi']);
+      // Nafi's hamza is a farsh (the user, 2026-12-24): no note of another
+      // body beside its farsh row.
+      expect(singular, isEmpty);
     },
   );
 
@@ -369,7 +371,6 @@ void main() {
     await t.pump();
     for (final face in [
       'إثبات الألف وهمزة مسهلة',
-      'إثبات الألف وهمزة محققة بعدها',
       'حذف الألف مع تحقيق الهمزة',
     ]) {
       expect(

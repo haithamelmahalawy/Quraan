@@ -721,3 +721,14 @@ String warshTaqlil(String text) => text.replaceAllMapped(
   ),
   (m) => m[2] != null ? '${m[1]}${m[2]}$imalaSign' : taqlilSign,
 );
+
+/// Nafi''s «ٱلنَّبِيٓءُ، ٱلنَّبِيٓـِٔينَ، نَبِيٓـٔٗا، ٱلنُّبُوٓءَةَ» with the hamza:
+/// the ya or waw of its madd before it, not «لَنُبَوِّئَنَّهُمۡ، أُنَبِّئُكُم».
+bool isNabiyyHamz(String text) => RegExp(
+  'نب[يےوى]\u0653[ءئؤ\u0654\u0655]',
+).hasMatch(
+  text.replaceAll(
+    RegExp('[\u064B-\u0652\u0656-\u065F\u0670\u06D6-\u06ED\u0640]'),
+    '',
+  ),
+);

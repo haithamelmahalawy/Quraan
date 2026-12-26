@@ -87,10 +87,9 @@ void main() {
             'ibn_wardan',
             'bazzi',
           ], const []);
-          expect({for (final v in notes) v.riwayaId}, {'ibn_wardan', 'bazzi'});
-          for (final v in notes) {
-            expect(v.text, isNot(contains('ء')));
-          }
+          // Nafi's hamza is a farsh (the user, 2026-12-24): told in the
+          // farsh rows, no note of another body beside them.
+          expect(notes, isEmpty);
         },
       );
 

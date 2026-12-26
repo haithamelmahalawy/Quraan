@@ -390,7 +390,16 @@ void main() {
         for (final id in ['qalun', 'ibn_wardan', 'ibn_jammaz']) {
           expect(told(id), 'بإثبات الألف وهمزة مسهلة');
         }
-        expect(told('bazzi'), 'بإثبات الألف وهمزة محققة بعدها');
+        // al-Bazzi reads as Hafs: no row (the user, 2026-12-25).
+        expect(
+          where(
+            'bazzi',
+            s,
+            a,
+            0,
+          ).where((v) => v.length > 7 && v[7] == 'ha_antum'),
+          isEmpty,
+        );
         expect(told('qunbul'), 'بحذف الألف مع تحقيق الهمزة');
       }
     });

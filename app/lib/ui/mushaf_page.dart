@@ -6512,8 +6512,9 @@ bool _bySusiIbdal(Variant duri, Variant susi) {
       seatless(duri.text) == seatless(susi.text);
 }
 
-/// The readers who change a still hamza: al-Susi and Abu Ja'far.
-const _ibdalReaders = {'susi', 'ibn_wardan', 'ibn_jammaz'};
+/// The readers who change a still hamza: Warsh (its fa, «يَامُرُكُمۡ», the user,
+/// 2026-12-25), al-Susi and Abu Ja'far.
+const _ibdalReaders = {'warsh', 'susi', 'ibn_wardan', 'ibn_jammaz'};
 
 /// A farsh read alike, al-Susi's or Abu Ja'far's word with the hamza
 /// changed (نُؤۡتِهۡ، نُوتِهۡ؛ دَأۡبٗا، دَابٗا): one line, the hamza's word,
@@ -6540,7 +6541,7 @@ List<Variant> _abuAmrIbdal(List<Variant> rows) {
         !v.isUsul &&
         v.word == changed.word &&
         v.count == changed.count &&
-        v.text == changed.text &&
+        (v.text == changed.text || _bySusiIbdal(base, v)) &&
         v.description == changed.description;
     final who = {
       for (final v in rows)
@@ -6553,7 +6554,11 @@ List<Variant> _abuAmrIbdal(List<Variant> rows) {
         : who.contains('ibn_jammaz')
         ? 'لابن جماز'
         : null;
-    final names = [?abuJafar, if (who.contains('susi')) 'للسوسي'];
+    final names = [
+      if (who.contains('warsh')) 'لورش',
+      ?abuJafar,
+      if (who.contains('susi')) 'للسوسي',
+    ];
     // «والإبدال للسوسي» (the user, 2026-12-07).
     final told = '${base.description}، والإبدال ${names.join(' و')}';
     Variant as(Variant v) => Variant(
@@ -6578,7 +6583,9 @@ List<Variant> _abuAmrIbdal(List<Variant> rows) {
             !v.isUsul &&
             v.word == base.word &&
             v.count == base.count &&
-            v.text == base.text &&
+            // The silah of the mim told in the usul: Qalun and Ibn Kathir
+            // with al-Kisa'i (يَأۡمُرُكُمُۥ، يَأۡمُرُكُمۡ؛ آل عمران ٨٠).
+            withoutFarshUsul(v.text) == withoutFarshUsul(base.text) &&
             v.description == base.description;
     return _abuAmrIbdal([for (final v in rows) alike(v) ? as(v) : v]);
   }
@@ -11318,6 +11325,21 @@ class _EntryView extends StatelessWidget {
       // A farsh read alike but for the silah of the ha (نَنكُسۡهُ، ولابن كثير
       // بالصلة): one line, the silah told of its readers.
       final bare = withoutHaSilah(text);
+      // Read alike but for a hamza changed into its letter (Warsh's and Abu
+      // Ja'far's «يُوَدِّهِۦ»، آل عمران ٧٥): one line, «ولورش بإبدال الهمزة»
+      // (the user, 2026-12-25).
+      String unIbdal(String t) => withoutHaSilah(t)
+          .replaceAll('\u06EC', '')
+          .replaceAll('ؤ', 'و')
+          .replaceAll('ئ', 'ي')
+          // The shadda before its vowel or after it, alike.
+          .replaceAllMapped(
+            RegExp('([\u064B-\u0650])\u0651'),
+            (m) => '\u0651${m[1]}',
+          );
+      bool hamzaOnly(_Reading g) =>
+          withoutHaSilah(g.text) != bare && unIbdal(g.text) == unIbdal(text);
+      final hamzas = RegExp('[ؤئ]');
       // Two faces by khulf (al-Bazzi's لَأُقۡسِمُ) are not the one of another.
       bool sameFaces(_Reading g) =>
           !(g.description.startsWith('بخلف') || _brief(v).startsWith('بخلف')) ||
@@ -11329,15 +11351,16 @@ class _EntryView extends StatelessWidget {
                 (g) =>
                     !g.imala &&
                     !v.isImala &&
-                    g.font == font &&
+                    (g.font == font || hamzaOnly(g)) &&
                     g.text != text &&
-                    withoutHaSilah(g.text) == bare &&
+                    (withoutHaSilah(g.text) == bare || hamzaOnly(g)) &&
                     // Two faces of one riwaya, the silah one of them, apart
                     // from Hafs's (al-Duri's «يَرۡضَهُۥ», الزمر ٧, the user,
                     // 2026-12-07).
                     !g.description.startsWith('بوجهين') &&
                     !_brief(v).startsWith('بوجهين') &&
-                    (g.description.isEmpty ||
+                    (hamzaOnly(g) ||
+                        g.description.isEmpty ||
                         _brief(v).isEmpty ||
                         g.description == _brief(v)),
               )
@@ -11361,6 +11384,12 @@ class _EntryView extends StatelessWidget {
       // wording of another read alike (لَآ تَّنَاصَرُونَ «بتشديد التاء»).
       if (group.description.isEmpty) group.description = _brief(v);
       group.names.add((name, color));
+      if (same != null &&
+          hamzaOnly(same) &&
+          hamzas.allMatches(text).length <
+              hamzas.allMatches(same.text).length) {
+        group.ibdal.add(name);
+      }
       group.variants.add(v);
       byRiwaya[v.riwayaId] = group;
       if (bare != text) {
@@ -11459,6 +11488,14 @@ class _EntryView extends StatelessWidget {
         'و${[for (final n in g.silah) n.startsWith('ال') ? 'ل${n.substring(1)}' : 'ل$n'].join(' و')} بالصلة',
       ].join('، ');
     }
+    // The hamza changed into its letter, told of its readers.
+    for (final g in out) {
+      if (g.ibdal.isEmpty) continue;
+      g.description = [
+        if (g.description.isNotEmpty) g.description,
+        'و${[for (final n in g.ibdal) 'ل${_genitive(n)}'].join(' و')} بإبدال الهمزة',
+      ].join('، ');
+    }
     // The notes on their readers' lines, once for a line of two riwayat
     // (أبو عمرو); a reader without a line here keeps his note apart.
     final told = <_Reading>{};
@@ -11519,6 +11556,9 @@ class _Reading {
   /// and whether one reads it without.
   final silah = <String>[];
   var withoutSilah = false;
+
+  /// Who of [names] reads its hamza changed into its letter (يُوَدِّهِۦ).
+  final ibdal = <String>[];
 
   /// Read with imala: shown as the word with the imala sign, in green.
   final bool imala;

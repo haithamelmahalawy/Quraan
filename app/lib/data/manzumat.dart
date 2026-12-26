@@ -644,7 +644,8 @@ class Manzumat {
     // A word whose Durrah bayts the user named alone: no other Durrah bayt
     // found by its letters (قَالَ ٱعۡلَمۡ, «وَأَعْلَمُ فُزْ» (82) only, not 62 or
     // 78 where «اعْلَمْ» is a word of the poem; the user, 2026-12-16).
-    final only = _durrahOnlyAt['${reading.surah}:${reading.ayah}:${reading.word}'];
+    final only =
+        _durrahOnlyAt['${reading.surah}:${reading.ayah}:${reading.word}'];
     if (only != null && Poem.of(reading.riwayaId) == Poem.durrah) {
       found = (
         poem: found.poem,
@@ -1208,6 +1209,9 @@ class Manzumat {
   static const _durrahOnlyAt = {
     '2:259:60': {82},
     '2:279:3': {83},
+    // «وَلَا يَأۡمُرَكُمۡ»: «بَارِئْ بَابَ يَأْمُرْ أَتِمَّ حُمْ» alone (the user, 2026-12-25).
+    '3:80:1': {66},
+    '3:83:13': {63, 88},
   };
 
   static const _durrahBesideSevenAt = {
@@ -1226,7 +1230,7 @@ class Manzumat {
     // «وَيَقۡتُلُونَ» the second (آل عمران ٢١): «وَفُزْ يَقْتُلُوا» (86) (the
     // user, 2026-12-20).
     '3:21:9': {86},
-// «تُرۡجَعُونَ» (البقرة ٢٨١): «وَيُرْجَعُ كَيْفَ جَا / إِذَا كَانَ لِلأُخْرَى فَسَمِّ حُلًى
+    // «تُرۡجَعُونَ» (البقرة ٢٨١): «وَيُرْجَعُ كَيْفَ جَا / إِذَا كَانَ لِلأُخْرَى فَسَمِّ حُلًى
     // حَلَا» (63) (the user, 2026-12-16).
     '2:281:2': {63},
     // «فَرِهَٰنٞ» (البقرة ٢٨٣): «رِهَانٌ حِمًى» (84) (the user, 2026-12-16).
@@ -1260,6 +1264,11 @@ class Manzumat {
     // «فَأَزَلَّهُمَا»: «أَزَلَّ فَشَا» (the user, 2026-12-08).
     '2:36:0': {65},
     '3:39:7': {86},
+    // «لَمَآ» (آل عمران ٨١): «افْتَحْ لِمَا فُلَا» (the user, 2026-12-25).
+    '3:81:5': {87},
+    // «يَرۡجِعُونَ» (آل عمران ٨٣): «وَقُلْ يُرْجَعُونَ حُمْ» and «وَيُرْجَعُ كَيْفَ جَا
+    // ... حُلًى حَلَا» (the user, 2026-12-25).
+    '3:83:13': {63, 88},
     '4:11:40': {94},
     '4:11:46': {94},
     '28:59:8': {94},
@@ -1390,14 +1399,28 @@ class Manzumat {
     int? surah,
     int? ayah,
   }) =>
-      // Abu 'Amr's «وَجَٰعِلُ ٱلَّيۡلِ» (الأنعام ٩٦): «وَجَاعِلُ اقْصُرْ وَفَتْحُ
-      // الْكَسْرِ وَالرَّفْعِ ثُمِّلَا وَعَنْهُمْ بِنَصْبِ اللَّيْلِ» (655-656) (the
-      // user, 2026-11-29).
-      poem == Poem.shatibiyya &&
-          surah == 6 &&
-          ayah == 96 &&
-          (b.n == 655 || b.n == 656) &&
-          const {'duri_abuamr', 'susi'}.contains(riwayaId)
+      // Ibn 'Amir's «كُن فَيَكُونَ»: of «وَفي آلِ عِمْرَانٍ في الاُولَى وَمَرْيَمٍ
+      // / وَفِي الطَّوْلِ عَنْهُ ...» (477) its place's words alone (the user,
+      // 2026-12-24).
+      poem == Poem.shatibiyya && b.n == 477 && const {3, 19, 40}.contains(surah)
+      ? (
+          n: b.n,
+          chapter: b.chapter,
+          sadr: switch (surah) {
+            3 => 'وَفي آلِ عِمْرَانٍ في الاُولَى',
+            19 => 'وَمَرْيَمٍ',
+            _ => 'وَفِي الطَّوْلِ عَنْهُ',
+          },
+          ajz: '',
+        )
+      : // Abu 'Amr's «وَجَٰعِلُ ٱلَّيۡلِ» (الأنعام ٩٦): «وَجَاعِلُ اقْصُرْ وَفَتْحُ
+        // الْكَسْرِ وَالرَّفْعِ ثُمِّلَا وَعَنْهُمْ بِنَصْبِ اللَّيْلِ» (655-656) (the
+        // user, 2026-11-29).
+        poem == Poem.shatibiyya &&
+            surah == 6 &&
+            ayah == 96 &&
+            (b.n == 655 || b.n == 656) &&
+            const {'duri_abuamr', 'susi'}.contains(riwayaId)
       ? b.n == 655
             ? (n: b.n, chapter: b.chapter, sadr: 'وَجَا', ajz: b.ajz)
             : (
@@ -2667,6 +2690,17 @@ class Manzumat {
         RegExp(r'^[وف]?لعلي$').hasMatch(skeleton(hafs))) {
       return {390, 398};
     }
+    // Nafi''s «ٱلنَّبِيٓءُ، ٱلنَّبِيٓـِٔينَ، ٱلنُّبُوٓءَةَ» a farsh, its evidence the
+    // usul's: «وَجَمْعاً وَفَرْداً فِي النَّبِيءِ» (458), the Durrah's 35 beside it
+    // (the user, 2026-12-24).
+    if (poem == Poem.shatibiyya &&
+        const {'qalun', 'warsh'}.contains(v.riwayaId) &&
+        v.rule.isEmpty &&
+        (isNabiyyHamz(v.text) ||
+            v.description.startsWith('وقفًا فقط') &&
+                v.text.contains('نَّبِيِّ'))) {
+      return {458};
+    }
     // Nafi''s «أَنۢبِئَآءَ» a farsh: «وَجَمْعاً وَفَرْداً فِي النَّبِيءِ» (458)
     // (the user, 2026-12-10).
     if (poem == Poem.shatibiyya &&
@@ -2881,8 +2915,11 @@ class Manzumat {
     // (the user, 2026-12-09).
     if (poem == Poem.shatibiyya &&
         !v.isUsul &&
-        RegExp(r'^[وف]?([يت]ا?مر(كم|هم)|يشعركم)$')
+        RegExp(r'^[وف]?ا?([يت]ا?مر(كم|هم)|يشعركم)$')
             .hasMatch(_letters(hafs.split(' ').first))) {
+      // «وَلَا يَأۡمُرَكُمۡ، أَيَأۡمُرُكُم» (آل عمران ٨٠): «وَرَفْعُ وَلاَ يَأْمُرْكُمُو
+      // رُوحُهُ سَماَ» before them (the user, 2026-12-25).
+      if (v.surah == 3 && v.ayah == 80) return {564, 453, 454, 455};
       return {453, 454, 455};
     }
     // Abu 'Amr's «يَنصُرۡكُمۡ» (آل عمران ١٦٠، الملك ٢٠): «وَإِسْكَانُ بَارِئْكُمْ ...»
@@ -4404,6 +4441,22 @@ class Manzumat {
         (at == '40:26:14' || at == '40:26:17')) {
       return {199};
     }
+    // Ibn 'Amir's «كُن فَيَكُونَ» (آل عمران ٤٧، مريم ٣٥، غافر ٦٨): «وَكُنْ
+    // فَيَكُونُ النَّصْبُ في الرَّفْعِ كُفِّلَا» (476) with its place of 477,
+    // «وَفي آلِ عِمْرَانٍ في الاُولَى» ([citedPart]; the user, 2026-12-24).
+    if (poem == Poem.shatibiyya &&
+        !v.isUsul &&
+        const {'3:47:22', '19:35:15', '40:68:11'}.contains(at) &&
+        v.description == 'بنصب النون') {
+      return {476, 477};
+    }
+    // «لَمَآ ءَاتَيۡتُكُم» (آل عمران ٨١): «وَبِالتَّاءِ آتَيْناَ مَعَ الضَّمِّ خُوِّلَا ۝
+    // وَكَسْرُ لِماَ فِيهِ» (564، 565) for both words (the user, 2026-12-25).
+    if (poem == Poem.shatibiyya &&
+        !v.isUsul &&
+        const {'3:81:5', '3:81:6'}.contains(at)) {
+      return {564, 565};
+    }
     // «كُن فَيَكُونَ» (النحل ٤٠، يس ٨٢) with the nasb: «وَكُنْ فَيَكُونُ النَّصْبُ»
     // (476) with «وَفي النَّحْلِ مَعْ يس بِالْعَطْفِ نَصْبُهُ» (478), not the second
     // alone (the user, 2026-11-16).
@@ -4615,6 +4668,11 @@ class Manzumat {
     }
     if (poem == Poem.durrah && (at == '84:12:0' || at == '85:22:2')) {
       return {230};
+    }
+    // «وَيُعَلِّمُهُ» (آل عمران ٤٨) with the ya: «بِرَفْعٍ نُفَرِّقْ يَاءُ نَرْفَعُ مَنْ
+    // نَشَاءُ يُوْسُفَ نَسْلُكْهُ نُعَلِّمُهُ حَلَا» (the user, 2026-12-25).
+    if (poem == Poem.durrah && at == '3:48:0' && !v.isUsul) {
+      return {85};
     }
     // «نُذۡرًا» (المرسلات ٦): «وَفي سُبْلَنَا فِي الضَّمِّ الاِسْكَانُ حُصِّلَا ... / وَنُذْرًا
     // صِحَابُهُمْ حَمَوْهُ»; the Durrah: «وَالْعُسْرُ وَالْيُسْرُ أُثْقِلَا / ... وَنُذْرًا».

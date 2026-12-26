@@ -330,9 +330,7 @@ void main() {
       ('qalun', 14, 15, 3),
       // «يَامُرُكُمُۥ»: his ibdal, told by no rule of its own.
       ('ibn_jammaz', 93, 21, null),
-      // «ٱلنَّبِيٓـِٕـۧنَ»: Qalun's added hamza against al-Bazzi.
-      ('qalun', 61, 51, null),
-      ('bazzi', 61, 51, null),
+      // «ٱلنَّبِيٓـِٕـۧنَ» is a farsh now (the user, 2026-12-24), in its colour.
     ]) {
       await page(t, shown, number: n ?? quran.ayah(2, a).page, selected: ashab);
       final ink = t.widget<InkText>(word(2, a, w));
