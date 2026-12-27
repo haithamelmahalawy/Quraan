@@ -679,7 +679,9 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Text(
-                  widget.byPoem
+                  // Printed: «ش» and «د», not the poems' names (the user,
+                  // 2026-12-27).
+                  widget.byPoem || widget.printed
                       ? '${poem == Poem.durrah ? 'د' : 'ش'} $numbers: '
                       : '${poem.nameAr} $numbers: ',
                   style: TextStyle(
@@ -757,7 +759,8 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
                     ),
                   ),
                 ),
-                if (explanation != null)
+                // Printed: no icons, the bayt alone (the user, 2026-12-27).
+                if (explanation != null && !widget.printed)
                   // Small, the rows close together (the user, 2026-12-08).
                   IconButton(
                     key: const ValueKey('lamp-evidence-explain'),
@@ -780,29 +783,30 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
                   ),
                 // The bayt in its poem, the one before and after it: an eye
                 // struck through till opened (the user, 2026-12-14).
-                IconButton(
-                  key: const ValueKey('lamp-evidence-context'),
-                  tooltip: _context.containsKey(key)
-                      ? 'إخفاء'
-                      : 'عرض في ${poem.nameAr}',
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  constraints: const BoxConstraints(),
-                  style: const ButtonStyle(
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                if (!widget.printed)
+                  IconButton(
+                    key: const ValueKey('lamp-evidence-context'),
+                    tooltip: _context.containsKey(key)
+                        ? 'إخفاء'
+                        : 'عرض في ${poem.nameAr}',
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    constraints: const BoxConstraints(),
+                    style: const ButtonStyle(
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    onPressed: () => setState(
+                      () => _context.containsKey(key)
+                          ? _context.remove(key)
+                          : _context[key] = bayt.n,
+                    ),
+                    icon: Icon(
+                      _context.containsKey(key)
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                      color: MushafColors.green,
+                      size: 17,
+                    ),
                   ),
-                  onPressed: () => setState(
-                    () => _context.containsKey(key)
-                        ? _context.remove(key)
-                        : _context[key] = bayt.n,
-                  ),
-                  icon: Icon(
-                    _context.containsKey(key)
-                        ? Icons.visibility_outlined
-                        : Icons.visibility_off_outlined,
-                    color: MushafColors.green,
-                    size: 17,
-                  ),
-                ),
               ],
             ),
             if (_context[key] case final center?)
@@ -886,7 +890,11 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
         // user, 2026-12-14).
         return Padding(
           key: const ValueKey('lamp-evidence-by-poem'),
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+          // Printed: the bayts close together (the user, 2026-12-27).
+          padding: EdgeInsets.symmetric(
+            horizontal: 4,
+            vertical: widget.printed ? 1 : 3,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
@@ -894,7 +902,9 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
               for (final (i, g) in groups.indexed) ...[
                 if (i > 0)
                   SizedBox(
-                    height: g.first.$1 == groups[i - 1].first.$1 ? 3 : 10,
+                    height: g.first.$1 == groups[i - 1].first.$1
+                        ? (widget.printed ? 1 : 3)
+                        : (widget.printed ? 3 : 10),
                   ),
                 row(g),
               ],
@@ -1057,12 +1067,13 @@ Widget _labelled(int? number, Set<int> refs, double size, Widget body) {
             border: Border.all(color: MushafColors.green, width: 1),
             borderRadius: BorderRadius.circular(6),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
+          // The number beside the bayts, not a line over them (the user,
+          // 2026-12-27).
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Align(
-                alignment: AlignmentDirectional.centerStart,
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 4),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                   decoration: BoxDecoration(
@@ -1079,7 +1090,7 @@ Widget _labelled(int? number, Set<int> refs, double size, Widget body) {
                   ),
                 ),
               ),
-              body,
+              Expanded(child: body),
             ],
           ),
         ),

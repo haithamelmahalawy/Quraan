@@ -900,12 +900,8 @@ Map<String, int> buildAbuAmrUsul(
       r[6] = 'بوجهين: إسكان $letter، وهو المقدّم؛ أو $ikhtilas';
       (r[8] as Map)['ways'] = ['إسكان $letter، وهو المقدّم', ikhtilas];
     }
-    // «بَارِئِكُمۡ» (البقرة ٥٤، معًا): al-Duri leans the alif after the ba, told
-    // under the imala beside his farsh (the user, 2026-11-26).
-    for (final w in words) {
-      if (_bare(w.t) != 'بارئكم') continue;
-      put(row(w.s, w.a, w.w, 1, '', 'u', 'بإمالة الألف', ''));
-    }
+    // «بَارِئِكُمۡ» (البقرة ٥٤، معًا): no imala for al-Duri (the user,
+    // 2026-12-27: «ليس لها امالة للدوري عن ابو عمرو»).
   } else {
     // Al-Susi's iskan of these words is their farsh, al-Duri's first face;
     // his ibdal (يَامُرۡكُمۡ) told with it, drawn as the farsh's (the user,
@@ -1008,6 +1004,20 @@ Map<String, int> buildAbuAmrUsul(
         r[5] == 'f' &&
         r[6] == 'بفتح الألف' &&
         plain(r[4]) == plain(index[_key(r[0], r[1], r[2])]?.t),
+  );
+  // A farsh drawn as Hafs's word, letter and vowel (وَبِٱلَّذِيٓ، آل عمران
+  // ١٨٣: «بتشديد اللام وفتح اللام»): nothing to tell (the user, 2026-12-27:
+  // «ليس بها شئ … يرجي رسمها كحفص وازالة الوصف»).
+  String same(Object? t) => '${t ?? ''}'
+      .replaceAll('ٱ', 'ا')
+      .replaceAll('ۡ', 'ْ')
+      .replaceAll(RegExp('[\u0653\u06D6-\u06DC]'), '');
+  rows.removeWhere(
+    (r) =>
+        r[5] == 'f' &&
+        r[3] == 1 &&
+        '${r[4]}'.isNotEmpty &&
+        same(r[4]) == same(index[_key(r[0], r[1], r[2])]?.t),
   );
   // So its «بإثبات الألف» on a silent alif of the Soosi rasm (لَإِاْلَى،
   // لَأَاْنتُمۡ): read as Hafs.
@@ -1141,6 +1151,49 @@ Map<String, int> buildAbuAmrUsul(
         row(s, a + 1, 0, 1, '', 'u', 'بالإدغام الكبير وصلاً', 'idgham_kabir', {
           ...context,
           'noBand': true,
+        }),
+      );
+    }
+  }
+
+  // «تَقُولُ لِلۡمُؤۡمِنِينَ» (آل عمران ١٢٤) and «تَقُولُ لِلَّذِيٓ» (الأحزاب ٣٧):
+  // the lam into the lam, the source silent; so the like the user named
+  // (فَصَّلَ لَكُم، وَهُوَ وَلِيُّهُم، ذِكۡرُ رَحۡمَتِ، وَتَحۡسَبُونَهُۥ هَيِّنٗا، ءَاثَٰرِ
+  // رَحۡمَتِ، يَحۡزُنكَ كُفۡرُهُۥٓ، not «ٱلَّذِينَ نَتَقَبَّلُ», his «يُتَقَبَّلُ» a ya; the user,
+  // 2026-12-27). The source's farsh on the first word (فُصِّل، وَهۡو، أَثَر،
+  // وَتَحۡسِبُونَه) cut its last vowel for the idgham: given back as
+  // al-Duri's.
+  if (susi) {
+    for (final (s, a, w) in const [
+      (3, 124, 1),
+      (33, 37, 1),
+      (6, 119, 10),
+      (6, 127, 5),
+      (19, 2, 0),
+      (24, 15, 10),
+      (30, 50, 2),
+      (31, 23, 3),
+    ]) {
+      if (rows.any(
+        (r) =>
+            r[7] == 'idgham_kabir' && _key(r[0], r[1], r[2]) == _key(s, a, w),
+      )) {
+        continue;
+      }
+      final one = index[_key(s, a, w)]!, two = index[_key(s, a, w + 1)]!;
+      for (final r in rows) {
+        if (r[5] != 'f' || _key(r[0], r[1], r[2]) != _key(s, a, w)) continue;
+        final vowel = RegExp(r'[\u064B-\u0650\u0670\u06E5]+$')
+            .firstMatch(one.t.replaceAll(RegExp('[\u06D6-\u06DC]'), ''))
+            ?.group(0);
+        if (vowel != null && !'${r[4]}'.endsWith(vowel)) {
+          r[4] = '${r[4]}$vowel';
+        }
+        r[6] = '${r[6]}'.replaceFirst('بإسكان الهاء وكسر السين', 'بكسر السين');
+      }
+      put(
+        row(s, a, w, 2, '', 'u', 'بالإدغام الكبير وصلاً', 'idgham_kabir', {
+          'context': '${one.t} ${two.t}',
         }),
       );
     }

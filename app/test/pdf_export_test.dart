@@ -360,7 +360,7 @@ void main() {
   // (the user, 2026-12-18).
   testWidgets('a long page taken sheet by sheet', (t) async {
     const width = 100.0;
-    const sheet = width * a4;
+    final sheet = width * printSheetRatio;
     final key = GlobalKey();
     await t.pumpWidget(
       Directionality(
@@ -392,7 +392,7 @@ void main() {
     expect(sheets, hasLength(4));
     for (final (bytes, w, h) in sheets) {
       expect(w, 200);
-      expect(h, (200 * a4).round());
+      expect(h, (200 * printSheetRatio).round());
       expect(bytes.length, w * h * 4);
     }
     // The middle of each sheet: its own stripe, not a zoomed corner.

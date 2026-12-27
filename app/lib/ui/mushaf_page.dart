@@ -106,9 +106,13 @@ bool isIsrail(String word) =>
 String _lettersOf(String word) =>
     word.replaceAll(RegExp('[^ء-ي]'), '').replaceAll('ى', 'ي');
 
-String _chapterTitle(String label) => label == 'مد البدل'
-    ? 'مد البدل (تثليث البدل "القصر - التوسط - الإشباع")'
-    : label;
+/// The chapter's name as shown: «إدغام الكبير» without the article (the
+/// user, 2026-12-27).
+String _chapterTitle(String label) => switch (label) {
+  'مد البدل' => 'مد البدل (تثليث البدل "القصر - التوسط - الإشباع")',
+  'الإدغام الكبير' => 'إدغام الكبير',
+  _ => label,
+};
 
 const _ashabSilah = {'qalun', 'bazzi', 'qunbul', 'ibn_wardan', 'ibn_jammaz'};
 
@@ -235,6 +239,7 @@ class MushafPage extends StatefulWidget {
     this.captureKey,
     this.printStyle = PrintStyle.full,
     this.printScale,
+    this.printUsulBoost = 1,
     this.printColumns,
     this.onZoomChanged,
     this.onEdgeTurn,
@@ -293,6 +298,10 @@ class MushafPage extends StatefulWidget {
   /// Printed small: the notes' size, smaller the more they are, so the page
   /// fits one A4 sheet (the user, 2026-12-18).
   final double? printScale;
+
+  /// Printed small: the usul and their bayts this many times larger, the
+  /// last sheet's room filled (the user, 2026-12-27).
+  final double printUsulBoost;
 
   /// Printed small: the notes below the page in this many columns, one
   /// where they fit the sheets so, two only where one runs past them (the
@@ -410,10 +419,10 @@ List<HameshEntry> _ayahsTold(
   return entries;
 }
 
-/// The sheets a printed page is cut into, their height by their width: A4's,
-/// or the part of it inside the margins left blank for the binding (the
-/// user, 2026-12-21: 2 cm on the inner side, 1 cm on the others).
-double printSheetRatio = 297 / 210;
+/// The sheets a printed page is cut into, their height by their width: the
+/// part of A4 inside a blank margin of 1 cm on every edge (the user,
+/// 2026-12-27: «1 سم هامش … علي مستوي كل الحواف»).
+double printSheetRatio = 27.7 / 19;
 double get _a4 => printSheetRatio;
 
 class _MushafPageState extends State<MushafPage>
@@ -834,6 +843,12 @@ class _MushafPageState extends State<MushafPage>
     ], entries);
     // Printed small: the page half the sheet, the notes beside and below.
     final small = _printSmall;
+    // The ten printed: the page always on the sheet's right, a left page too
+    // (the user, 2026-12-27: «اجعلها ايضا دائما تاتي في يمين الصفحة»).
+    // ([right]: a right page, its notes on the outer, right side.)
+    final right =
+        !(small && widget.settings.selected.length > 6) &&
+        widget.quran.isRightPage(widget.page);
     // Printed small: the page as large as on every other sheet, though
     // nothing is beside it (الفاتحة، the user, 2026-12-20).
     final rail = small
@@ -844,10 +859,7 @@ class _MushafPageState extends State<MushafPage>
     // Printed small on A4: the page shorter too, the room under it for the
     // usul side by side (the user, 2026-12-18).
     final height = small ? size.height * 0.5 : size.height;
-    _reportHeaderMiddle(
-      (size.width - rail) / 2 +
-          (widget.quran.isRightPage(widget.page) ? 0 : rail),
-    );
+    _reportHeaderMiddle((size.width - rail) / 2 + (right ? 0 : rail));
     final textHeight = math.max(
       1.0,
       height -
@@ -864,7 +876,7 @@ class _MushafPageState extends State<MushafPage>
         textHeight / lines.fold(0, (n, l) => n + l.span),
         26 + OrnamentFrame.insetOf(_opening),
       ),
-      right: widget.quran.isRightPage(widget.page),
+      right: right,
       rail: rail,
       height: height,
       zoomed: _zoomed,
@@ -879,7 +891,7 @@ class _MushafPageState extends State<MushafPage>
               groups: groups,
               onTap: _openUsulReference,
               // A little larger than the evidence (the user, 2026-12-19).
-              scale: _noteScale * 1.45,
+              scale: _noteScale * 1.6 * widget.printUsulBoost,
               fill: true,
               grid: true,
               evidence: _printEvidence ? _usulEvidenceOf : null,
@@ -931,7 +943,7 @@ class _MushafPageState extends State<MushafPage>
                   basmala: _basmala,
                   hafsScale: _pageQcf ? hafsInPrint : 1,
                   partitionBand: OrnamentFrame.sideInset(true, _opening),
-                  partitionRight: widget.quran.isRightPage(widget.page),
+                  partitionRight: right,
                   wordMarker: _nativeNumbering ? _wordMarker : null,
                   wordGap: _wordGap,
                   height: textHeight,
@@ -999,6 +1011,7 @@ class _MushafPageState extends State<MushafPage>
     widget.showHamesh,
     widget.printStyle,
     widget.printScale,
+    widget.printUsulBoost,
   ].join('|');
 
   /// A large, continuously scrolling print. Fixed side margins follow
@@ -1777,6 +1790,7 @@ class _MushafPageState extends State<MushafPage>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.page != widget.page ||
         oldWidget.printScale != widget.printScale ||
+        oldWidget.printUsulBoost != widget.printUsulBoost ||
         oldWidget.printStyle != widget.printStyle) {
       _claims.clear();
       _ordering = 0;
@@ -1851,7 +1865,7 @@ class _MushafPageState extends State<MushafPage>
     if (v.word >= words.length) return null;
     // Printed small: drawn wider and shrunk to its cell, its bayts as small
     // as the rest.
-    final k = _printSmall ? _evidenceShrink : 1.0;
+    final k = _printSmall ? _evidenceShrink * widget.printUsulBoost : 1.0;
     final key = ValueKey(
       'print-usul-evidence:${v.surah}:${v.ayah}:${v.word}:'
       '${v.shownDescription}',
@@ -1874,16 +1888,28 @@ class _MushafPageState extends State<MushafPage>
             : (words[v.word], words.skip(v.word + 1).toList());
       },
     );
-    return k == 1 ? evidence : _shrunk(evidence, width, k);
+    // A short bayt drawn larger, across its cell (the user, 2026-12-27).
+    // No larger than the bayts of the largest size (the user, 2026-12-27:
+    // «وضع حد اقصي لحجم الخط»).
+    final grow = (_evidenceMost / k).clamp(1.0, 1.6);
+    return k == 1 ? evidence : _shrunk(evidence, width, k, grow: grow);
   }
 
   /// The evidence printed small, by the notes' size.
   double get _evidenceShrink => _noteScale * 0.7;
 
+  /// The most the usul's bayts grow to: a little over the largest size's.
+  static const _evidenceMost = 0.7 * 0.7 * 1.15;
+
   /// [child] laid out [k] times as narrow as wide, [width], and shrunk to it.
-  static Widget _shrunk(Widget child, double width, double k) => SizedBox(
+  static Widget _shrunk(
+    Widget child,
+    double width,
+    double k, {
+    double grow = 1,
+  }) => SizedBox(
     width: width,
-    child: _Shrunk(k, child: child),
+    child: _Shrunk(k, grow: grow, child: child),
   );
 
   /// Scrolls down to the usul of the page.
@@ -7941,6 +7967,228 @@ class _PrintMark extends StatelessWidget {
   );
 }
 
+/// A table's row printed as [wide], or as [stacked] where [wide] is taller
+/// than two lines of [probe] (the user, 2026-12-27).
+class _FitRow extends MultiChildRenderObjectWidget {
+  _FitRow({
+    required Widget wide,
+    required Widget stacked,
+    required Widget probe,
+  }) : super(children: [wide, stacked, probe]);
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderFitRow();
+}
+
+class _RenderFitRow extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, MultiChildLayoutParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, MultiChildLayoutParentData> {
+  /// Told one part under another.
+  bool stacked = false;
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! MultiChildLayoutParentData) {
+      child.parentData = MultiChildLayoutParentData();
+    }
+  }
+
+  RenderBox get _shown => stacked ? childAfter(firstChild!)! : firstChild!;
+
+  @override
+  void performLayout() {
+    final wide = firstChild!;
+    final tall = childAfter(wide)!;
+    final probe = childAfter(tall)!;
+    // Drawn down to the foot of its column (a tight height): as it was.
+    // Every child laid out, the one not drawn too: one left out keeps a
+    // stale layout that the framework trips over when it is taken away.
+    final loose = BoxConstraints(maxWidth: constraints.maxWidth);
+    if (constraints.hasTightHeight) {
+      (stacked ? tall : wide).layout(constraints, parentUsesSize: true);
+      (stacked ? wide : tall).layout(loose, parentUsesSize: true);
+      probe.layout(loose, parentUsesSize: true);
+      size = constraints.constrain(_shown.size);
+      return;
+    }
+    probe.layout(loose, parentUsesSize: true);
+    wide.layout(constraints, parentUsesSize: true);
+    final pad = _cellPadding.vertical;
+    final line = probe.size.height - pad;
+    stacked = wide.size.height > pad + 2 * line + 1.5;
+    tall.layout(stacked ? constraints : loose, parentUsesSize: true);
+    size = constraints.constrain(_shown.size);
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      context.paintChild(_shown, offset);
+
+  // Only the one drawn: the other may not be laid out.
+  @override
+  void visitChildrenForSemantics(RenderObjectVisitor visitor) =>
+      visitor(_shown);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      _shown.hitTest(result, position: position);
+
+  @override
+  void applyPaintTransform(RenderBox child, Matrix4 transform) {}
+}
+
+/// Each reader's name kept on one line, «أبو جعفر» never cut between two
+/// (the user, 2026-12-27): its spaces unbreaking, those after «،» not.
+String _wholeNames(String names) =>
+    names.replaceAllMapped(RegExp('(?<!،) '), (_) => '\u00A0');
+
+/// Cells side by side, right to left, their widths found for the lowest
+/// line: each as narrow as that height lets it be, what is left shared by
+/// [flex] (the user, 2026-12-27).
+class _FitCells extends MultiChildRenderObjectWidget {
+  const _FitCells({required this.flex, required super.children});
+
+  final List<int> flex;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderFitCells(flex);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderFitCells r) =>
+      r.flex = flex;
+}
+
+class _RenderFitCells extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, MultiChildLayoutParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, MultiChildLayoutParentData> {
+  _RenderFitCells(this._flex);
+
+  List<int> _flex;
+  set flex(List<int> v) {
+    if (listEquals(v, _flex)) return;
+    _flex = v;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! MultiChildLayoutParentData) {
+      child.parentData = MultiChildLayoutParentData();
+    }
+  }
+
+  /// The widths for [w] across.
+  List<double> _widths(List<RenderBox> kids, double w) {
+    final n = kids.length;
+    final flex = [for (var i = 0; i < n; i++) i < _flex.length ? _flex[i] : 1];
+    final all = flex.fold(0, (a, b) => a + b);
+    List<double> share(List<double> base) {
+      final left = w - base.fold(0.0, (a, b) => a + b);
+      return [for (var i = 0; i < n; i++) base[i] + left * flex[i] / all];
+    }
+
+    final natural = [
+      for (final k in kids) k.getMaxIntrinsicWidth(double.infinity) + 0.5,
+    ];
+    if (natural.fold(0.0, (a, b) => a + b) <= w) return share(natural);
+    final least = [
+      // A hair over: at its exact width a word may still break.
+      for (final k in kids) k.getMinIntrinsicWidth(double.infinity) + 0.5,
+    ];
+    double high(int i, double width) => kids[i].getMaxIntrinsicHeight(width);
+    // The narrowest [i] may be and stay within [h]; none if not even on
+    // one line.
+    double narrowest(int i, double h) {
+      if (high(i, natural[i]) > h + 0.01) return double.infinity;
+      var lo = least[i], hi = natural[i];
+      if (high(i, lo) <= h + 0.01) return lo;
+      for (var k = 0; k < 14; k++) {
+        final mid = (lo + hi) / 2;
+        if (high(i, mid) <= h + 0.01) {
+          hi = mid;
+        } else {
+          lo = mid;
+        }
+      }
+      return hi;
+    }
+
+    final byFlex = share(List.filled(n, 0));
+    var lo = [for (var i = 0; i < n; i++) high(i, natural[i])]
+        .fold(0.0, math.max);
+    var hi = [for (var i = 0; i < n; i++) high(i, byFlex[i])]
+        .fold(0.0, math.max);
+    List<double>? best;
+    double sum(List<double> ws) => ws.fold(0.0, (a, b) => a + b);
+    final atHi = [for (var i = 0; i < n; i++) narrowest(i, hi)];
+    if (sum(atHi) > w) return byFlex;
+    best = atHi;
+    for (var k = 0; k < 14 && hi - lo > 0.5; k++) {
+      final mid = (lo + hi) / 2;
+      final ws = [for (var i = 0; i < n; i++) narrowest(i, mid)];
+      if (sum(ws) <= w) {
+        best = ws;
+        hi = mid;
+      } else {
+        lo = mid;
+      }
+    }
+    return share(best!);
+  }
+
+  @override
+  void performLayout() {
+    final kids = getChildrenAsList();
+    final w = constraints.maxWidth;
+    final widths = _widths(kids, w);
+    var h = 0.0;
+    for (final (i, k) in kids.indexed) {
+      k.layout(BoxConstraints.tightFor(width: widths[i]), parentUsesSize: true);
+      h = math.max(h, k.size.height);
+    }
+    h = math.max(h, constraints.minHeight);
+    // Right to left, each down to the line's foot.
+    var x = w;
+    for (final (i, k) in kids.indexed) {
+      k.layout(
+        BoxConstraints.tightFor(width: widths[i], height: h),
+        parentUsesSize: true,
+      );
+      x -= widths[i];
+      (k.parentData! as MultiChildLayoutParentData).offset = Offset(x, 0);
+    }
+    size = constraints.constrain(Size(w, h));
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      defaultPaint(context, offset);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
+}
+
+/// A part's head drawn beside its rows in a [_SheetFlow], one cell down
+/// them, [share] of the width, on [color] (the user, 2026-12-27).
+class _SideHead extends StatelessWidget {
+  const _SideHead({
+    required this.share,
+    required this.color,
+    required this.child,
+  });
+
+  final double share;
+  final Color color;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => child;
+}
+
 /// Printed: the picture [sheet] is cut into A4 sheets, its width across.
 class _PrintSheets extends InheritedWidget {
   const _PrintSheets({required this.sheet, required super.child});
@@ -7980,6 +8228,10 @@ class _SheetFlow extends MultiChildRenderObjectWidget {
          ],
        ],
        framed = framed ?? [for (final _ in parts) frame],
+       sides = [
+         for (final (head, _, _) in parts)
+           head is _SideHead ? (head.share, head.color) : null,
+       ],
        super(
          children: [
            for (final (head, rows, _) in parts) ...[
@@ -8001,6 +8253,11 @@ class _SheetFlow extends MultiChildRenderObjectWidget {
   /// Each part framed or not.
   final List<bool> framed;
 
+  /// Each part's head in a column of its own beside its rows, one cell down
+  /// them on each sheet (its share of the width and its colour), or over
+  /// them (null) (the user, 2026-12-27).
+  final List<(double, Color)?> sides;
+
   /// Side by side, right to left: the right one filled down to the
   /// sheet's foot, then the left, then the next sheet's; on the last
   /// sheet the columns of even height (the user, 2026-12-19: «يرجي
@@ -8016,7 +8273,8 @@ class _SheetFlow extends MultiChildRenderObjectWidget {
   @override
   RenderObject createRenderObject(BuildContext context) =>
       _RenderSheetFlow(sheet, roles, gap, framed, columns, columnGap)
-        ..starts = starts;
+        ..starts = starts
+        ..sides = sides;
 
   @override
   void updateRenderObject(BuildContext context, _RenderSheetFlow r) => r
@@ -8026,7 +8284,8 @@ class _SheetFlow extends MultiChildRenderObjectWidget {
     ..framed = framed
     ..columns = columns
     ..columnGap = columnGap
-    ..starts = starts;
+    ..starts = starts
+    ..sides = sides;
 }
 
 class _RenderSheetFlow extends RenderBox
@@ -8091,6 +8350,22 @@ class _RenderSheetFlow extends RenderBox
     markNeedsLayout();
   }
 
+  List<(double, Color)?> _sides = const [];
+  set sides(List<(double, Color)?> v) {
+    if (listEquals(v, _sides)) return;
+    _sides = v;
+    markNeedsLayout();
+  }
+
+  /// A part's head beside its rows: each cell of it, the head drawn in it.
+  final _sideCells = <(Rect, Color, RenderBox)>[];
+
+  /// A part's head over its rows, where it was a side one: its colour.
+  final _headFills = <(Rect, Color)>[];
+
+  /// Where each part begins in its column: (column, top).
+  final _partTops = <(int, double)>[];
+
   /// Where this was drawn in the picture last, and its sheets' height.
   double? _top, _high;
 
@@ -8116,9 +8391,52 @@ class _RenderSheetFlow extends RenderBox
     final cols = math.max(1, _columns);
     final cw = (w - _columnGap * (cols - 1)) / cols;
     final kids = getChildrenAsList();
-    for (final c in kids) {
-      c.layout(BoxConstraints.tightFor(width: cw), parentUsesSize: true);
+    // A part with a row told one part under another: its head over its
+    // rows, across, not beside them (the user, 2026-12-27).
+    final across = <int>{};
+    // The head's cell no narrower than its longest word, never a word cut
+    // over two lines (the user, 2026-12-27).
+    final wider = <int, double>{};
+    for (final (k, c) in kids.indexed) {
+      final (p, role) = _roles[k];
+      if (role != 0 || p >= _sides.length || _sides[p] == null) continue;
+      final least = (c.getMinIntrinsicWidth(double.infinity) + 0.5) / cw;
+      wider[p] = math.min(0.4, math.max(_sides[p]!.$1, least));
     }
+    (double, Color)? sideOf(int p) {
+      if (p >= _sides.length || across.contains(p)) return null;
+      final side = _sides[p];
+      return side == null ? null : (wider[p] ?? side.$1, side.$2);
+    }
+
+    void layoutAll() {
+      for (final (k, c) in kids.indexed) {
+        final (p, role) = _roles[k];
+        final side = sideOf(p);
+        c.layout(
+          side == null
+              ? BoxConstraints.tightFor(width: cw)
+              : role < 2
+              // The head in its column, as tall as its words.
+              ? BoxConstraints(maxWidth: cw * side.$1)
+              : BoxConstraints.tightFor(width: cw * (1 - side.$1)),
+          parentUsesSize: true,
+        );
+      }
+    }
+
+    layoutAll();
+    for (final (k, c) in kids.indexed) {
+      final p = _roles[k].$1;
+      // The row under its coloured line: the fitted row inside.
+      RenderObject? r = c;
+      while (r is RenderObjectWithChildMixin<RenderBox> &&
+          r is! _RenderFitRow) {
+        r = r.child;
+      }
+      if (sideOf(p) != null && r is _RenderFitRow && r.stacked) across.add(p);
+    }
+    if (across.isNotEmpty) layoutAll();
     const margin = 3.0;
     final top = _top, high = _high;
     final paged = top != null && high != null && high >= 50;
@@ -8158,6 +8476,9 @@ class _RenderSheetFlow extends RenderBox
         _again.clear();
         _frames.clear();
         _shown.clear();
+        _sideCells.clear();
+        _headFills.clear();
+        _partTops.clear();
       }
       var (s, c, y) = (0, 0, startOf(0));
       end = 0;
@@ -8178,6 +8499,13 @@ class _RenderSheetFlow extends RenderBox
 
       void put(RenderBox b, double at) {
         if (!commit) return;
+        final role = _roles[kids.indexOf(b)];
+        if (role.$2 < 2 && across.contains(role.$1)) {
+          _headFills.add((
+            Rect.fromLTWH(xOf(c), at, cw, b.size.height),
+            _sides[role.$1]!.$2,
+          ));
+        }
         final d = b.parentData! as _EqualColumnsData;
         d.offset = Offset(xOf(c), at);
         d.column = c;
@@ -8188,14 +8516,30 @@ class _RenderSheetFlow extends RenderBox
       while (i < kids.length) {
         final p = _roles[i].$1;
         if (y > regionTop(s, c) + 0.5) y += _gap;
-        final head = _roles[i].$2 == 0 ? kids[i] : null;
+        final side = sideOf(p);
+        final sideHead = side == null || _roles[i].$2 != 0 ? null : kids[i];
+        final head = side != null || _roles[i].$2 != 0 ? null : kids[i];
         final again = head == null ? null : kids[i + 1];
-        if (head != null) i += 2;
+        if (_roles[i].$2 == 0) i += 2;
         var from = y;
         var rows = 0;
         void close() {
+          // The head's cell no shorter than its words: the rows' last
+          // drawn down to it.
+          if (sideHead != null && rows > 0 && y - from < sideHead.size.height) {
+            y = from + sideHead.size.height;
+          }
           if (commit && _framed[p]) {
             _frames.add(Rect.fromLTWH(xOf(c), from, cw, y - from));
+          }
+          if (commit) _partTops.add((c, from));
+          if (commit && sideHead != null && rows > 0) {
+            final sw = cw * side!.$1;
+            _sideCells.add((
+              Rect.fromLTWH(xOf(c) + cw - sw, from, sw, y - from),
+              side.$2,
+              sideHead,
+            ));
           }
         }
 
@@ -8213,13 +8557,23 @@ class _RenderSheetFlow extends RenderBox
         }
         while (i < kids.length && _roles[i].$1 == p) {
           final row = kids[i];
-          final withNext =
-              _roles[i].$2 == 3 && i + 1 < kids.length && _roles[i + 1].$1 == p
-              ? kids[i + 1].size.height
-              : 0.0;
+          // Kept with the rows after it while each is kept with the next (a
+          // sub-asl's band, its row, that row's bayts): the band never left
+          // alone at a column's foot (the user, 2026-12-27).
+          var withNext = 0.0;
+          for (
+            var j = i;
+            _roles[j].$2 == 3 && j + 1 < kids.length && _roles[j + 1].$1 == p;
+            j++
+          ) {
+            withNext += kids[j + 1].size.height;
+          }
           i++;
           final lead = rows == 0 && head != null ? head.size.height : 0.0;
-          final h = lead + row.size.height + withNext;
+          final h = math.max(
+            lead + row.size.height + withNext,
+            rows == 0 && sideHead != null ? sideHead.size.height : 0.0,
+          );
           if (y + h > bottom() + 0.01 &&
               (y > regionTop(s, c) + 0.5 || shortRegion(s, c, h))) {
             if (rows > 0) close();
@@ -8228,6 +8582,12 @@ class _RenderSheetFlow extends RenderBox
             if (rows > 0 && again != null) {
               if (commit) {
                 (_again[again] ??= []).add(Offset(xOf(c), y));
+                if (across.contains(p)) {
+                  _headFills.add((
+                    Rect.fromLTWH(xOf(c), y, cw, again.size.height),
+                    _sides[p]!.$2,
+                  ));
+                }
               }
               y += again.size.height;
             }
@@ -8325,14 +8685,151 @@ class _RenderSheetFlow extends RenderBox
         if (to - b < 0.5) continue;
         final d = c.parentData! as _EqualColumnsData;
         c.layout(
-          BoxConstraints.tightFor(width: cw, height: c.size.height + to - b),
+          BoxConstraints.tightFor(
+            width: c.size.width,
+            height: c.size.height + to - b,
+          ),
           parentUsesSize: true,
         );
+        for (var k = 0; k < _sideCells.length; k++) {
+          final (r, color, h) = _sideCells[k];
+          if ((r.right - d.offset.dx - cw).abs() < 0.5 &&
+              (r.bottom - b).abs() < 0.5) {
+            _sideCells[k] = (
+              Rect.fromLTRB(r.left, r.top, r.right, to),
+              color,
+              h,
+            );
+          }
+        }
         for (var k = 0; k < _frames.length; k++) {
           final f = _frames[k];
           if ((f.left - d.offset.dx).abs() < 0.5 &&
               (f.bottom - b).abs() < 0.5) {
             _frames[k] = Rect.fromLTRB(f.left, f.top, f.right, to);
+          }
+        }
+      }
+    }
+    // The last sheet's room under its columns shared by their rows, each a
+    // little taller, down to the sheet's foot (the user, 2026-12-27: «وزع
+    // الفراغ علي صفوف الورقة الاخيرة»); two parts side by side brought near
+    // each other by it set on one line (the user, 2026-12-27: «يرجي جعلهما
+    // في نفس المستوي تماما»).
+    if (paged) {
+      final foot = regionBottom(last);
+      final roleOf = {for (final (k, c) in kids.indexed) c: _roles[k].$2};
+      double topOf(RenderBox c) =>
+          (c.parentData! as _EqualColumnsData).offset.dy;
+      List<RenderBox> hereOf(int col) => [
+        for (final c in _shown)
+          if ((c.parentData! as _EqualColumnsData).column == col &&
+              sheetOf(topOf(c) + 0.5) == last)
+            c,
+      ];
+      final heres = [for (var col = 0; col < cols; col++) hereOf(col)];
+      final rowsOf = [
+        for (final here in heres)
+          [
+            for (final c in here)
+              if ((roleOf[c] ?? 0) >= 2) c,
+          ],
+      ];
+      final ends = [
+        for (final here in heres)
+          here.map((c) => topOf(c) + c.size.height).fold(0.0, math.max),
+      ];
+      // The tops set: from where it is to where it goes, in each column.
+      final anchors = [
+        for (var col = 0; col < cols; col++) <(double, double)>[],
+      ];
+      // Parts side by side are not set on one line: each column printed
+      // straight on (the user, 2026-12-27: «اطبع مباشرة بغض النظر عن
+      // الاصل في العمود الموازي»).
+      for (var col = 0; col < cols; col++) {
+        final here = heres[col], rows = rowsOf[col];
+        if (rows.isEmpty || foot.isInfinite) continue;
+        final room = foot - ends[col];
+        if (room < 1 && anchors[col].isEmpty) continue;
+        // Each row's own extra height: even between the set tops.
+        final extra = <RenderBox, double>{};
+        final marks = [
+          ...(anchors[col]..sort((p, q) => p.$1.compareTo(q.$1))),
+          (ends[col] + 0.5, math.max(foot, ends[col]) + 0.5),
+        ];
+        var (from, at) = (double.negativeInfinity, double.negativeInfinity);
+        var ok = true;
+        for (final (y, to) in marks) {
+          final inside = [
+            for (final r in rows)
+              if (topOf(r) >= from - 0.5 && topOf(r) < y - 0.5) r,
+          ];
+          final grow = from.isInfinite ? to - y : (to - at) - (y - from);
+          if (grow < -0.01 || (inside.isEmpty && grow > 0.5)) {
+            ok = false;
+            break;
+          }
+          for (final r in inside) {
+            extra[r] = inside.isEmpty ? 0 : math.max(0, grow) / inside.length;
+          }
+          (from, at) = (y, to);
+        }
+        if (!ok) {
+          // As before: the room shared evenly.
+          extra.clear();
+          if (room < 1) continue;
+          for (final r in rows) {
+            extra[r] = room / rows.length;
+          }
+        }
+        final rowTops = [for (final r in rows) (topOf(r), extra[r] ?? 0.0)];
+        double shift(double y) =>
+            rowTops.where((t) => t.$1 < y - 0.5).fold(0.0, (s, t) => s + t.$2);
+        final x0 = xOf(col);
+        bool inColumn(double dx) => dx >= x0 - 0.5 && dx <= x0 + cw + 0.5;
+        bool onLast(Rect r) => sheetOf(r.top + 0.5) == last;
+        for (final c in here) {
+          final d = c.parentData! as _EqualColumnsData;
+          final top = d.offset.dy;
+          d.offset = Offset(d.offset.dx, top + shift(top));
+          final e = extra[c] ?? 0;
+          if ((roleOf[c] ?? 0) >= 2 && e > 0) {
+            c.layout(
+              BoxConstraints.tightFor(
+                width: c.size.width,
+                height: c.size.height + e,
+              ),
+              parentUsesSize: true,
+            );
+          }
+        }
+        for (final MapEntry(key: _, value: at) in _again.entries) {
+          for (var k = 0; k < at.length; k++) {
+            if (inColumn(at[k].dx) && sheetOf(at[k].dy + 0.5) == last) {
+              at[k] = Offset(at[k].dx, at[k].dy + shift(at[k].dy));
+            }
+          }
+        }
+        Rect moved(Rect r) => Rect.fromLTRB(
+          r.left,
+          r.top + shift(r.top),
+          r.right,
+          r.bottom + shift(r.bottom),
+        );
+        for (var k = 0; k < _frames.length; k++) {
+          final f = _frames[k];
+          if (inColumn(f.center.dx) && onLast(f)) _frames[k] = moved(f);
+        }
+        for (var k = 0; k < _sideCells.length; k++) {
+          final (r, color, h) = _sideCells[k];
+          if (inColumn(r.center.dx) && onLast(r)) {
+            _sideCells[k] = (moved(r), color, h);
+          }
+        }
+        for (var k = 0; k < _headFills.length; k++) {
+          final (r, color) = _headFills[k];
+          if (inColumn(r.center.dx) && onLast(r)) {
+            _headFills[k] = (moved(r), color);
           }
         }
       }
@@ -8367,6 +8864,9 @@ class _RenderSheetFlow extends RenderBox
         });
       }
     }
+    for (final (r, color) in _headFills) {
+      context.canvas.drawRect(r.shift(offset), Paint()..color = color);
+    }
     for (final c in _shown) {
       context.paintChild(
         c,
@@ -8377,6 +8877,23 @@ class _RenderSheetFlow extends RenderBox
       for (final o in at) {
         context.paintChild(c, offset + o);
       }
+    }
+    // A head beside its rows: its colour down the cell, a rule between it
+    // and them, its name in the middle.
+    for (final (r, color, head) in _sideCells) {
+      final cell = r.shift(offset);
+      context.canvas.drawRect(cell, Paint()..color = color);
+      context.canvas.drawRect(
+        Rect.fromLTWH(cell.left, cell.top, 1, cell.height),
+        Paint()..color = MushafColors.gold,
+      );
+      context.paintChild(
+        head,
+        Offset(
+          cell.right - head.size.width,
+          cell.center.dy - head.size.height / 2,
+        ),
+      );
     }
     final pen = Paint()
       ..style = PaintingStyle.stroke
@@ -8999,6 +9516,49 @@ class _UsulBox extends StatelessWidget {
     ),
   );
 
+  /// One line of the table printed: its cells' widths shared by what is in
+  /// them, the line as low as it can be; a column with room gives it to
+  /// one wrapped (the user, 2026-12-27).
+  Widget _gridFitLine(Color color, List<int> flex, List<Widget> cells) =>
+      DecoratedBox(
+        decoration: BoxDecoration(
+          color: color,
+          border: Border(
+            top: BorderSide(
+              color: MushafColors.gold.withAlpha(200),
+              width: 0.8,
+            ),
+          ),
+        ),
+        child: _FitCells(
+          flex: flex,
+          children: [
+            for (final (i, c) in cells.indexed)
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  border: i == 0
+                      ? null
+                      : BorderDirectional(
+                          start: BorderSide(
+                            color: MushafColors.gold.withAlpha(200),
+                            width: 0.8,
+                          ),
+                        ),
+                ),
+                child: Padding(
+                  padding: _cellPadding,
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    widthFactor: 1,
+                    heightFactor: 1,
+                    child: c,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+
   /// One line of the table, as high as its longest cell: every word shown,
   /// wrapped within its cell (the user, 2026-12-01).
   Widget _gridLine(Color color, List<Widget> cells) => IntrinsicHeight(
@@ -9122,51 +9682,152 @@ class _UsulBox extends StatelessWidget {
           final (g, items, readers, faces) = row;
           final told = data.told(row);
           final beside = data.beside[n];
-          lines.add(
-            _gridLine(tint, [
-              _gridCell(flex[0], _gridWords(g, items), first: true),
-              _gridCell(
-                flex[1],
-                told ? _restWho(readers) : _gridReaders(readers),
+          Widget face() => told
+              ? _gridFace(g, _restFace(readers, faces), keyed: false)
+              : _countWhere(items) != null
+              ? _countFace(g, faces, _countWhere(items)!, items.first.ayah)
+              : _gridFace(g, faces);
+          Widget who() => told ? _restWho(readers) : _gridReaders(readers);
+          // Printed: a row of more than two lines told one part under
+          // another across the table, its words, then its face, then its
+          // readers; its asl's name then over it (the user, 2026-12-27).
+          if (sheet != null) {
+            lines.add(
+              // A new row of the asl set apart by a line of its colour, the
+              // lines within it gold (the user, 2026-12-27).
+              Container(
+                foregroundDecoration: BoxDecoration(
+                  border: Border(top: BorderSide(color: color, width: 1.1)),
+                ),
+                child: _FitRow(
+                  // Its columns as wide as their words need, the row as low
+                  // as it can be (the user, 2026-12-27).
+                  // The readers last, at the row's end (the user,
+                  // 2026-12-27).
+                  wide: _gridFitLine(
+                    tint,
+                    [flex[0], flex[2], flex[1]],
+                    [_gridWords(g, items), face(), who()],
+                  ),
+                  // The words over the face, the readers one cell down
+                  // beside both, as wide as their names (the user,
+                  // 2026-12-27).
+                  stacked: LayoutBuilder(
+                    builder: (context, box) => IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _gridLine(tint, [
+                                  _gridCell(
+                                    all,
+                                    _gridWords(g, items),
+                                    first: true,
+                                  ),
+                                ]),
+                                Expanded(
+                                  child: _gridLine(tint, [
+                                    _gridCell(all, face(), first: true),
+                                  ]),
+                                ),
+                              ],
+                            ),
+                          ),
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: box.maxWidth * 0.3,
+                            ),
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: tint,
+                                border: BorderDirectional(
+                                  top: BorderSide(
+                                    color: MushafColors.gold.withAlpha(200),
+                                    width: 0.8,
+                                  ),
+                                  start: BorderSide(
+                                    color: MushafColors.gold.withAlpha(200),
+                                    width: 0.8,
+                                  ),
+                                ),
+                              ),
+                              child: Padding(
+                                padding: _cellPadding,
+                                child: Center(widthFactor: 1, child: who()),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  probe: Padding(
+                    padding: _cellPadding,
+                    child: Text(
+                      'ا',
+                      style: TextStyle(
+                        fontFamily: 'Hafs',
+                        fontSize: 12 * scale,
+                      ),
+                    ),
+                  ),
+                ),
               ),
-              _gridCell(
-                flex[2],
-                told
-                    ? _gridFace(g, _restFace(readers, faces), keyed: false)
-                    : _countWhere(items) != null
-                    ? _countFace(
-                        g,
-                        faces,
-                        _countWhere(items)!,
-                        items.first.ayah,
-                      )
-                    : _gridFace(g, faces),
-              ),
-              if (_tellRest) ...[
+            );
+          } else {
+            lines.add(
+              _gridLine(tint, [
+                _gridCell(flex[0], _gridWords(g, items), first: true),
                 _gridCell(
-                  _gridFlex[3],
-                  beside == null ? null : _restWho(beside.$1),
-                  apart: true,
+                  flex[1],
+                  told ? _restWho(readers) : _gridReaders(readers),
                 ),
                 _gridCell(
-                  _gridFlex[4],
-                  beside == null
-                      ? null
-                      : _gridFace(
+                  flex[2],
+                  told
+                      ? _gridFace(g, _restFace(readers, faces), keyed: false)
+                      : _countWhere(items) != null
+                      ? _countFace(
                           g,
-                          _restFace(beside.$1, beside.$2),
-                          keyed: false,
-                        ),
+                          faces,
+                          _countWhere(items)!,
+                          items.first.ayah,
+                        )
+                      : _gridFace(g, faces),
                 ),
-              ],
-            ]),
-          );
+                if (_tellRest) ...[
+                  _gridCell(
+                    _gridFlex[3],
+                    beside == null ? null : _restWho(beside.$1),
+                    apart: true,
+                  ),
+                  _gridCell(
+                    _gridFlex[4],
+                    beside == null
+                        ? null
+                        : _gridFace(
+                            g,
+                            _restFace(beside.$1, beside.$2),
+                            keyed: false,
+                          ),
+                  ),
+                ],
+              ]),
+            );
+          }
           if (evidence?.call([
                 for (final i in items)
                   for (final v in [...i.readings, ...i.joined])
                     if (readers.contains(v.riwayaId)) _ofAsl(v, g.label),
               ], width * all / (all + _nameFlex) - 12)
               case final ev?) {
+            // Printed: the row kept on the sheet and column of its bayts,
+            // not they at the top of the next without it (the user,
+            // 2026-12-27).
+            if (sheet != null && lines.isNotEmpty) sticky.add(lines.length - 1);
             // One cell across: no measuring of its height ahead (a bayt's
             // wrapped words measured short).
             lines.add(
@@ -9204,9 +9865,13 @@ class _UsulBox extends StatelessWidget {
       }
       // Narrow, printed small: the asl's name over its rows, the rows the
       // whole width.
+      // Printed: the asl's name a cell beside its rows, down all of them,
+      // not a line over them; the room for a larger hand (the user,
+      // 2026-12-27).
       if (sheet != null) {
         parts.add((
-          ColoredBox(
+          _SideHead(
+            share: _nameFlex / (all + _nameFlex),
             color: _tint(color, head: true),
             child: Padding(padding: _cellPadding, child: nameCell),
           ),
@@ -9358,7 +10023,7 @@ class _UsulBox extends StatelessWidget {
       Text(
         // Printed small: the asl's name alone, «مد البدل» without what is
         // in brackets after it (the user, 2026-12-18).
-        '${grid ? chapter.replaceAll(RegExp(r'\s*\(.*\)'), '') : _chapterTitle(chapter)}:',
+        '${grid ? _chapterTitle(chapter).replaceAll(RegExp(r'\s*\(.*\)'), '') : _chapterTitle(chapter)}:',
         style: titleStyle,
       ),
     );
@@ -9450,7 +10115,7 @@ class _UsulBox extends StatelessWidget {
       );
 
   Widget _gridReaders(List<String> readers) => Text(
-    readersAr(readers, const []),
+    _wholeNames(readersAr(readers, const [])),
     style: TextStyle(fontSize: 8.5 * scale, color: MushafColors.ink),
   );
 
@@ -9490,8 +10155,22 @@ class _UsulBox extends StatelessWidget {
           (i) => i.readings.any((v) => v.usulKind == toldBeside),
         ),
       );
+      // A face the chapter's name does not tell (لَّعۡنَهۡ: «الوقف بالهاء على
+      // تاء التأنيث المرسومة تاء مفتوحة» under «الوقف على مرسوم الخط») keeps
+      // its table, its face in its column as in the organized hamesh (the
+      // user, 2026-12-27).
+      bool toldByName(_UsulGroup o) => o.items.values.every(
+        (i) => i.readings.every((v) {
+          final face = v.description.replaceFirst(RegExp('^ب'), '');
+          return face.isEmpty ||
+              o.label.contains(face) ||
+              face.contains(o.label);
+        }),
+      );
       if (!besideHafs &&
-          of.every((o) => o.label == chapter && o.ways.isEmpty)) {
+          of.every(
+            (o) => o.label == chapter && o.ways.isEmpty && toldByName(o),
+          )) {
         for (final o in of) {
           rules.add(_lampTagged(o.label, [o], _plain(o, first: rules.isEmpty)));
         }
@@ -9911,7 +10590,9 @@ class _UsulBox extends StatelessWidget {
   /// Those told beside a row: named where they are one or two readers or
   /// qurra, else «بقية القراء» (the user, 2026-12-01).
   Widget _restWho(List<String> who) => Text(
-    _readerUnits(who) <= 2 ? readersAr(who, const []) : 'بقية القراء',
+    _readerUnits(who) <= 2
+        ? _wholeNames(readersAr(who, const []))
+        : 'بقية القراء',
     key: _readerUnits(who) <= 2 ? null : const ValueKey('usul-rest'),
     style: TextStyle(fontSize: 8.5 * scale, color: MushafColors.ink),
   );
@@ -10770,7 +11451,9 @@ class _EntryView extends StatelessWidget {
     final shared = _evidenceOf(
       entry.readings,
       entry,
-      (compact ? 7.5 : 10) * scale,
+      // Printed: the farsh's bayts smaller, the rest of the page larger
+      // (the user, 2026-12-27).
+      (compact ? 7.5 : 10) * scale * (below ? 0.8 : 1),
       EvidenceRows.all,
       // A cell of each poem's bayts under the readers, all the readers'
       // (the user, 2026-12-14).
@@ -11006,13 +11689,22 @@ class _EntryView extends StatelessWidget {
 
   /// The line under a note, parting it from the next place: plainer than the
   /// faint one between the readers of one word.
-  static Widget _noteLine(Widget note) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.only(bottom: 3),
-    decoration: BoxDecoration(
-      border: Border(bottom: BorderSide(color: MushafColors.gold, width: 1.4)),
+  // Drawn down to its column's foot when printed: its rule kept under its
+  // words, not at the foot, the room below left blank (the user, 2026-12-27:
+  // «لماذا يوجد خط زيادة تحت هذا الفرش»).
+  static Widget _noteLine(Widget note) => Align(
+    alignment: AlignmentDirectional.topCenter,
+    heightFactor: 1,
+    child: Container(
+      width: double.infinity,
+      padding: const EdgeInsets.only(bottom: 3),
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(color: MushafColors.gold, width: 1.4),
+        ),
+      ),
+      child: note,
     ),
-    child: note,
   );
 
   /// A verified reader's farsh: the word, the reader and the reading.
@@ -11069,9 +11761,13 @@ class _EntryView extends StatelessWidget {
                         TextSpan(
                           // A reader to a line: the column as wide as one
                           // name, the word beside it whole (ٱلۡمَيۡتَةَ).
+                          // Printed: each name whole on its line (the
+                          // user, 2026-12-27).
                           text: i == 0
-                              ? g.names[i].$1
-                              : '${below ? '، ' : '\n'}${g.names[i].$1}',
+                              ? (below
+                                    ? _wholeNames(g.names[i].$1)
+                                    : g.names[i].$1)
+                              : '${below ? '، ' : '\n'}${below ? _wholeNames(g.names[i].$1) : g.names[i].$1}',
                           style: label.copyWith(
                             color: g.names[i].$2,
                             fontWeight: FontWeight.w600,
@@ -12189,25 +12885,40 @@ const _iwaNote =
 /// Its child laid out [k] times as wide as given and drawn shrunk to it, its
 /// height the shrunk one, measured so too (in a table's row).
 class _Shrunk extends SingleChildRenderObjectWidget {
-  const _Shrunk(this.k, {super.child});
+  const _Shrunk(this.k, {this.grow = 1, super.child});
 
   final double k;
 
+  /// Up to this many times larger where its widest line leaves room: drawn
+  /// across its cell (the user, 2026-12-27).
+  final double grow;
+
   @override
-  RenderObject createRenderObject(BuildContext context) => _RenderShrunk(k);
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderShrunk(k, grow);
 
   @override
   void updateRenderObject(BuildContext context, _RenderShrunk renderObject) =>
-      renderObject.k = k;
+      renderObject
+        ..k = k
+        ..grow = grow;
 }
 
 class _RenderShrunk extends RenderProxyBox {
-  _RenderShrunk(this._k);
+  _RenderShrunk(this._base, this._grow) : _k = _base;
 
-  double _k;
+  /// The size given, and the size drawn: larger where it grew.
+  double _base, _k;
   set k(double value) {
-    if (value == _k) return;
-    _k = value;
+    if (value == _base) return;
+    _base = value;
+    markNeedsLayout();
+  }
+
+  double _grow;
+  set grow(double value) {
+    if (value == _grow) return;
+    _grow = value;
     markNeedsLayout();
   }
 
@@ -12235,6 +12946,13 @@ class _RenderShrunk extends RenderProxyBox {
       return;
     }
     final width = constraints.maxWidth;
+    _k = _base;
+    if (_grow > 1 && width.isFinite) {
+      final natural = c.getMaxIntrinsicWidth(double.infinity);
+      if (natural > 0) {
+        _k = _base * (width / (natural * _base)).clamp(1.0, _grow);
+      }
+    }
     c.layout(
       BoxConstraints(
         minWidth: width / _k,

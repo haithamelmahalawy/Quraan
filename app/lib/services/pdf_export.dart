@@ -220,7 +220,8 @@ class PdfExport {
     // Printed small: an A4 sheet (the user, 2026-12-18).
     final size = Size(
       media.size.shortestSide,
-      media.size.shortestSide * (style == PrintStyle.full ? 1.75 : a4),
+      media.size.shortestSide *
+          (style == PrintStyle.full ? 1.75 : printSheetRatio),
     );
     final done = ValueNotifier(0);
     var cancelled = false;
@@ -228,6 +229,8 @@ class PdfExport {
     // Printed small: the notes' size tried, the largest that fits a sheet.
     final scale = ValueNotifier<double?>(null);
     final columns = ValueNotifier<int?>(null);
+    // The usul larger till the sheets are full (the user, 2026-12-27).
+    final boost = ValueNotifier<double>(1);
     final key = GlobalKey();
     // Printed small: a page on one sheet, the ten's on two facing (the
     // user, 2026-12-19: «صفحتين فقط في القراءات العشر وصفحة لكل راوي»).
@@ -267,7 +270,7 @@ class PdfExport {
             child: Material(
               color: MushafColors.paper,
               child: ListenableBuilder(
-                listenable: Listenable.merge([now, scale, columns]),
+                listenable: Listenable.merge([now, scale, columns, boost]),
                 builder: (context, _) => now.value == null
                     ? const SizedBox()
                     : MushafPage(
@@ -283,6 +286,7 @@ class PdfExport {
                         printStyle: style,
                         printScale: scale.value,
                         printColumns: columns.value,
+                        printUsulBoost: boost.value,
                         qcf:
                             settings.qcfFont &&
                             quran.edition == MushafEdition.madani &&
@@ -349,6 +353,7 @@ class PdfExport {
 
           // Measured in two columns, then tried in one.
           columns.value = null;
+          boost.value = 1;
           var best = await fitScale((s) async {
             await drawAt(s);
             return fits();
@@ -367,6 +372,21 @@ class PdfExport {
           if (!fits()) {
             columns.value = 2;
             await drawAt(best);
+          }
+          // The room left on the last sheet: the usul and their bayts
+          // larger, step by step, while it stays on its sheets (the user,
+          // 2026-12-27: «يرجي استغلالها وفرد الكلام وتكبيره»).
+          // Never past the largest size: a reader alone, his notes no more
+          // than a size over the mushaf's letters (the user, 2026-12-27).
+          final cap = math.min(1.6, maxPrintScale / best);
+          for (var b = 1.02; b <= cap + 1e-9; b += 0.02) {
+            boost.value = b;
+            await drawAt(best);
+            if (!fits()) {
+              boost.value = b - 0.02;
+              await drawAt(best);
+              break;
+            }
           }
         }
         await settle();
@@ -388,13 +408,23 @@ class PdfExport {
           // largest and came out zoomed (the user, 2026-12-18).
           final sheets = await sheetsOf(boundary);
           for (final (sheet, w, sh) in sheets) {
-            await pdf.addPage(await _jpegApart(sheet, w, sh), w, sh);
+            await pdf.addPage(
+              await _jpegApart(sheet, w, sh),
+              w,
+              sh,
+              margin: true,
+            );
           }
           // The ten: each page a whole spread, the next on the next one.
           if (sheets.isNotEmpty) {
             final (_, w, sh) = sheets.first;
             for (var n = sheets.length; n % most != 0; n++) {
-              await pdf.addPage(await _jpegApart(_blank(w, sh), w, sh), w, sh);
+              await pdf.addPage(
+                await _jpegApart(_blank(w, sh), w, sh),
+                w,
+                sh,
+                margin: true,
+              );
             }
           }
           done.value++;
@@ -549,16 +579,17 @@ Future<Uint8List> _jpegApart(Uint8List rgba, int w, int h) =>
 
 /// A page's picture, its RGBA bytes, as a JPEG.
 @visibleForTesting
-Uint8List jpegOf(Uint8List rgba, int w, int h) => img.encodeJpg(
-  img.Image.fromBytes(
-    width: w,
-    height: h,
-    bytes: rgba.buffer,
-    numChannels: 4,
-    order: img.ChannelOrder.rgba,
-  ),
-  quality: 92,
-);
+Uint8List jpegOf(Uint8List rgba, int w, int h, {int quality = 92}) =>
+    img.encodeJpg(
+      img.Image.fromBytes(
+        width: w,
+        height: h,
+        bytes: rgba.buffer,
+        numChannels: 4,
+        order: img.ChannelOrder.rgba,
+      ),
+      quality: quality,
+    );
 
 /// A PDF of JPEG pages, each written as it comes, one page to a picture.
 @visibleForTesting
@@ -598,12 +629,24 @@ class JpegPdf {
     await _write(latin1.encode('\nendobj\n'));
   }
 
-  Future<void> addPage(Uint8List jpeg, int w, int h) async {
+  /// [margin]: the picture on an A4 sheet within 1 cm of blank paper on
+  /// every edge (the user, 2026-12-27); else a page of A4's width as tall
+  /// as the picture.
+  Future<void> addPage(
+    Uint8List jpeg,
+    int w,
+    int h, {
+    bool margin = false,
+  }) async {
     final image = _next++, content = _next++, page = _next++;
-    // A4's width, the height as the picture's.
-    const pw = 595.0;
-    final ph = pw * h / w;
+    const pw = 595.28, cm = 72 / 2.54;
+    final iw = margin ? pw - 2 * cm : pw;
+    final ih = iw * h / w;
+    final ph = margin ? pw * a4 : ih;
     final width = pw.toStringAsFixed(2), height = ph.toStringAsFixed(2);
+    final at = margin
+        ? '1 0 0 1 ${cm.toStringAsFixed(2)} ${(ph - cm - ih).toStringAsFixed(2)} cm '
+        : '';
     await _object(image, [
       latin1.encode(
         '<< /Type /XObject /Subtype /Image /Width $w /Height $h '
@@ -613,7 +656,8 @@ class JpegPdf {
       jpeg,
       latin1.encode('\nendstream'),
     ], picture: 1);
-    final draw = 'q $width 0 0 $height 0 0 cm /Im0 Do Q';
+    final draw =
+        'q $at${iw.toStringAsFixed(2)} 0 0 ${ih.toStringAsFixed(2)} 0 0 cm /Im0 Do Q';
     await _object(content, [
       latin1.encode('<< /Length ${draw.length} >>\nstream\n$draw\nendstream'),
     ]);
