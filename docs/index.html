@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مصحف «خذ الكتاب بقوة»</title>
+<style>
+  body {
+    margin: 0; min-height: 100vh; display: flex; align-items: center;
+    justify-content: center; background: #fbf5e6; color: #1b3a2a;
+    font-family: "Segoe UI", Tahoma, "Noto Naskh Arabic", sans-serif;
+  }
+  main {
+    max-width: 26rem; margin: 1.5rem; padding: 1.8rem 1.5rem;
+    background: #fffdf6; border: 2px solid #c9a24a; border-radius: 14px;
+    text-align: center; box-shadow: 0 4px 18px rgba(80, 60, 10, .12);
+  }
+  h1 { font-size: 1.35rem; margin: 0 0 .4rem; }
+  .page { font-size: 1.1rem; margin: .6rem 0; }
+  .readers { font-size: .95rem; line-height: 1.8; color: #445; margin: .4rem 0 1.2rem; }
+  a.open {
+    display: inline-block; padding: .8rem 1.8rem; border-radius: 10px;
+    background: #1b5e3a; color: #fff; font-size: 1.1rem; font-weight: bold;
+    text-decoration: none;
+  }
+  .note { font-size: .85rem; color: #776; margin-top: 1.2rem; line-height: 1.7; }
+</style>
+</head>
+<body>
+<main>
+  <h1>مصحف «خذ الكتاب بقوة»</h1>
+  <div class="page" id="page"></div>
+  <div class="readers" id="readers"></div>
+  <a class="open" id="open" href="#">افتح الصفحة في التطبيق</a>
+  <div class="note" id="note">
+    تفتح الصفحة في التطبيق على أجهزة أندرويد المثبَّت عليها التطبيق.
+  </div>
+</main>
+<script>
+  // The printed page's code: ?p=<page>&c=<the readers' bits, base 36>, in the
+  // order of the app's PageLink.letters.
+  const letters = [
+    ['hafs', 'حفص'], ['qalun', 'قالون'], ['warsh', 'ورش'], ['bazzi', 'البزي'],
+    ['qunbul', 'قنبل'], ['duri_abuamr', 'الدوري عن أبي عمرو'], ['susi', 'السوسي'],
+    ['hisham', 'هشام'], ['ibn_dhakwan', 'ابن ذكوان'], ['shubah', 'شعبة'],
+    ['khalaf_hamzah', 'خلف عن حمزة'], ['khallad', 'خلاد'],
+    ['abul_harith', 'أبو الحارث'], ['duri_kisai', 'الدوري عن الكسائي'],
+    ['ibn_wardan', 'ابن وردان'], ['ibn_jammaz', 'ابن جماز'], ['ruways', 'رويس'],
+    ['rawh', 'روح'], ['ishaq', 'إسحاق'], ['idris', 'إدريس'],
+  ];
+  const q = new URLSearchParams(location.search);
+  const page = parseInt(q.get('p') || '', 10);
+  const c = q.get('c') || '';
+  const bits = parseInt(c || '0', 36) || 0;
+  const names = letters.filter((_, i) => bits & (1 << i)).map(([, n]) => n);
+  const open = document.getElementById('open');
+  if (page >= 1 && page <= 604) {
+    document.getElementById('page').textContent = 'الصفحة ' + page.toLocaleString('ar-EG');
+    if (names.length) {
+      document.getElementById('readers').textContent = 'الرواة: ' + names.join('، ');
+    }
+    const query = 'p/' + page + (c ? '?c=' + encodeURIComponent(c) : '');
+    const app = 'khudh://' + query;
+    // Chrome on Android opens the app itself by an intent link.
+    const android = /Android/i.test(navigator.userAgent);
+    open.href = android
+      ? 'intent://' + query + '#Intent;scheme=khudh;package=sa.nodetech.qiraat_mushaf;end'
+      : app;
+    if (android) location.href = open.href;
+  } else {
+    document.getElementById('page').textContent = 'لم يُعرف رقم الصفحة من الكود.';
+    open.style.display = 'none';
+  }
+</script>
+</body>
+</html>
