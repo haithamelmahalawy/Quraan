@@ -23,8 +23,24 @@ class MainActivity : FlutterActivity() {
     /// The voice clip sent after the picture, once WhatsApp gives the app back.
     private var pendingAudio: Pair<String, String>? = null
 
+    /// The printed page's code: its link, told to the app (the user,
+    /// 2026-12-28).
+    private var links: MethodChannel? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        links = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "qiraat/link").apply {
+            setMethodCallHandler { call, result ->
+                if (call.method != "initial") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                // Once: the link the app was opened by.
+                val link = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString
+                intent?.data = null
+                result.success(link)
+            }
+        }
         // «الإبلاغ عن خطأ»: the screen taken with the reader's words, then his
         // voice clip, sent by WhatsApp straight to the app's number (the user,
         // 2026-12-01).
@@ -212,6 +228,16 @@ class MainActivity : FlutterActivity() {
             return launch(first, REPORT_PICTURE)
         }
         return launch(first)
+    }
+
+    /// A code scanned while the app is open.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.action != Intent.ACTION_VIEW) return
+        val link = intent.dataString ?: return
+        intent.data = null
+        links?.invokeMethod("open", link)
     }
 
     @Deprecated("The voice clip after the picture.")

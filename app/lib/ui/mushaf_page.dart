@@ -5,6 +5,9 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+
+import '../data/page_link.dart';
 
 import '../data/arabic.dart';
 import '../data/audio_numbering.dart';
@@ -384,6 +387,14 @@ class HameshEntry {
     const names = ['الأولى', 'الثانية', 'الثالثة', 'الرابعة', 'الخامسة'];
     final n = at.indexOf(word);
     return n < 0 || n >= names.length ? null : names[n];
+  }
+
+  /// The word after this one in its ayah, Hafs's, told after a word twice in
+  /// its ayah to tell which (إِن صَدُّوكُمۡ); null at the ayah's end.
+  String? get nextInAyah {
+    final k = word + 1;
+    if (k >= ayah.words.length) return null;
+    return ayah.words[k];
   }
 }
 
@@ -795,6 +806,7 @@ class _MushafPageState extends State<MushafPage>
               compact: !_printSmall,
               grid: _printSmall,
               evidence: _printEvidence ? _usulEvidenceOf : null,
+              evidenceStar: _printEvidence ? _usulEvidenceStar : null,
             ),
           ),
           rank,
@@ -884,7 +896,9 @@ class _MushafPageState extends State<MushafPage>
       columns: small ? (widget.printColumns ?? 2) : 1,
       packed: small,
       evidence: _printEvidence,
-      mark: small ? const _PrintMark() : null,
+      mark: small
+          ? _PrintMark(link: _pageLink, starNote: _printEvidence)
+          : null,
       intro: small && manhajBelowPages ? _manhajParts() : const [],
       usulParts: small
           ? (context, width, groups) => _UsulBox(
@@ -895,6 +909,7 @@ class _MushafPageState extends State<MushafPage>
               fill: true,
               grid: true,
               evidence: _printEvidence ? _usulEvidenceOf : null,
+              evidenceStar: _printEvidence ? _usulEvidenceStar : null,
             ).sheetParts(context, width)
           : null,
       // Printed small: the usul below the page in one table across it.
@@ -908,6 +923,7 @@ class _MushafPageState extends State<MushafPage>
                 fill: true,
                 grid: true,
                 evidence: _printEvidence ? _usulEvidenceOf : null,
+                evidenceStar: _printEvidence ? _usulEvidenceStar : null,
               ),
             )
           : null,
@@ -921,6 +937,7 @@ class _MushafPageState extends State<MushafPage>
                 juzKey: _juzName,
                 surah: widget.quran.surah(ayahs.first.surah).nameAr,
                 juz: ayahs.first.juz,
+                mark: small,
               ),
             ),
             Expanded(
@@ -1645,6 +1662,7 @@ class _MushafPageState extends State<MushafPage>
               onGuide: _openUsulGuide,
               lampPanel: _usulLampPanel,
               evidence: _printEvidence ? _usulEvidenceOf : null,
+              evidenceStar: _printEvidence ? _usulEvidenceStar : null,
             ),
           );
     // Printed with the evidence: each farsh of the page with its bayts, under
@@ -1852,6 +1870,37 @@ class _MushafPageState extends State<MushafPage>
     return [(at.dy / high).floorToDouble(), region.toDouble(), at.dy, -at.dx];
   }
 
+  /// The page opened in the app with the readers printed, shown as Hafs:
+  /// «khudh://p/3?r=hafs,warsh» (the user, 2026-12-28).
+  String get _pageLink => PageLink.of(
+    widget.page,
+    widget.settings.selected.where(widget.variants.available.contains),
+  );
+
+  /// The row of [readings]' bayts, as [_usulEvidenceOf] keys it.
+  static ValueKey<String>? _usulEvidenceKey(List<Variant> readings) {
+    final v = readings
+        .where((v) => v.riwayaId != hafsId && v.rule != 'ayah_count')
+        .firstOrNull;
+    if (v == null) return null;
+    return ValueKey(
+      'print-usul-evidence:${v.surah}:${v.ayah}:${v.word}:'
+      '${v.shownDescription}',
+    );
+  }
+
+  /// Printed: a star by the readers of [readings], the numbers of the bayts
+  /// they point at, shown before (the user, 2026-12-28).
+  Widget? _usulEvidenceStar(List<Variant> readings) {
+    final key = _usulEvidenceKey(readings);
+    if (key == null) return null;
+    return _EvidenceStar(
+      claims: _claims,
+      owner: key,
+      size: 9 * _noteScale * (_printSmall ? 1.6 * widget.printUsulBoost : 1),
+    );
+  }
+
   /// An asl's row printed with its bayts under it, shown at once.
   Widget? _usulEvidenceOf(List<Variant> readings, double width) {
     final told = [
@@ -1866,10 +1915,7 @@ class _MushafPageState extends State<MushafPage>
     // Printed small: drawn wider and shrunk to its cell, its bayts as small
     // as the rest.
     final k = _printSmall ? _evidenceShrink * widget.printUsulBoost : 1.0;
-    final key = ValueKey(
-      'print-usul-evidence:${v.surah}:${v.ayah}:${v.word}:'
-      '${v.shownDescription}',
-    );
+    final key = _usulEvidenceKey(readings)!;
     // Only «راجع دليل» to the bayts of the row just above: not again.
     if (_printEvidence && _claims.quiet(key)) return null;
     final evidence = _UsulEvidence(
@@ -5320,6 +5366,12 @@ List<_UsulGroup> _usulNotes(
   for (final g in groups.values) {
     for (final i in g.items.values) {
       final own = i.ayah.words[i.word];
+      i.twinOnPage = words.any(
+        (e) =>
+            (e.$1.surah, e.$1.number, e.$2) !=
+                (i.ayah.surah, i.ayah.number, i.word) &&
+            _bareOf(e.$1.words[e.$2]) == _bareOf(own),
+      );
       i.againOnPage = words.any(
         (e) =>
             (e.$1.surah, e.$1.number) != (i.ayah.surah, i.ayah.number) &&
@@ -6303,6 +6355,11 @@ class _UsulItem {
   /// Its word on the page again in another ayah ([_usulNotes]).
   bool againOnPage = false;
 
+  /// Its word, by its letters, elsewhere on the page too ([_usulNotes]):
+  /// the word after it told in ink, to tell which (إِنِّيَ أَخَافُ, المائدة ٢٨;
+  /// the user, 2026-12-28).
+  bool twinOnPage = false;
+
   /// The places it stands for, read alike (معًا، جميعًا).
   late final spots = {VariantRepository.key(ayah.surah, ayah.number, word)};
 }
@@ -6469,7 +6526,7 @@ bool _abuAmrAlike(VariantRepository variants, ReaderSettings s, Variant v) {
 
 /// Abu 'Amr's iskan of «يَأۡمُرُكُمۡ، بَارِئِكُمۡ» and their like, al-Duri's
 /// ikhtilas his second face: both narrators chosen, one line for Abu 'Amr,
-/// «بإسكان الراء، وللدوري وجه باختلاس ضمة الراء، والإسكان هو المقدّم» on
+/// «بإسكان الراء، وللدوري وجه باختلاس ضمة الراء» (2026-12-28: «والإسكان هو المقدّم» dropped) on
 /// al-Duri's word; each alone, his own (the user, 2026-11-26).
 List<Variant> _abuAmrIskan(List<Variant> rows) {
   final twoFaces = RegExp(r'^بوجهين: إسكان (.+)، وهو المقدّم؛ أو (اختلاس .+)$');
@@ -6494,7 +6551,7 @@ List<Variant> _abuAmrIskan(List<Variant> rows) {
   if (susi == null) return rows;
   final m = twoFaces.firstMatch(duri.description)!;
   final told =
-      'بإسكان ${m[1]}، وللدوري وجه ب${m[2]}، والإسكان هو المقدّم'
+      'بإسكان ${m[1]}، وللدوري وجه ب${m[2]}'
       '${_bySusiIbdal(duri, susi) ? _withSusiIbdal : ''}';
   Variant as(Variant v) => Variant(
     riwayaId: v.riwayaId,
@@ -6514,6 +6571,36 @@ List<Variant> _abuAmrIskan(List<Variant> rows) {
     for (final v in rows)
       if (identical(v, duri) || identical(v, susi)) as(v) else v,
   ];
+}
+
+/// [_abuAmrIskan] where al-Duri or al-Susi is the riwaya shown, his word in
+/// the body and the other's beside it: the shown one's row brought in, the
+/// one line for Abu 'Amr told in the sequential view too (the user,
+/// 2026-12-28); left out where nothing merges.
+List<Variant> _abuAmrIskanShown(
+  VariantRepository variants,
+  ReaderSettings settings,
+  Ayah ayah,
+  int w,
+  List<Variant> rows,
+) {
+  final shown = settings.displayed;
+  if (shown != 'duri_abuamr' && shown != 'susi') return _abuAmrIskan(rows);
+  final other = shown == 'susi' ? 'duri_abuamr' : 'susi';
+  bool farsh(Variant v, String id) =>
+      v.riwayaId == id && v.word == w && !v.isUsul && !v.stopOnly;
+  if (!rows.any((v) => farsh(v, other)) || rows.any((v) => farsh(v, shown!))) {
+    return _abuAmrIskan(rows);
+  }
+  final extra = [
+    for (final v in variants.at([shown!], ayah.surah, ayah.number, w))
+      if (farsh(v, shown)) v,
+  ];
+  if (extra.isEmpty) return _abuAmrIskan(rows);
+  final merged = _abuAmrIskan([...rows, ...extra]);
+  return merged.any((v) => extra.any((e) => identical(e, v)))
+      ? _abuAmrIskan(rows)
+      : merged;
 }
 
 /// Told after Abu 'Amr's word where al-Susi reads it with his ibdal.
@@ -6686,7 +6773,7 @@ List<HameshEntry> _entriesOf(
       // alone in the hamesh, the word alone (the user, 2026-12-17).
       var starting = _hafsAgainstIkhtilas(
         _abuAmrIbdal(
-          _abuAmrIskan([
+          _abuAmrIskanShown(variants, settings, ayah, w, [
             ...own,
             ..._otherBodies(variants, settings, ayah, w, m.shown),
           ]),
@@ -7013,6 +7100,7 @@ class _PageFrame extends StatelessWidget {
                               child: _RiwayatWheel(
                                 key: const ValueKey('frame-riwayat'),
                                 riwayat: squares,
+                                arrow: false,
                               ),
                             )
                           : _RiwayatWheel(
@@ -7103,9 +7191,12 @@ typedef _FrameSquare = Widget Function(
 /// coming in again after the first; a riwaya tapped is brought into it. With
 /// two, the other stands beside it and turns to the other side.
 class _RiwayatWheel extends StatefulWidget {
-  const _RiwayatWheel({super.key, required this.riwayat});
+  const _RiwayatWheel({super.key, required this.riwayat, this.arrow = true});
 
   final List<_FrameRiwaya> riwayat;
+
+  /// The arrow over the riwaya shown; none printed (the user, 2026-12-28).
+  final bool arrow;
 
   @override
   State<_RiwayatWheel> createState() => _RiwayatWheelState();
@@ -7342,18 +7433,19 @@ class _RiwayatWheelState extends State<_RiwayatWheel>
                       ),
                       // An arrow over the circle: the riwaya shown (the
                       // user, 2026-11-14).
-                      Positioned(
-                        top: -11,
-                        left: middle - 9,
-                        width: 18,
-                        height: 12,
-                        child: const IgnorePointer(
-                          child: CustomPaint(
-                            key: ValueKey('frame-riwayat-arrow'),
-                            painter: _ShownArrow(),
+                      if (widget.arrow)
+                        Positioned(
+                          top: -11,
+                          left: middle - 9,
+                          width: 18,
+                          height: 12,
+                          child: const IgnorePointer(
+                            child: CustomPaint(
+                              key: ValueKey('frame-riwayat-arrow'),
+                              painter: _ShownArrow(),
+                            ),
                           ),
                         ),
-                      ),
                     ],
                   );
                 },
@@ -7374,9 +7466,14 @@ class _PageHeader extends StatelessWidget {
     required this.juz,
     this.onUsul,
     this.juzKey,
+    this.mark = false,
   });
 
   final String surah;
+
+  /// Printed: «مصحف خذ الكتاب بقوة», small, between the surah and the juz
+  /// (the user, 2026-12-28).
+  final bool mark;
 
   /// On the juz's name, to find where it stands.
   final Key? juzKey;
@@ -7409,7 +7506,12 @@ class _PageHeader extends StatelessWidget {
         children: [
           Text('سورة $surah', style: style),
           Expanded(
-            child: onUsul == null
+            child: mark
+                ? const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 8),
+                    child: _HeadMark(),
+                  )
+                : onUsul == null
                 ? const SizedBox()
                 : Align(
                     // Clear of the arrow of the riwayat, in the middle.
@@ -7935,12 +8037,82 @@ class _SequentialMarginPageState extends State<_SequentialMarginPage> {
 /// highest of them.
 /// «مصحف خذ الكتاب بقوة» faint over the printed sheet, a watermark (the user,
 /// 2026-12-18).
+/// Over the notes beside the page's head: a code opening the page in the
+/// app with its readers, its farsh and usul with it, and what a star's number
+/// is (the user, 2026-12-28).
 class _PrintMark extends StatelessWidget {
-  const _PrintMark();
+  const _PrintMark({this.link, this.starNote = false});
+
+  /// What the code opens, a [PageLink]; none, no code.
+  final String? link;
+
+  /// The note on the evidence's stars.
+  final bool starNote;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = TextStyle(
+      fontSize: 9,
+      fontWeight: FontWeight.w600,
+      color: MushafColors.green,
+      height: 1.2,
+    );
+    return Align(
+      key: const ValueKey('print-mark'),
+      alignment: AlignmentDirectional.centerEnd,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (starNote) ...[
+              Text('أيُّ رقمٍ داخل ', style: style),
+              SizedBox.square(
+                dimension: 15,
+                child: CustomPaint(painter: _StarPainter(MushafColors.gold)),
+              ),
+              Text(
+                ' فهو رقم الدليل؛ فليُراجَع الدليلُ الذي يحمل هذا الرقم',
+                key: const ValueKey('print-star-note'),
+                style: style,
+              ),
+              const SizedBox(width: 8),
+            ],
+            if (link case final link?)
+              Container(
+                key: const ValueKey('print-page-code'),
+                color: Colors.white,
+                padding: const EdgeInsets.all(1.5),
+                child: QrImageView(
+                  data: link,
+                  size: 44,
+                  padding: EdgeInsets.zero,
+                  backgroundColor: Colors.white,
+                  errorCorrectionLevel: QrErrorCorrectLevel.M,
+                  eyeStyle: const QrEyeStyle(
+                    eyeShape: QrEyeShape.square,
+                    color: Color(0xFF1B3A2A),
+                  ),
+                  dataModuleStyle: const QrDataModuleStyle(
+                    dataModuleShape: QrDataModuleShape.square,
+                    color: Color(0xFF1B3A2A),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// «مصحف خذ الكتاب بقوة», small, in the printed page's head.
+class _HeadMark extends StatelessWidget {
+  const _HeadMark();
 
   @override
   Widget build(BuildContext context) => Center(
-    key: const ValueKey('print-mark'),
+    key: const ValueKey('print-head-mark'),
     child: FittedBox(
       fit: BoxFit.scaleDown,
       child: Row(
@@ -7948,17 +8120,16 @@ class _PrintMark extends StatelessWidget {
         children: [
           Icon(
             Icons.menu_book_rounded,
-            size: 16,
-            color: MushafColors.green.withAlpha(90),
+            size: 8,
+            color: MushafColors.green.withAlpha(110),
           ),
-          const SizedBox(width: 5),
+          const SizedBox(width: 2),
           Text(
             'مصحف «خذ الكتاب بقوة»',
             style: TextStyle(
-              fontSize: 15,
+              fontSize: 7,
               fontWeight: FontWeight.bold,
-              letterSpacing: 1,
-              color: MushafColors.green.withAlpha(90),
+              color: MushafColors.green.withAlpha(110),
             ),
           ),
         ],
@@ -8039,9 +8210,11 @@ class _RenderFitRow extends RenderBox
 }
 
 /// Each reader's name kept on one line, «أبو جعفر» never cut between two
-/// (the user, 2026-12-27): its spaces unbreaking, those after «،» not.
+/// (the user, 2026-12-27): its spaces unbreaking, those after «،» not, nor
+/// the one before «عن» (الدوري / عن أبي عمرو, too wide for its column whole;
+/// 2026-12-28).
 String _wholeNames(String names) =>
-    names.replaceAllMapped(RegExp('(?<!،) '), (_) => '\u00A0');
+    names.replaceAllMapped(RegExp('(?<!،) (?!عن )'), (_) => '\u00A0');
 
 /// Cells side by side, right to left, their widths found for the lowest
 /// line: each as narrow as that height lets it be, what is left shared by
@@ -9383,6 +9556,7 @@ class _UsulBox extends StatelessWidget {
     this.scale = 1,
     this.compact = false,
     this.evidence,
+    this.evidenceStar,
     this.lampPanel,
     this.grid = false,
     this.fill = false,
@@ -9423,6 +9597,11 @@ class _UsulBox extends StatelessWidget {
   /// In the lamp: a row's evidence, a line of its own under it (the user,
   /// 2026-12-08).
   final Widget? Function(List<Variant> readings, double width)? evidence;
+
+  /// Printed: the numbers of the bayts a row's readings point at, told
+  /// before, in a star beside its readers; no «راجع دليل» line (the user,
+  /// 2026-12-28).
+  final Widget? Function(List<Variant> readings)? evidenceStar;
   final double scale;
   final bool compact;
 
@@ -9507,7 +9686,7 @@ class _UsulBox extends StatelessWidget {
               ),
       ),
       child: Padding(
-        padding: _cellPadding,
+        padding: _gridPadding,
         child: Align(
           alignment: AlignmentDirectional.centerStart,
           child: child ?? const SizedBox.shrink(),
@@ -9546,7 +9725,7 @@ class _UsulBox extends StatelessWidget {
                         ),
                 ),
                 child: Padding(
-                  padding: _cellPadding,
+                  padding: _gridPadding,
                   child: Align(
                     alignment: AlignmentDirectional.centerStart,
                     widthFactor: 1,
@@ -9657,15 +9836,27 @@ class _UsulBox extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(Icons.arrow_left, size: 12 * scale, color: color),
+                      // Its line under the words, not through their
+                      // letters as the font's underline (the user,
+                      // 2026-12-28).
                       Flexible(
-                        child: Text(
-                          '${label.substring(chapter.length + 2, label.length - 1)}:',
-                          style: TextStyle(
-                            fontSize: 8.5 * scale,
-                            fontWeight: FontWeight.bold,
-                            color: color,
-                            decoration: TextDecoration.underline,
-                            decorationColor: color.withAlpha(140),
+                        child: Container(
+                          padding: EdgeInsets.only(bottom: 0.5 * scale),
+                          decoration: BoxDecoration(
+                            border: Border(
+                              bottom: BorderSide(
+                                color: color.withAlpha(140),
+                                width: 0.6 * scale,
+                              ),
+                            ),
+                          ),
+                          child: Text(
+                            '${label.substring(chapter.length + 2, label.length - 1)}:',
+                            style: TextStyle(
+                              fontSize: 8.5 * scale,
+                              fontWeight: FontWeight.bold,
+                              color: color,
+                            ),
                           ),
                         ),
                       ),
@@ -9682,12 +9873,29 @@ class _UsulBox extends StatelessWidget {
           final (g, items, readers, faces) = row;
           final told = data.told(row);
           final beside = data.beside[n];
+          final cited = [
+            for (final i in items)
+              for (final v in [...i.readings, ...i.joined])
+                if (readers.contains(v.riwayaId)) _ofAsl(v, g.label),
+          ];
+          final star = evidenceStar?.call(cited);
           Widget face() => told
               ? _gridFace(g, _restFace(readers, faces), keyed: false)
               : _countWhere(items) != null
               ? _countFace(g, faces, _countWhere(items)!, items.first.ayah)
               : _gridFace(g, faces);
-          Widget who() => told ? _restWho(readers) : _gridReaders(readers);
+          Widget who() {
+            final names = told ? _restWho(readers) : _gridReaders(readers);
+            final at = star;
+            if (at == null) return names;
+            return Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 3 * scale,
+              children: [names, at],
+            );
+          }
+
           // Printed: a row of more than two lines told one part under
           // another across the table, its words, then its face, then its
           // readers; its asl's name then over it (the user, 2026-12-27).
@@ -9755,7 +9963,7 @@ class _UsulBox extends StatelessWidget {
                                 ),
                               ),
                               child: Padding(
-                                padding: _cellPadding,
+                                padding: _gridPadding,
                                 child: Center(widthFactor: 1, child: who()),
                               ),
                             ),
@@ -9765,7 +9973,7 @@ class _UsulBox extends StatelessWidget {
                     ),
                   ),
                   probe: Padding(
-                    padding: _cellPadding,
+                    padding: _gridPadding,
                     child: Text(
                       'ا',
                       style: TextStyle(
@@ -9781,10 +9989,7 @@ class _UsulBox extends StatelessWidget {
             lines.add(
               _gridLine(tint, [
                 _gridCell(flex[0], _gridWords(g, items), first: true),
-                _gridCell(
-                  flex[1],
-                  told ? _restWho(readers) : _gridReaders(readers),
-                ),
+                _gridCell(flex[1], who()),
                 _gridCell(
                   flex[2],
                   told
@@ -9818,11 +10023,7 @@ class _UsulBox extends StatelessWidget {
               ]),
             );
           }
-          if (evidence?.call([
-                for (final i in items)
-                  for (final v in [...i.readings, ...i.joined])
-                    if (readers.contains(v.riwayaId)) _ofAsl(v, g.label),
-              ], width * all / (all + _nameFlex) - 12)
+          if (evidence?.call(cited, width * all / (all + _nameFlex) - 12)
               case final ev?) {
             // Printed: the row kept on the sheet and column of its bayts,
             // not they at the top of the next without it (the user,
@@ -9831,17 +10032,20 @@ class _UsulBox extends StatelessWidget {
             // One cell across: no measuring of its height ahead (a bayt's
             // wrapped words measured short).
             lines.add(
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: tint,
-                  border: Border(
-                    top: BorderSide(
-                      color: MushafColors.gold.withAlpha(200),
-                      width: 0.8,
+              _GoneIfEmpty(
+                below: _cellPadding.vertical + 1,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: tint,
+                    border: Border(
+                      top: BorderSide(
+                        color: MushafColors.gold.withAlpha(200),
+                        width: 0.8,
+                      ),
                     ),
                   ),
+                  child: Padding(padding: _gridPadding, child: ev),
                 ),
-                child: Padding(padding: _cellPadding, child: ev),
               ),
             );
           }
@@ -9873,7 +10077,7 @@ class _UsulBox extends StatelessWidget {
           _SideHead(
             share: _nameFlex / (all + _nameFlex),
             color: _tint(color, head: true),
-            child: Padding(padding: _cellPadding, child: nameCell),
+            child: Padding(padding: _gridPadding, child: nameCell),
           ),
           lines,
           sticky,
@@ -9894,7 +10098,7 @@ class _UsulBox extends StatelessWidget {
                 children: [
                   ColoredBox(
                     color: _tint(color, head: true),
-                    child: Padding(padding: _cellPadding, child: nameCell),
+                    child: Padding(padding: _gridPadding, child: nameCell),
                   ),
                   // A chapter of no rows (all told elsewhere) has no last.
                   ...lines.take(lines.isEmpty ? 0 : lines.length - 1),
@@ -9931,7 +10135,7 @@ class _UsulBox extends StatelessWidget {
                     child: ColoredBox(
                       color: _tint(color, head: true),
                       child: Padding(
-                        padding: _cellPadding,
+                        padding: _gridPadding,
                         child: Align(
                           alignment: AlignmentDirectional.centerStart,
                           child: nameCell,
@@ -10128,8 +10332,18 @@ class _UsulBox extends StatelessWidget {
                 ? 'hamza-word-ways'
                 : 'hamza-ways:${g.label}:${g.ways.join('|')}',
           ),
-    style: TextStyle(fontSize: 8.5 * scale, height: 1.3, color: g.color),
+    style: TextStyle(
+      fontSize: 8.5 * scale,
+      height: grid ? 1.15 : 1.3,
+      color: g.color,
+    ),
   );
+
+  /// The cells' padding: printed, a little space only over and under their
+  /// words, for a larger hand (the user, 2026-12-28).
+  EdgeInsets get _gridPadding => grid
+      ? const EdgeInsets.symmetric(horizontal: 4, vertical: 0.5)
+      : _cellPadding;
 
   /// The rules told: a rule with no kinds or faces on its line; the others
   /// under the name of their chapter, each kind with its table.
@@ -10916,6 +11130,14 @@ class _UsulBox extends StatelessWidget {
     ),
   );
 
+  /// Whether [i]'s next word is told after it, its word elsewhere on the
+  /// page too.
+  static bool _nextTold(_UsulItem i, int places) =>
+      places == 1 &&
+      i.twinOnPage &&
+      !i.text.trim().contains(' ') &&
+      i.word + 1 < i.ayah.words.length;
+
   Widget _item(
     _UsulGroup g,
     _UsulItem i, {
@@ -10952,13 +11174,30 @@ class _UsulBox extends StatelessWidget {
           ]
         else
           _usulWord(i, g.color),
+        // Its word elsewhere on the page too: the next word in ink, not
+        // coloured, only to tell which (إِنِّيَ أَخَافُ; the user, 2026-12-28).
+        if (_nextTold(i, places))
+          Text(
+            ' ${i.ayah.words[i.word + 1]}',
+            key: ValueKey(
+              'usul-next:${g.label}:${i.ayah.surah}:${i.ayah.number}:${i.word}',
+            ),
+            style: TextStyle(
+              fontFamily: 'Hafs',
+              fontSize: 12 * scale,
+              color: MushafColors.ink,
+            ),
+          ),
         // A word told more than once in the chapter, each by its own ruling:
         // its ayah beside it (مُوسَىٰ - آية ٥١، مُوسَىٰ - آية ٥٣ (وقفًا فقط), the
         // user, 2026-11-29). Not in the farsh.
         // A reader told the word twice, each by another ruling; not several
         // readers each once at the same places (إِنِّيٓ for Hafs beside
         // Warsh's, the user, 2026-11-30).
-        if (_repeatedFor(g, i) || (places == 1 && i.againOnPage))
+        // Not where the next word tells which (مُوسَىٰ أَرۡبَعِينَ, not «مُوسَىٰ
+        // أَرۡبَعِينَ - آية ٥١»; the user, 2026-12-28).
+        if ((_repeatedFor(g, i) || (places == 1 && i.againOnPage)) &&
+            !_nextTold(i, places))
           Text(
             ' - آية ${arabicDigits(i.ayah.number)}',
             key: ValueKey(
@@ -11227,6 +11466,9 @@ class _UsulBox extends StatelessWidget {
     final style = TextStyle(
       fontFamily: 'Hafs',
       fontSize: 12 * scale,
+      // Printed: less space over and under the words (the user,
+      // 2026-12-28).
+      height: grid ? 1.6 : null,
       color: color,
     );
     Widget text(String shown, [int? hiddenHamza]) =>
@@ -11591,7 +11833,12 @@ class _EntryView extends StatelessWidget {
                                     g.description.isEmpty ||
                                     g.imala) ...[
                                   _wordSpan(g, e, reading),
-                                  ?_ayahSpan(e, label, ayah: !below),
+                                  ?_ayahSpan(
+                                    e,
+                                    label,
+                                    ayah: !below,
+                                    size: reading,
+                                  ),
                                   // Right after the word (إِبۡرَٰهَٰمَ (جميعًا), the
                                   // user, 2026-11-21).
                                   ?_togetherSpan(e, label),
@@ -11599,7 +11846,13 @@ class _EntryView extends StatelessWidget {
                                 if (!(g.text.isNotEmpty ||
                                     g.description.isEmpty ||
                                     g.imala))
-                                  ?_ayahSpan(e, label, ayah: !below),
+                                  ?_ayahSpan(
+                                    e,
+                                    label,
+                                    ayah: !below,
+                                    size: reading,
+                                    word: true,
+                                  ),
                                 if (g.description.isNotEmpty)
                                   _descriptionSpan(
                                     g.description,
@@ -11626,20 +11879,40 @@ class _EntryView extends StatelessWidget {
   }
 
   /// « - آية ٤٨» of a word on the page again in another ayah, null else.
+  /// The word twice in its ayah: the word after it, in ink, not «(الأولى)»
+  /// (إِن صَدُّوكُمۡ، المائدة ٢; the user, 2026-12-28); with Hafs's word
+  /// before it where the row draws none ([word]).
   static InlineSpan? _ayahSpan(
     HameshEntry e,
     TextStyle label, {
     bool ayah = true,
+    double? size,
+    bool word = false,
   }) {
-    final place = e.placeInAyah;
-    if (!(ayah && e.ayahTold) && place == null) return null;
+    final next = e.placeInAyah == null ? null : e.nextInAyah;
+    final place = next == null ? e.placeInAyah : null;
+    if (!(ayah && e.ayahTold) && place == null && next == null) return null;
+    final ink = TextStyle(
+      fontFamily: 'Hafs',
+      fontSize: size ?? label.fontSize,
+      color: MushafColors.ink,
+    );
     return TextSpan(
-      text: [
-        if (place != null) ' ($place)',
-        if (ayah && e.ayahTold) ' - آية ${arabicDigits(e.ayah.number)}',
-        ' ',
-      ].join(),
-      style: label.copyWith(fontWeight: FontWeight.w600),
+      children: [
+        if (next != null)
+          TextSpan(
+            text: word ? '${e.ayah.words[e.word]} $next' : ' $next',
+            style: ink,
+          ),
+        TextSpan(
+          text: [
+            if (place != null) ' ($place)',
+            if (ayah && e.ayahTold) ' - آية ${arabicDigits(e.ayah.number)}',
+            ' ',
+          ].join(),
+          style: label.copyWith(fontWeight: FontWeight.w600),
+        ),
+      ],
     );
   }
 
@@ -11790,13 +12063,19 @@ class _EntryView extends StatelessWidget {
                               g.description.isEmpty ||
                               g.imala) ...[
                             _wordSpan(g, e, reading),
-                            ?_ayahSpan(e, label, ayah: !below),
+                            ?_ayahSpan(e, label, ayah: !below, size: reading),
                             ?_togetherSpan(e, label),
                           ],
                           if (!(g.text.isNotEmpty ||
                               g.description.isEmpty ||
                               g.imala))
-                            ?_ayahSpan(e, label, ayah: !below),
+                            ?_ayahSpan(
+                              e,
+                              label,
+                              ayah: !below,
+                              size: reading,
+                              word: true,
+                            ),
                           if (g.description.isNotEmpty)
                             _descriptionSpan(
                               g.description,
@@ -12988,4 +13267,179 @@ class _RenderShrunk extends RenderProxyBox {
         hitTest: (result, position) =>
             child?.hitTest(result, position: position) ?? false,
       );
+}
+
+/// The numbers of the bayts shown before that a row points at, each in a
+/// gold star, hollow, the number inside, beside its readers (the user,
+/// 2026-12-28: no «راجع دليل»).
+class _EvidenceStar extends StatefulWidget {
+  const _EvidenceStar({
+    required this.claims,
+    required this.owner,
+    required this.size,
+  });
+
+  final EvidenceClaims claims;
+  final Object owner;
+  final double size;
+
+  @override
+  State<_EvidenceStar> createState() => _EvidenceStarState();
+}
+
+class _EvidenceStarState extends State<_EvidenceStar> {
+  @override
+  void initState() {
+    super.initState();
+    widget.claims.starAt(widget.owner);
+  }
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<Set<int>>(
+    valueListenable: widget.claims.starOf(widget.owner),
+    builder: (context, refs, _) {
+      if (refs.isEmpty) return const SizedBox.shrink();
+      final side = widget.size * 2.6;
+      return Wrap(
+        key: const ValueKey('evidence-star'),
+        spacing: 1,
+        children: [
+          for (final n in refs.toList()..sort())
+            SizedBox(
+              width: side,
+              height: side,
+              child: CustomPaint(
+                painter: _StarPainter(
+                  MushafColors.gold,
+                  number: arabicDigits(n),
+                  // The page's own font, as a Text would have it.
+                  style: DefaultTextStyle.of(context).style.merge(
+                    TextStyle(
+                      fontSize: widget.size * (n > 9 ? 0.8 : 0.95),
+                      fontWeight: FontWeight.bold,
+                      color: MushafColors.green,
+                      height: 1,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      );
+    },
+  );
+}
+
+/// A five-pointed star filling its box, its outline only.
+class _StarPainter extends CustomPainter {
+  const _StarPainter(this.color, {this.number = '', this.style});
+
+  final Color color;
+
+  /// Drawn at the star's very middle, its digits' ink centred there (the
+  /// user, 2026-12-28).
+  final String number;
+  final TextStyle? style;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final outer = size.shortestSide / 2;
+    final inner = outer * 0.55;
+    final path = Path();
+    for (var i = 0; i < 10; i++) {
+      final r = i.isEven ? outer : inner;
+      final a = -math.pi / 2 + i * math.pi / 5;
+      final p = c + Offset(r * math.cos(a), r * math.sin(a));
+      i == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
+    }
+    path.close();
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(1.0, size.shortestSide * 0.06)
+        ..strokeJoin = StrokeJoin.round,
+    );
+    if (number.isEmpty) return;
+    final text = TextPainter(
+      text: TextSpan(text: number, style: style),
+      textDirection: TextDirection.rtl,
+    )..layout();
+    final metrics = text.computeLineMetrics().firstOrNull;
+    final em = style?.fontSize ?? 10;
+    // The digits stand on the baseline about 0.7 em high.
+    final baseline = metrics?.ascent ?? em * 0.8;
+    text.paint(
+      canvas,
+      Offset(c.dx - text.width / 2, c.dy + em * 0.35 - baseline),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_StarPainter old) =>
+      old.color != color || old.number != number || old.style != style;
+}
+
+/// [child] not drawn, and of no height, where it is no taller than [below]:
+/// a line of bayts holding nothing (its pointer a star by the readers).
+class _GoneIfEmpty extends SingleChildRenderObjectWidget {
+  const _GoneIfEmpty({required this.below, required super.child});
+
+  final double below;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderGoneIfEmpty(below);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderGoneIfEmpty r) =>
+      r.below = below;
+}
+
+class _RenderGoneIfEmpty extends RenderProxyBox {
+  _RenderGoneIfEmpty(this._below);
+
+  double _below;
+  set below(double v) {
+    if (v == _below) return;
+    _below = v;
+    markNeedsLayout();
+  }
+
+  bool _gone = false;
+
+  @override
+  void performLayout() {
+    final c = child;
+    if (c == null) {
+      size = constraints.smallest;
+      return;
+    }
+    c.layout(constraints, parentUsesSize: true);
+    _gone = c.size.height <= _below;
+    size = _gone ? constraints.constrain(Size(c.size.width, 0)) : c.size;
+  }
+
+  @override
+  double computeMinIntrinsicHeight(double width) {
+    final h = super.computeMinIntrinsicHeight(width);
+    return h <= _below ? 0 : h;
+  }
+
+  @override
+  double computeMaxIntrinsicHeight(double width) {
+    final h = super.computeMaxIntrinsicHeight(width);
+    return h <= _below ? 0 : h;
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (!_gone) super.paint(context, offset);
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      !_gone && super.hitTestChildren(result, position: position);
 }

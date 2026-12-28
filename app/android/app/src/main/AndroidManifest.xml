@@ -31,6 +31,14 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- The printed page's code, «khudh://p/3?r=...», opens that page
+                 with the readers printed. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="khudh" android:host="p"/>
+            </intent-filter>
         </activity>
         <!-- The screen taken for «الإبلاغ عن خطأ», shared with WhatsApp. -->
         <provider

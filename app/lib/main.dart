@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'data/mutashabihat_repository.dart';
+import 'data/page_link.dart';
 import 'data/quran_repository.dart';
 import 'data/variant_repository.dart';
 import 'state/reader_settings.dart';
@@ -12,6 +13,7 @@ import 'ui/ayah_sheet.dart';
 import 'ui/home_screen.dart';
 import 'services/error_report.dart';
 import 'ui/intro_screen.dart';
+import 'ui/reader_screen.dart';
 import 'ui/recitation_player.dart';
 import 'ui/theme.dart';
 
@@ -90,6 +92,49 @@ class _QiraatAppState extends State<QiraatApp> {
     } finally {
       _openingPlayer = false;
     }
+  }
+
+  /// The printed page's code (the user, 2026-12-28): the app opened by it, or
+  /// open when it is scanned.
+  static const _links = MethodChannel('qiraat/link');
+
+  @override
+  void initState() {
+    super.initState();
+    _links.setMethodCallHandler((call) async {
+      if (call.method == 'open') _openLink(call.arguments as String?);
+    });
+    _links.invokeMethod<String>('initial').then(_openLink, onError: (_) {});
+  }
+
+  /// «khudh://p/3?r=hafs,warsh»: page 3 of the Madinah mushaf, the readers
+  /// printed chosen, shown as Hafs, its farsh and usul with it.
+  void _openLink(String? link) {
+    final page = PageLink.parse(link);
+    if (page == null) return;
+    final readers = page.readers
+        .where(widget.variants.available.contains)
+        .toSet();
+    final settings = widget.settings;
+    if (readers.isNotEmpty) settings.setSelected(readers);
+    settings.displayed = null;
+    settings.openEdition(MushafEdition.madani, page.page);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _navigator.currentState?.pushAndRemoveUntil(
+        MaterialPageRoute<void>(builder: (_) => _home()),
+        (_) => false,
+      );
+      _navigator.currentState?.push(
+        MaterialPageRoute<void>(
+          builder: (_) => ReaderScreen(
+            mushafs: widget.mushafs,
+            variants: widget.variants,
+            mutashabihat: widget.mutashabihat,
+            settings: settings,
+          ),
+        ),
+      );
+    });
   }
 
   Widget _home() => HomeScreen(

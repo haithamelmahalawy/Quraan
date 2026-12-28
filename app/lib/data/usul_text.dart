@@ -2,7 +2,6 @@ import '../models/quran.dart';
 import 'arabic.dart';
 import 'reading_comparison.dart';
 import 'variant_repository.dart';
-import 'ya_idafa_hamza.dart';
 
 bool isYaqubSeparatedMadd(Variant reading) =>
     const {'ruways', 'rawh'}.contains(reading.riwayaId) &&
@@ -39,14 +38,9 @@ bool isRoutineMadd(Variant reading) {
 bool showYaqubYaIdafaExample(Variant reading, String reference) {
   // Every riwaya's ya as the other reads it is no difference (إِنِّيٓ أَعۡلَمُ).
   if (reading.rule != 'ya_idafa') return true;
-  // Abu 'Amr's quiet ya before a hamza with a damma, told with its bayts
-  // (وَإِنِّيٓ أُعِيذُهَا، the user, 2026-12-02).
-  if (const {'duri_abuamr', 'susi'}.contains(reading.riwayaId) &&
-      yaBeforeRaisedHamza.contains(
-        '${reading.surah}:${reading.ayah}:${reading.word}',
-      )) {
-    return true;
-  }
+  // Abu 'Amr's quiet ya before a hamza with a damma (إِنِّيٓ أُرِيدُ) is Hafs's
+  // reading: neither shaded nor told (the user, 2026-12-28, undoing
+  // 2026-12-02's «وَإِنِّيٓ أُعِيذُهَا»).
   // Al-Susi's «فَبَشِّرۡ عِبَادِ» (الزمر ١٧), drawn as Hafs's by its first face,
   // told by its three (the user, 2026-12-07).
   if (reading.riwayaId == 'susi' &&

@@ -598,6 +598,11 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
           return true;
         });
         if (cited.isNotEmpty) number = claims.numberOf(widget.owner!);
+        // A star beside the readers in place of «راجع دليل».
+        if (claims.starred(widget.owner!)) {
+          claims.pointTo(widget.owner!, refs);
+          refs.clear();
+        }
       }
       if (cited.isEmpty) {
         return refs.isEmpty
@@ -1134,6 +1139,24 @@ class EvidenceClaims {
   final _quiet = <Object>{};
 
   bool quiet(Object owner) => _quiet.contains(owner);
+
+  /// The rows whose pointer is a star beside their readers, and its numbers
+  /// (the user, 2026-12-28: no «راجع دليل»).
+  final _starred = <Object>{};
+  final _stars = <Object, ValueNotifier<Set<int>>>{};
+
+  void starAt(Object owner) => _starred.add(owner);
+  bool starred(Object owner) => _starred.contains(owner);
+  ValueNotifier<Set<int>> starOf(Object owner) =>
+      _stars[owner] ??= ValueNotifier(const {});
+
+  /// [owner]'s star told [refs], after this frame.
+  void pointTo(Object owner, Set<int> refs) {
+    final star = starOf(owner);
+    if (setEquals(star.value, refs)) return;
+    final now = {...refs};
+    WidgetsBinding.instance.addPostFrameCallback((_) => star.value = now);
+  }
 
   /// [key] taken by [owner] if no other row has it; else that row's number.
   int? claim(String key, Object owner) {
