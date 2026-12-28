@@ -419,3 +419,4 @@ descriptions, mutashabihat) and renders pages to `test/goldens/` (tag
   | `APPLE_TEAM_ID` | developer.apple.com → Membership details |
   | `ASC_KEY_ID`, `ASC_ISSUER_ID` | App Store Connect → Users and Access → Integrations → App Store Connect API (key with Admin role) |
   | `ASC_KEY_P8_BASE64` | the downloaded `AuthKey_XXXX.p8`, base64-encoded (`base64 -i AuthKey_XXXX.p8`) |
+ 
