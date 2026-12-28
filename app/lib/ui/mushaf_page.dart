@@ -1871,7 +1871,7 @@ class _MushafPageState extends State<MushafPage>
   }
 
   /// The page opened in the app with the readers printed, shown as Hafs:
-  /// «khudh://p/3?r=hafs,warsh» (the user, 2026-12-28).
+  /// a [PageLink] (the user, 2026-12-28).
   String get _pageLink => PageLink.of(
     widget.page,
     widget.settings.selected.where(widget.variants.available.contains),

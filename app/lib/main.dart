@@ -107,7 +107,7 @@ class _QiraatAppState extends State<QiraatApp> {
     _links.invokeMethod<String>('initial').then(_openLink, onError: (_) {});
   }
 
-  /// «khudh://p/3?r=hafs,warsh»: page 3 of the Madinah mushaf, the readers
+  /// A [PageLink]: its page of the Madinah mushaf, the readers
   /// printed chosen, shown as Hafs, its farsh and usul with it.
   void _openLink(String? link) {
     final page = PageLink.parse(link);

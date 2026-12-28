@@ -3,16 +3,19 @@ import 'dart:io';
 import 'dart:ui' show ImageFilter;
 
 import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/mutashabihat_repository.dart';
+import '../data/page_link.dart';
 import '../data/page_matcher.dart';
 import '../data/quran_repository.dart';
 import '../data/variant_repository.dart';
 import '../models/quran.dart';
 import '../services/page_scanner.dart';
 import '../services/qcf_fonts.dart';
+import '../services/qr_frame.dart';
 import '../state/reader_settings.dart';
 import 'mushaf_page.dart';
 import 'riwayat_panel.dart';
@@ -188,16 +191,26 @@ class _ScanScreenState extends State<ScanScreen>
   /// last one.
   Future<void> _loop(CameraController camera) async {
     while (_running && mounted && identical(_camera, camera)) {
-      if (!_ready) {
-        await Future.delayed(const Duration(milliseconds: 400));
-        continue;
-      }
       try {
-        await _scanner.idle;
+        if (_ready) await _scanner.idle;
         if (!mounted || !identical(_camera, camera)) return;
         final want = _wantFrame = Completer<Frame?>();
         final frame = await want.future.timeout(const Duration(seconds: 3));
         if (frame == null || !mounted || !identical(_camera, camera)) return;
+        // A printed page's code, in any mode and before any riwaya is
+        // chosen: its page opens at once with its readers (the user,
+        // 2026-12-28).
+        final code = PageLink.parse(await compute(readQr, frame));
+        if (!mounted || !identical(_camera, camera)) return;
+        if (code != null) {
+          HapticFeedback.heavyImpact();
+          unawaited(_openCode(code));
+          return;
+        }
+        if (!_ready) {
+          await Future.delayed(const Duration(milliseconds: 150));
+          continue;
+        }
         final found = await _scanner.scan(
           frame,
           mode: widget.settings.scanMode,
@@ -221,6 +234,18 @@ class _ScanScreenState extends State<ScanScreen>
         await Future.delayed(const Duration(milliseconds: 300));
       }
     }
+  }
+
+  /// The page of a printed page's code, with the readers it was printed
+  /// with, shown as Hafs.
+  Future<void> _openCode(PageLink code) async {
+    final readers = code.readers
+        .where(widget.variants.available.contains)
+        .toSet();
+    if (readers.isNotEmpty) widget.settings.setSelected(readers);
+    widget.settings.displayed = null;
+    setState(() => _found = null);
+    await _open(code.page);
   }
 
   /// Opens the page in the mushaf with the chosen riwayat; the camera is
