@@ -4300,6 +4300,18 @@ class _MushafPageState extends State<MushafPage>
     final stopping =
         (_letterReadings(ayah, w)?.any((v) => v.isStoppingTaqlil) ?? false) &&
         !m.shown.any((v) => v.word == w && !v.isUsul && !v.stopOnly);
+    // A stop's imala alone (رَءَا ٱلۡقَمَرَ، as مُوسَى ٱلۡكِتَٰبَ): its letters
+    // coloured, the word not glowing; read so in the joining by another
+    // (Shu'ba's ra), it glows (the user, 2026-12-29).
+    final stopImala =
+        (_letterReadings(
+              ayah,
+              w,
+            )?.any((v) => v.stopOnly && v.isImala && !v.isStoppingTaqlil) ??
+            false) &&
+        !(_letterReadings(ayah, w)?.any((v) => v.isImala && !v.stopOnly) ??
+            false) &&
+        !m.shown.any((v) => v.word == w && !v.stopOnly);
     final alert = widget.settings.diffAlert;
     Widget ink(String drawn, [int? hiddenHamza]) {
       final style = TextStyle(
@@ -4493,6 +4505,7 @@ class _MushafPageState extends State<MushafPage>
         : null;
     if (alert != null &&
         !stopping &&
+        !stopImala &&
         (part != null ||
             (m.color != null || coloured != null) &&
                 // A word of no row of its own, its letter merged into from the
@@ -10122,7 +10135,7 @@ class _UsulBox extends StatelessWidget {
                   wide: _gridFitLine(
                     tint,
                     [flex[1], flex[0], flex[2]],
-                    [who(), _gridWords(g, items), faceStar()],
+                    [who(), _gridWords(g, items, faces), faceStar()],
                   ),
                   // The words over the face, the readers one cell down
                   // beside both, as wide as their names (the user,
@@ -10132,7 +10145,7 @@ class _UsulBox extends StatelessWidget {
                   // line under them (the user, 2026-12-28).
                   stacked: _StackedCells(
                     words: _gridLine(tint, [
-                      _gridCell(all, _gridWords(g, items), first: true),
+                      _gridCell(all, _gridWords(g, items, faces), first: true),
                     ]),
                     face: _gridLine(tint, [
                       _gridCell(all, faceStar(), first: true),
@@ -10173,7 +10186,7 @@ class _UsulBox extends StatelessWidget {
           } else {
             lines.add(
               _gridLine(tint, [
-                _gridCell(flex[0], _gridWords(g, items), first: true),
+                _gridCell(flex[0], _gridWords(g, items, faces), first: true),
                 _gridCell(flex[1], who()),
                 _gridCell(
                   flex[2],
@@ -10428,7 +10441,7 @@ class _UsulBox extends StatelessWidget {
     );
   }
 
-  Widget _gridWords(_UsulGroup g, List<_UsulItem> items) {
+  Widget _gridWords(_UsulGroup g, List<_UsulItem> items, [String? face]) {
     final all = _together(items);
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -10440,7 +10453,14 @@ class _UsulBox extends StatelessWidget {
               usulEvidenceKey != null && n == all.length - 1 ? ' و ' : '، ',
               style: TextStyle(fontSize: 9 * scale, color: g.color),
             ),
-          _item(g, i, named: false, places: places, inTable: true),
+          _item(
+            g,
+            i,
+            named: false,
+            places: places,
+            inTable: true,
+            rowFace: face,
+          ),
         ],
       ],
     );
@@ -11348,6 +11368,7 @@ class _UsulBox extends StatelessWidget {
     bool named = true,
     int places = 1,
     bool inTable = false,
+    String? rowFace,
   }) => InkWell(
     key: ValueKey(
       'usul-reference:${g.label}:${i.ayah.surah}:${i.ayah.number}:${i.word}:${i.riwayat.join(',')}'
@@ -11474,7 +11495,12 @@ class _UsulBox extends StatelessWidget {
           ]))
             // «بالإمالة» alone says no more than the chapter (حمٓ, the user,
             // 2026-11-16).
-            if (!(d == 'بالإمالة' && readers == null))
+            if (!(d == 'بالإمالة' && readers == null) &&
+                // Nor what its row's face says already (رَءَا ٱلشَّمۡسَ:
+                // «إمالة الراء والهمزة وقفًا» under it; the user, 2026-12-29).
+                !(readers == null &&
+                    rowFace != null &&
+                    d.replaceFirst(RegExp('^ب'), '') == rowFace.trim()))
               Text(
                 readers == null ? ' ($d)' : ' ($d: $readers)',
                 style: TextStyle(fontSize: 9 * scale, color: g.color),
@@ -11915,20 +11941,25 @@ class _EntryView extends StatelessWidget {
     // Its row as tall as the taller of the two, the bayts' column growing
     // with the eye or the explanation opened in it (the user, 2026-12-15).
     if (below) {
+      // A column, not a one-column table: the table's border failed its
+      // assertion where the bayts' row came out empty (page 49).
       return _noteLine(
-        Table(
-          border: TableBorder.all(color: side.color, width: side.width),
-          children: [
-            TableRow(children: [_body(context, line: false)]),
-            TableRow(
-              children: [
-                KeyedSubtree(
+        DecoratedBox(
+          decoration: BoxDecoration(border: Border.fromBorderSide(side)),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _body(context, line: false),
+              DecoratedBox(
+                decoration: BoxDecoration(border: Border(top: side)),
+                child: KeyedSubtree(
                   key: const ValueKey('lamp-evidence-column'),
                   child: shared,
                 ),
-              ],
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -13138,10 +13169,24 @@ HameshEntry withAlike(
   // «أُسَٰر۪ىٰ»): Hafs's, with those reading as him (the user, 2026-12-10).
   final hafsAt = readingText(variants, null, e.ayah, e.word, end);
   // Nor the silah of its mim (Qalun's «تُفَٰدُوهُمُۥ»).
-  String bare(String t) => t
-      .replaceAll(RegExp(r'مُۥٓ?(?=[ۖ-ۜ]*( |$))'), 'مۡ')
-      .replaceAll(RegExp('[َ۪ٜ]'), '');
-  String farshOf(String text) => bare(text) == bare(hafsAt) ? hafsAt : text;
+  String bare(String t, {bool imala = false}) {
+    final silah = t.replaceAll(RegExp(r'مُۥٓ?(?=[ۖ-ۜ]*( |$))'), 'مۡ');
+    return imala ? silah.replaceAll(RegExp('[َ۪ٜ]'), '') : silah;
+  }
+
+  // The fatha dropped only beside an imala's sign: a fatha of its own is a
+  // farsh (أَصَلَوَٰتُكَ، the plural, for Hafs's أَصَلَوٰتُكَ; the user,
+  // 2026-12-29).
+  String farshOf(String text) {
+    if (bare(text) == bare(hafsAt)) return hafsAt;
+    final imala = RegExp('[۪ٜ]');
+    if ((imala.hasMatch(text) || imala.hasMatch(hafsAt)) &&
+        bare(text, imala: true) == bare(hafsAt, imala: true)) {
+      return hafsAt;
+    }
+    return text;
+  }
+
   // The second hamza of two words changed, the reader's farsh Hafs's
   // (ٱلشُّهَدَآءِ أَن for Warsh and Ruways): Hafs's word, its hamza a circled
   // letter (the user, 2026-12-16).

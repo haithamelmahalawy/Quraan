@@ -384,7 +384,11 @@ Map<String, int> buildYaqubUsul(Map quran, Map data, String id) {
       add(
         w,
         'mim_jam',
-        kasr
+        kasr &&
+                next.t.replaceAll(RegExp('[^ء-يٱ]'), '') == 'ٱلله'
+            // Before the Name, its lam thin (the user, 2026-12-29).
+            ? 'كسر ميم الجمع وصلًا إتباعًا للهاء قبل الساكن، وترقيق لفظ الجلالة'
+            : kasr
             ? 'بكسر ميم الجمع إتباعًا للهاء قبل الساكن'
             : 'بضم ميم الجمع إتباعًا للهاء قبل الساكن',
         36,
@@ -500,21 +504,8 @@ Map<String, int> buildYaqubUsul(Map quran, Map data, String id) {
         }
       }
     }
-    if (w.s == 53 && w.a == 50 && b.contains('الأولي')) {
-      add(
-        w,
-        'naql',
-        'بنقل حركة الهمزة إلى اللام وإدغام تنوين عادًا في اللام وصلاً',
-        19,
-        text: 'ٱلُّولَىٰ',
-        context: '${previous?.t ?? ''} ${w.t}',
-        ways: [
-          'الابتداء: لَأُولَى وهو المقدّم',
-          'الابتداء: اَلُولَى',
-          'الابتداء: لُولَى',
-        ],
-      );
-    }
+    // «عَادٗا اَ۬لُّاولَىٰ» (النجم ٥٠): a farsh, worded as Abu 'Amr's (the
+    // user, 2026-12-29).
     if (id == 'ruways' && w.s == 55 && w.a == 54 && b == 'إستبرق') {
       add(
         w,
@@ -554,8 +545,9 @@ Map<String, int> buildYaqubUsul(Map quran, Map data, String id) {
         text: w.t.replaceAll(RegExp(r'ذ[ْۡ]?ت'), 'ذتّ'),
       );
     }
+    // «رَبِّكَ تَّمَارَىٰ» (النجم ٥٥) a farsh, not the big idgham (the user,
+    // 2026-12-29).
     if ((w.s == 4 && w.a == 36 && b == 'والصاحب') ||
-        (w.s == 53 && w.a == 55 && b == 'ربك') ||
         (id == 'ruways' &&
             ((w.s == 23 && w.a == 101 && b == 'أنساب') ||
                 (w.s == 20 &&
@@ -647,6 +639,9 @@ Map<String, int> buildYaqubUsul(Map quran, Map data, String id) {
     final firstPersonYa =
         RegExp(r'^(?:[وفبل])?(?:إلي|علي|لدي|يدي|والدي|ابنتي|بمصرخي)$')
             .hasMatch(b) ||
+        // «وَلِوَٰلِدَيَّ» (إبراهيم ٤١، نوح ٢٨) as «فِيهِنَّهۡ» (the user,
+        // 2026-12-29).
+        b == 'ولوالدي' ||
         (const {'بني', 'وبني', 'يابني'}.contains(b) && w.t.contains('نِ'));
     final stopHa =
         const {
@@ -703,7 +698,7 @@ Map<String, int> buildYaqubUsul(Map quran, Map data, String id) {
         w,
         'rasm_stop',
         b.contains('كأين')
-            ? 'بالوقف على الياء اضطرارًا أو اختبارًا'
+            ? 'الوقف على الياء الساكنة دون تنوين (عند الوقف اختبارًا أو اضطرارًا)'
             : 'بإثبات الألف وقفًا',
         29,
         stop: true,

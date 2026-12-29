@@ -2946,10 +2946,15 @@ class Manzumat {
         !v.isUsul &&
         RegExp(r'^[وف]?ا?([يت]ا?مر(كم|هم)|يشعركم)$')
             .hasMatch(_letters(hafs.split(' ').first))) {
-      // «وَلَا يَأۡمُرَكُمۡ، أَيَأۡمُرُكُم» (آل عمران ٨٠): «وَرَفْعُ وَلاَ يَأْمُرْكُمُو
-      // رُوحُهُ سَماَ» before them (the user, 2026-12-25).
-      if (v.surah == 3 && v.ayah == 80) return {564, 453, 454, 455};
-      return {453, 454, 455};
+      // The bayts of the iskan and its ikhtilas, Abu 'Amr's; a raf' of
+      // «وَلَا يَأۡمُرَكُمۡ» (آل عمران ٨٠) alone, of Nafi', Ibn Kathir and al-Kisa'i,
+      // its «وَرَفْعُ وَلاَ يَأْمُرْكُمُو رُوحُهُ سَماَ» (564) alone (the user,
+      // 2026-12-25, 2026-12-29).
+      final iskan = RegExp('إسكان|اختلاس').hasMatch(v.description);
+      if (v.surah == 3 && v.ayah == 80 && v.word == 1) {
+        return iskan ? {564, 453, 454, 455} : {564};
+      }
+      if (iskan) return {453, 454, 455};
     }
     // Abu 'Amr's «يَنصُرۡكُمۡ» (آل عمران ١٦٠، الملك ٢٠): «وَإِسْكَانُ بَارِئْكُمْ ...»
     // and «وَيَنْصُرُكُمْ أَيْضاً ... مُخْتَلِساً جَلَا» (454، 455) (the user,
@@ -4153,10 +4158,20 @@ class Manzumat {
         const {'11:41:5', '11:42:12'}.contains(at)) {
       return {757};
     }
-    // «أَصَلَوَٰتُكَ» (هود ٨٧) of Qalun and Ibn Kathir, the plural: «صَلاَتَكَ
-    // وَحِّدْ ... شَذًّا عَلَا» and «وَوَحِّدْ لَهُمْ في هُودَ».
+    // «أَصَلَوَٰتُكَ» (هود ٨٧) of all who read the plural: «صَلاَتَكَ
+    // وَحِّدْ ... شَذًّا عَلَا» and «وَوَحِّدْ لَهُمْ في هُودَ» (Abu 'Amr, Warsh
+    // and Ibn 'Amir too; the user, 2026-12-29).
     if (poem == Poem.shatibiyya &&
-        const {'qalun', 'bazzi', 'qunbul'}.contains(v.riwayaId) &&
+        const {
+          'qalun',
+          'warsh',
+          'bazzi',
+          'qunbul',
+          'duri_abuamr',
+          'susi',
+          'hisham',
+          'ibn_dhakwan',
+        }.contains(v.riwayaId) &&
         at == '11:87:2') {
       return {733, 734};
     }

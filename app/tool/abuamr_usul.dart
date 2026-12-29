@@ -277,7 +277,11 @@ Map<String, int> buildAbuAmrUsul(
         1,
         '${w.t.substring(0, m.start)}هِمِ${m[1]}',
         'u',
-        'بكسر ميم الجمع إتباعًا للهاء قبل الساكن',
+        // Before the Name, its lam thin after the kasra (يُغۡنِهِمِ ٱللَّهُ, the
+        // user, 2026-12-29).
+        n.t.replaceAll(RegExp('[^ء-يٱ]'), '') == 'ٱلله'
+            ? 'كسر ميم الجمع وصلًا إتباعًا للهاء قبل الساكن، وترقيق لفظ الجلالة'
+            : 'بكسر ميم الجمع إتباعًا للهاء قبل الساكن',
         'mim_jam',
         {'context': '${w.t} ${n.t}'},
       ),
@@ -1173,6 +1177,12 @@ Map<String, int> buildAbuAmrUsul(
       (24, 15, 10),
       (30, 50, 2),
       (31, 23, 3),
+      // The nun into the lam or the ra after an idgham of the dhal before
+      // it (وَإِذۡ زَّيَّنَ لَهُمُ، وَإِذۡ تَأَذَّنَ رَبُّكَ), and «أُذِنَ لَهُۥ» with
+      // its farsh (the user, 2026-12-29).
+      (7, 167, 1),
+      (8, 48, 1),
+      (34, 23, 6),
     ]) {
       if (rows.any(
         (r) =>

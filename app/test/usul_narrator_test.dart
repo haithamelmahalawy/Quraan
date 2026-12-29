@@ -199,9 +199,15 @@ void main() {
       const ValueKey('usul-reference:فواتح السور:2:1:0:ibn_wardan'),
     );
     expect(item, findsOneWidget);
+    // Told once, in the row's face, not again beside the letters (the
+    // user, 2026-12-29).
     expect(
       find.descendant(of: item, matching: find.text(' ($sakt)')),
-      findsOneWidget,
+      findsNothing,
+    );
+    expect(
+      find.textContaining(sakt.substring(1), findRichText: true),
+      findsWidgets,
     );
     // Every reader's, in its own chapter: Hisham's imala of «الٓرۚ».
     final page = quran.ayah(10, 1).page;
@@ -242,8 +248,16 @@ void main() {
       ),
     );
     await t.pump();
-    expect(find.text(' ($sakt)'), findsOneWidget);
-    expect(find.text(' (بإمالة الراء)'), findsOneWidget);
+    // Each told once, in its row's face (the user, 2026-12-29).
+    expect(find.text(' ($sakt)'), findsNothing);
+    expect(
+      find.textContaining(sakt.substring(1), findRichText: true),
+      findsWidgets,
+    );
+    expect(
+      find.textContaining('إمالة الراء', findRichText: true),
+      findsWidgets,
+    );
     expect(t.takeException(), isNull);
   });
 

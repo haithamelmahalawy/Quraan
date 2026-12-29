@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import '../data/arabic.dart';
 
 /// The ishmam's sign put after its letter in a word's parts: a dot painted
-/// over the letter, clear of its marks, in the ishmam's colour (the user,
-/// 2026-11-22). A mark no Quran text uses, never drawn by the font.
+/// beside the letter, on its left, in the ishmam's colour (the user,
+/// 2026-11-22, 2026-12-29). A mark no Quran text uses, never drawn by the font.
 const ishmamSign = 'ٚ';
 
 /// Repairs the Hafs font's anchors without changing the source Quran text.
@@ -203,6 +203,16 @@ class HafsFontMarks extends StatelessWidget {
   static bool _daggerBesideTa(String cluster) =>
       cluster.startsWith('ط') && cluster.contains('ٰ') && cluster.contains('ٓ');
 
+  /// The dagger alif of a final shin with its fatha (حَٰشَٰ for Abu 'Amr,
+  /// يوسف ٣١، ٥١): the font sets it over the shin's dots, across the fatha;
+  /// it stands over the shin's last stroke, at its left (the user,
+  /// 2026-12-29).
+  static bool _daggerEndShin(String cluster, String after) =>
+      cluster.startsWith('ش') &&
+      cluster.contains('ٰ') &&
+      cluster.contains('َ') &&
+      (after.isEmpty || after.startsWith(' '));
+
   /// The shadda over the small ya on one tooth (وَلِـِّۧيَ، الأعراف ١٩٦): the font
   /// sets it across the small ya; it is drawn apart, above it.
   static bool _shaddaOverSmallYa(String cluster) =>
@@ -249,7 +259,8 @@ class HafsFontMarks extends StatelessWidget {
           _daggerApart(cluster, previous) ||
           _daggerOffShadda(cluster) ||
           _shaddaOverSmallYa(cluster) ||
-          _daggerBesideTa(cluster)) {
+          _daggerBesideTa(cluster) ||
+          _daggerEndShin(cluster, text.substring(m.end))) {
         return true;
       }
       previous = cluster;
@@ -361,6 +372,10 @@ class HafsFontMarks extends StatelessWidget {
         thin.add(m.start);
       }
       if (_daggerOffShadda(m[0]!)) {
+        final markAt = full.indexOf('ٰ', m.start);
+        marks[markAt] = placed[markAt].$2;
+      }
+      if (_daggerEndShin(m[0]!, full.substring(m.end))) {
         final markAt = full.indexOf('ٰ', m.start);
         marks[markAt] = placed[markAt].$2;
       }
@@ -517,14 +532,27 @@ const nameHaKasraDrop = .08;
 /// And how far right of the ha's middle, in font sizes.
 const nameHaKasraShift = .07;
 
-/// The ishmam's dot over its letter: its radius, and how high its centre
-/// stands over the line, in font sizes: over a short letter, one with dots
-/// above, a tall one, and higher over a vowel, shadda or sukun above it.
-const ishmamRadius = .065;
-const ishmamOverShort = .76;
-const ishmamOverDots = .80;
-const ishmamOverTall = 1.08;
-const ishmamOverMark = .30;
+/// The ishmam's dot beside its letter, on its left, in the line as in the
+/// printed Mushaf («وَقِيلَ»: the dot after the qaf, the user, 2026-12-29), not
+/// over it: its radius, how high its centre stands over the baseline, and how
+/// far left of the letter, in font sizes.
+const ishmamRadius = .10;
+const ishmamRise = .34;
+const ishmamGap = -.07;
+
+/// Over a sin or shin (سِيٓءَ): on its last tooth, higher, clear of the madd
+/// over the ya after it (the user, 2026-12-29): how far right of the letter's
+/// left end, and how high.
+const ishmamOnTooth = .14;
+const ishmamToothRise = .36;
+
+/// Beside a jim or ha (وَحِيلَ، وَجِاْيٓءَ): over the tip of its head on the
+/// left, clear of it: how far left of the letter's left end, and how high.
+const ishmamBesideHead = .06;
+const ishmamHeadRise = .40;
+
+/// Before an alif (وَجِاْيٓءَ): right of the alif, over the jim's head.
+const ishmamBeforeAlif = .075;
 
 /// Where the taqlil's diamond stands under the imala sign's baseline, and its
 /// half height, in font sizes.
@@ -565,6 +593,10 @@ const imalaUnderJim = .26;
 
 /// How low the dagger alif beside a ta stands, and its madd, in font sizes.
 const taDaggerDrop = .30;
+
+/// The final shin's dagger alif: from the letter's left edge, inward.
+const shinDaggerShift = .16;
+const shinDaggerDrop = .30;
 const taDaggerMaddDrop = -.02;
 
 /// How high the shadda over a small ya stands, in font sizes (negative: up).
@@ -605,6 +637,10 @@ class _QuranMarkPainter extends CustomPainter {
       for (final (at, _, sign) in targets)
         if (sign == 'ٰ' && source.startsWith('ط', at)) at,
     };
+    final shinDaggers = {
+      for (final (at, _, sign) in targets)
+        if (sign == 'ٰ' && source.startsWith('ش', at)) at,
+    };
     for (final (at, color, sign) in targets) {
       final sakt = sign == 'ۜ';
       final taqlil = sign == taqlilSign;
@@ -634,20 +670,26 @@ class _QuranMarkPainter extends CustomPainter {
         (l) => l.baseline >= box.top && l.baseline <= box.bottom,
       );
       if (sign == ishmamSign) {
-        final cluster = source.substring(at, end);
-        final tall = RegExp('^[اأإآلكطظ]').hasMatch(cluster);
-        final dotted = RegExp('^[قغضفنتثشخذزظ]').hasMatch(cluster);
-        // Over the vowel, shadda or sukun above the letter too.
-        final marked = RegExp('[َُّْٰۡٓ]').hasMatch(cluster);
-        final rise =
-            (tall
-                ? ishmamOverTall
-                : dotted
-                ? ishmamOverDots
-                : ishmamOverShort) +
-            (marked ? ishmamOverMark : 0);
+        final teeth = RegExp('^[سش]').hasMatch(source.substring(at, end));
+        final head = RegExp('^[جحخ]').hasMatch(source.substring(at, end));
+        final alifAfter = source.startsWith('ا', end);
         canvas.drawCircle(
-          Offset((box.left + box.right) / 2, line.baseline - font * rise),
+          Offset(
+            teeth
+                ? box.left + font * ishmamOnTooth
+                : head && alifAfter
+                ? box.left + font * ishmamBeforeAlif
+                : head
+                ? box.left - font * ishmamBesideHead
+                : box.left - font * (ishmamRadius + ishmamGap),
+            line.baseline -
+                font *
+                    (teeth
+                        ? ishmamToothRise
+                        : head
+                        ? ishmamHeadRise
+                        : ishmamRise),
+          ),
           font * ishmamRadius,
           Paint()..color = color ?? style.color ?? Colors.black,
         );
@@ -881,6 +923,8 @@ class _QuranMarkPainter extends CustomPainter {
       final daggerOffShadda = sign == 'ٰ' && source.startsWith('ف', at);
       // The dagger alif beside the ta, and its madd over it (طَٰٓئِفٞ).
       final taDagger = (sign == 'ٰ' || sign == 'ٓ') && taDaggers.contains(at);
+      // The dagger alif over the final shin's last stroke (حَٰشَٰ).
+      final shinDagger = sign == 'ٰ' && shinDaggers.contains(at);
       // The shadda over the small ya on its tooth (وَلِـِّۧيَ).
       final shaddaOverYa =
           sign == 'ّ' && source.substring(at, end).contains('ۧ');
@@ -889,7 +933,11 @@ class _QuranMarkPainter extends CustomPainter {
           source.startsWith('ى', at) &&
           source.substring(at, end).contains('ٓ');
       final origin = Offset(
-        (daggerOffShadda || taDagger ? box.left : (box.left + box.right) / 2) -
+        (shinDagger
+                ? box.left + font * shinDaggerShift
+                : daggerOffShadda || taDagger
+                ? box.left
+                : (box.left + box.right) / 2) -
             mark.width / 2 -
             (besideHamza
                 ? font * .20
@@ -997,6 +1045,8 @@ class _QuranMarkPainter extends CustomPainter {
                     ? -.52
                     : taDagger
                     ? (sign == 'ٰ' ? taDaggerDrop : taDaggerMaddDrop)
+                    : shinDagger
+                    ? shinDaggerDrop
                     : daggerOffShadda
                     ? .32
                     : sign == 'ٰ'

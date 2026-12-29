@@ -291,7 +291,8 @@ void main() {
     final source = rules(d, 'naql_source', 55, 54).single;
     expect(source[4], endsWith('نِ'));
     expect(rules(load('rawh'), 'naql_source', 55, 54), isEmpty);
-    expect(rules(d, 'naql', 53, 50).single[4], contains('لُّ'));
+    // «عَادٗا اَ۬لُّاولَىٰ» a farsh, as Abu 'Amr's (the user, 2026-12-29).
+    expect(rules(d, 'naql', 53, 50), isEmpty);
   });
   test('routine Yaqub madd has no row, colour, or margin exception', () {
     for (final id in ['ruways', 'rawh']) {
@@ -461,7 +462,8 @@ void main() {
           .cast<List>()
           .where((v) => v.length > 7 && v[7] == 'idgham_kabir')
           .toList();
-      expect(rows, hasLength(23));
+      // «رَبِّكَ تَّمَارَىٰ» a farsh (the user, 2026-12-29).
+      expect(rows, hasLength(22));
       for (final row in rows) {
         expect(row[3], 2, reason: '${row[0]}:${row[1]}:${row[2]}');
         final v = repo
@@ -493,7 +495,7 @@ void main() {
     final rows = (load('rawh')['variants'] as List).cast<List>().where(
       (v) => v.length > 7 && v[7] == 'idgham_kabir',
     );
-    expect(rows, hasLength(2));
+    expect(rows, hasLength(1));
     expect(rows.every((v) => v[3] == 2), isTrue);
   });
   test(

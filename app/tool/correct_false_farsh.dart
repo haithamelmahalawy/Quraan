@@ -1955,13 +1955,13 @@ Map<String, int> abuAmrTatra(List variants, String id) {
   return n == 0 ? {} : {'تترا': n};
 }
 
-/// «سَيَقُولُونَ ٱللَّهُ» (المؤمنون ٨٧، ٨٩) of Abu 'Amr and Ya'qub: «بحذف لام
-/// الجر، وإثبات لفظ الجلالة «الله» بالضم» (the user, 2026-12-03).
+/// «سَيَقُولُونَ ٱللَّهُ» (المؤمنون ٨٧، ٨٩) of Abu 'Amr and Ya'qub: «همزة وصل بدل
+/// اللام، وتفخيم لام اسم الجلالة، وضم الهاء» (the user, 2026-12-03, 2026-12-29).
 Map<String, int> allahuMuminun(List variants, String id) {
   if (!const {'duri_abuamr', 'susi', 'ruways', 'rawh'}.contains(id)) {
     return {};
   }
-  const how = 'بحذف لام الجر، وإثبات لفظ الجلالة الله بالضم';
+  const how = 'همزة وصل بدل اللام، وتفخيم لام اسم الجلالة، وضم الهاء';
   var n = 0;
   for (final v in variants.cast<List>()) {
     if (v[0] != 23 || !const {87, 89}.contains(v[1]) || v[2] != 1) continue;

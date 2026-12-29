@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:ui' show ImageFilter;
 
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart' show compute;
@@ -68,8 +67,6 @@ class _ScanScreenState extends State<ScanScreen>
 
   /// The page last recognised, whose readings are shown over the camera.
   int? _found;
-
-  bool get _ready => widget.settings.selected.isNotEmpty;
 
   @override
   void initState() {
@@ -192,7 +189,7 @@ class _ScanScreenState extends State<ScanScreen>
   Future<void> _loop(CameraController camera) async {
     while (_running && mounted && identical(_camera, camera)) {
       try {
-        if (_ready) await _scanner.idle;
+        await _scanner.idle;
         if (!mounted || !identical(_camera, camera)) return;
         final want = _wantFrame = Completer<Frame?>();
         final frame = await want.future.timeout(const Duration(seconds: 3));
@@ -206,10 +203,6 @@ class _ScanScreenState extends State<ScanScreen>
           HapticFeedback.heavyImpact();
           unawaited(_openCode(code));
           return;
-        }
-        if (!_ready) {
-          await Future.delayed(const Duration(milliseconds: 150));
-          continue;
         }
         final found = await _scanner.scan(
           frame,
@@ -293,14 +286,8 @@ class _ScanScreenState extends State<ScanScreen>
                           ),
                         ),
                 ),
-              // Blurred until a riwaya is chosen.
-              if (!_ready)
-                Positioned.fill(
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                    child: ColoredBox(color: Colors.black.withAlpha(90)),
-                  ),
-                ),
+              // No blur and no call to choose a riwaya: with none chosen the
+              // page reads as Hafs (the user, 2026-12-29).
               // The guide frame, with a sweeping line while reading.
               IgnorePointer(
                 child: Center(
@@ -315,29 +302,25 @@ class _ScanScreenState extends State<ScanScreen>
                         ),
                         borderRadius: BorderRadius.circular(18),
                       ),
-                      child: _ready
-                          ? AnimatedBuilder(
-                              animation: _sweep,
-                              builder: (context, _) => Align(
-                                alignment: Alignment(0, _sweep.value * 2 - 1),
-                                child: Container(
-                                  height: 3,
-                                  margin: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: MushafColors.gold,
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: MushafColors.gold.withAlpha(160),
-                                        blurRadius: 12,
-                                      ),
-                                    ],
-                                  ),
+                      child: AnimatedBuilder(
+                        animation: _sweep,
+                        builder: (context, _) => Align(
+                          alignment: Alignment(0, _sweep.value * 2 - 1),
+                          child: Container(
+                            height: 3,
+                            margin: const EdgeInsets.symmetric(horizontal: 8),
+                            decoration: BoxDecoration(
+                              color: MushafColors.gold,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: MushafColors.gold.withAlpha(160),
+                                  blurRadius: 12,
                                 ),
-                              ),
-                            )
-                          : null,
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -350,7 +333,7 @@ class _ScanScreenState extends State<ScanScreen>
                       settings: widget.settings,
                     ),
                     const Spacer(),
-                    if (found != null && _ready)
+                    if (found != null)
                       _PageReadings(
                         page: found,
                         quran: widget.quran,
@@ -380,16 +363,11 @@ class _ScanScreenState extends State<ScanScreen>
     ),
     child: Row(
       children: [
-        Icon(
-          _ready ? Icons.document_scanner : Icons.touch_app,
-          color: MushafColors.gold,
-        ),
+        Icon(Icons.document_scanner, color: MushafColors.gold),
         const SizedBox(width: 12),
         Expanded(
           child: Text(
-            !_ready
-                ? 'اختر رواية واحدة على الأقل من الأعلى لبدء التعرف على الصفحة.'
-                : _attempts == 0
+            _attempts == 0
                 ? 'وجّه الكاميرا إلى صفحة المصحف الورقي أو إلى كود QR داخل الإطار وثبّتها لحظة.'
                 : 'جارٍ التعرف… اجعل سطور منتصف الصفحة أو كود QR واضحًا (محاولة $_attempts).',
             style: const TextStyle(color: Colors.white),

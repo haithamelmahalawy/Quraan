@@ -1290,6 +1290,16 @@ Map<String, int> buildAshabUsul(
   maliyah(data['variants'] as List, id);
   _userRasm(data['variants'] as List);
   _verifiedWording(data['variants'] as List, sources);
+  // A band row's note the very description: told once (رَءَا ٱلۡقَمَرَ، the user,
+  // 2026-12-29).
+  for (final v in (data['variants'] as List).cast<List>()) {
+    if (v.length > 8 &&
+        v[8] is Map &&
+        (v[8] as Map)['bandOnly'] == true &&
+        (v[8] as Map)['bandNote'] == v[6]) {
+      (v[8] as Map).remove('bandNote');
+    }
+  }
   return counts;
 }
 
