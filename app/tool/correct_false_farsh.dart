@@ -665,7 +665,7 @@ Map<String, int> abuAmrYusuf(List variants, List qalun, String id) {
       2,
       '',
       'u',
-      'بالإدغام الكبير وصلاً',
+      'بالإدغام الكبير',
       'idgham_kabir',
       {'source': 'abuamr_book', 'context': 'إِنَّهُۥ هُوَ'},
     ]);
@@ -1081,7 +1081,7 @@ Map<String, int> alKafirSingular(List variants, String id) {
         2,
         '',
         'u',
-        'بالإدغام الكبير وصلاً',
+        'بالإدغام الكبير',
         'idgham_kabir',
         {'source': 'abuamr_book', 'context': context},
       ];
@@ -1281,7 +1281,7 @@ Map<String, int> susiFahuwa(List variants, String id) {
       2,
       '',
       'u',
-      'بالإدغام الكبير وصلاً',
+      'بالإدغام الكبير',
       'idgham_kabir',
       {
         'source': 'abuamr_book',
@@ -1660,7 +1660,7 @@ Map<String, int> susiLiibadatihi(List variants, String id) {
       2,
       '',
       'u',
-      'بالإدغام الكبير وصلاً',
+      'بالإدغام الكبير',
       'idgham_kabir',
       {'source': 'abuamr_book', 'context': context},
     ]);
@@ -2759,7 +2759,7 @@ Map<String, int> susiFajrLam(List variants, String id) {
       1,
       '',
       'u',
-      'بالإدغام الكبير وصلاً',
+      'بالإدغام الكبير',
       'idgham_kabir',
       {
         'source': 'abuamr_book',
@@ -3802,7 +3802,7 @@ Map<String, int> susiYunzilLakum(List variants, String id) {
       2,
       '',
       'u',
-      'بالإدغام الكبير وصلاً',
+      'بالإدغام الكبير',
       'idgham_kabir',
       {'source': 'abuamr_book', 'context': 'وَيُنَزِّلُ لَكُم'},
     ],
@@ -3869,7 +3869,7 @@ Map<String, int> susiWahwaWaqi(List variants, String id) {
     2,
     '',
     'u',
-    'بالإدغام الكبير وصلاً',
+    'بالإدغام الكبير',
     'idgham_kabir',
     {'source': 'abuamr_book', 'context': 'وَهُوَ وَاقِعُۢ'},
   ]);
@@ -3901,7 +3901,7 @@ Map<String, int> susiFahiya(List variants, String id) {
     2,
     '',
     'u',
-    'بالإدغام الكبير وصلاً',
+    'بالإدغام الكبير',
     'idgham_kabir',
     {'source': 'abuamr_book', 'context': 'فَهِيَ يَوۡمَئِذٖ'},
   ]);

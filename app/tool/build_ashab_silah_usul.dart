@@ -1047,7 +1047,7 @@ Map<String, int> buildAshabSilahUsul(
         add(
           w,
           'fath_taqlil',
-          'بالفتح والتقليل، والراجح الفتح',
+          'بالفتح والتقليل، والراجح التقليل',
           ways: const ['الفتح', 'التقليل'],
         );
       }
@@ -1163,6 +1163,7 @@ Map<String, int> buildAshabSilahUsul(
         while (v.length < 8) {
           v.add('');
         }
+        v[6] = 'بضم اللام وحذف الهمزة وصلًا ووقفًا';
         v[7] = 'naql';
       }
       // The hamza after a damma a waw, told as farsh: in the ibdal.
@@ -1408,7 +1409,7 @@ Map<String, int> buildAshabSilahUsul(
       add(
         (s: p[0], a: p[1], w: p[2], t: hafs),
         '',
-        'بتسهيل الهمزة الثانية مع التوسط أو القصر',
+        'بتسهيل الهمزة الثانية مع المد أو القصر',
         text: hafs.replaceFirst('ءِ', 'ءِ۬'),
         kind: 'h',
       );
@@ -2866,7 +2867,7 @@ void _bookGaps(
     for (final v in rows) {
       final how = '${v[6]}';
       if (v[5] != 'h' ||
-          !RegExp('^بتسهيل الهمزة (الثانية )?مع التوسط أو القصر\$')
+          !RegExp('^بتسهيل الهمزة (الثانية )?مع (التوسط|المد) أو القصر\$')
               .hasMatch(how)) {
         continue;
       }
@@ -2882,7 +2883,7 @@ void _bookGaps(
           ..[2] = (v[2] as int) + d
           ..[3] = 1
           ..[4] = hafs.replaceFirst('رَٰٓءِيل', 'رَٰٓءِ۬يل')
-          ..[6] = 'بتسهيل الهمزة الثانية مع التوسط أو القصر';
+          ..[6] = 'بتسهيل الهمزة الثانية مع المد أو القصر';
         count('israil');
         break;
       }

@@ -115,7 +115,9 @@ void main() {
       expect(v.usulWays, hasLength(2));
       expect(v.usulWays.first, contains('٤ حركات'));
       expect(v.usulWays.last, contains('٦ حركات'));
-      expect(v.usulWays.every((way) => way.contains('وصلًا ووقفًا')), isTrue);
+      // «وصلًا ووقفًا» with the ishba' alone (the user, 2026-12-28).
+      expect(v.usulWays.first, isNot(contains('وصلًا')));
+      expect(v.usulWays.last, contains('وصلًا ووقفًا'));
       expect(v.usulWays.join(), isNot(contains('٢')));
     }
     expect(
@@ -261,7 +263,7 @@ void main() {
         expect(
           find.descendant(
             of: notes,
-            matching: find.textContaining('التوسط ٤ حركات وصلًا ووقفًا'),
+            matching: find.textContaining('وجهان: 1- التوسط ٤ حركات؛'),
           ),
           findsOneWidget,
         );

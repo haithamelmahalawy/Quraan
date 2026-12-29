@@ -565,7 +565,7 @@ Map<String, int> buildYaqubUsul(Map quran, Map data, String id) {
       add(
         w,
         'idgham_kabir',
-        'بالإدغام الكبير وصلاً',
+        'بالإدغام الكبير',
         9,
         count: 2,
         context: '${w.t} ${next?.t ?? ''}',
@@ -589,7 +589,7 @@ Map<String, int> buildYaqubUsul(Map quran, Map data, String id) {
       add(
         w,
         'idgham_kabir',
-        'بالإظهار أو الإدغام الكبير وصلاً',
+        'بالإظهار أو الإدغام الكبير',
         10,
         count: 2,
         context: '${w.t} ${next?.t ?? ''}',

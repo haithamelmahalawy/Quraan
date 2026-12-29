@@ -256,7 +256,7 @@ void main() {
       count: 2,
       text: 'مِّن وِّلَٰيَتِهِم',
       kind: VariantKind.usul,
-      description: 'بإدغام النون في الواو بلا غنة',
+      description: 'بإدغام النون في الواو وترك الغنة',
       rule: 'idgham_bila_ghunna',
     );
     const wilaya = Variant(

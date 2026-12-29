@@ -284,7 +284,7 @@ Map<String, int> buildAbuAmrUsul(
     );
   }
 
-  // ---- الإدغام الكبير للسوسي، بنص رويس: «بالإدغام الكبير وصلاً» على
+  // ---- الإدغام الكبير للسوسي، بنص رويس: «بالإدغام الكبير» على
   // الكلمتين؛ وفي الكلمة «مناسككم، سلككم» والقاف في الكاف (خلقكم).
   // ويوافقه الدوري في «بَيَّت طَّآئِفَةٞ» (النساء ٨١)، كخلاد.
   if (susi) {
@@ -343,7 +343,7 @@ Map<String, int> buildAbuAmrUsul(
           across ? 1 : 2,
           '',
           'u',
-          'بالإدغام الكبير وصلاً',
+          'بالإدغام الكبير',
           'idgham_kabir',
           {'context': '${w.t} $after'},
         ),
@@ -359,7 +359,7 @@ Map<String, int> buildAbuAmrUsul(
             1,
             '',
             'u',
-            'بالإدغام الكبير وصلاً',
+            'بالإدغام الكبير',
             'idgham_kabir',
             {'context': '${w.t} $after', 'noBand': true},
           ),
@@ -749,7 +749,7 @@ Map<String, int> buildAbuAmrUsul(
             2,
             '',
             'u',
-            'بالإدغام الكبير وصلاً',
+            'بالإدغام الكبير',
             'idgham_kabir',
             context,
           ),
@@ -763,7 +763,7 @@ Map<String, int> buildAbuAmrUsul(
             1,
             '',
             'u',
-            'بالإدغام الكبير وصلاً',
+            'بالإدغام الكبير',
             'idgham_kabir',
             context,
           ),
@@ -776,7 +776,7 @@ Map<String, int> buildAbuAmrUsul(
             1,
             '',
             'u',
-            'بالإدغام الكبير وصلاً',
+            'بالإدغام الكبير',
             'idgham_kabir',
             {...context, 'noBand': true},
           ),
@@ -939,7 +939,7 @@ Map<String, int> buildAbuAmrUsul(
             2,
             '',
             'u',
-            'بالإدغام الكبير وصلاً',
+            'بالإدغام الكبير',
             'idgham_kabir',
             {'context': '${w.t} ${n.t}'},
           ),
@@ -1141,14 +1141,14 @@ Map<String, int> buildAbuAmrUsul(
           1,
           '',
           'u',
-          'بالإدغام الكبير وصلاً',
+          'بالإدغام الكبير',
           'idgham_kabir',
           context,
         ),
       );
       // The next ayah's word told with it, not apart (its farsh kept).
       rows.add(
-        row(s, a + 1, 0, 1, '', 'u', 'بالإدغام الكبير وصلاً', 'idgham_kabir', {
+        row(s, a + 1, 0, 1, '', 'u', 'بالإدغام الكبير', 'idgham_kabir', {
           ...context,
           'noBand': true,
         }),
@@ -1192,7 +1192,7 @@ Map<String, int> buildAbuAmrUsul(
         r[6] = '${r[6]}'.replaceFirst('بإسكان الهاء وكسر السين', 'بكسر السين');
       }
       put(
-        row(s, a, w, 2, '', 'u', 'بالإدغام الكبير وصلاً', 'idgham_kabir', {
+        row(s, a, w, 2, '', 'u', 'بالإدغام الكبير', 'idgham_kabir', {
           'context': '${one.t} ${two.t}',
         }),
       );
@@ -1505,9 +1505,9 @@ Map<String, int> buildAbuAmrUsul(
   // وَبِالْإِخْفَاءِ طَبَّقَ مُفَصِّلَا» (156-157) (the user, 2026-12-15).
   for (final r in (data['variants'] as List).cast<List>()) {
     if (r.length > 8 &&
-        r[6] == 'بالإدغام الكبير وصلاً' &&
+        r[6] == 'بالإدغام الكبير' &&
         abuAmrSoundSakin('${(r[8] as Map)['context'] ?? ''}')) {
-      r[6] = 'بوجهين: الإدغام الكبير وصلاً؛ أو الاختلاس';
+      r[6] = 'بوجهين: الإدغام الكبير؛ أو الاختلاس';
     }
   }
   // «وَفِي أَحْرُفٍ وَجْهَانِ عَنْهُ تَهَلَّلَا فَمَعْ حُمِّلُوا التَّوْرَاةَ ثُمَّ الزَّكَاةَ
@@ -1528,7 +1528,7 @@ Map<String, int> buildAbuAmrUsul(
   };
   for (final r in (data['variants'] as List).cast<List>()) {
     if (r[7] == 'idgham_kabir' && khulf.contains(_key(r[0], r[1], r[2]))) {
-      r[6] = 'بالإدغام الكبير وصلاً بخلف عنه';
+      r[6] = 'بالإدغام الكبير بخلف عنه';
     }
   }
   return counts;

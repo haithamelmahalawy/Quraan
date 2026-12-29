@@ -213,7 +213,8 @@ class _ScanScreenState extends State<ScanScreen>
         }
         final found = await _scanner.scan(
           frame,
-          mode: widget.settings.scanMode,
+          // The whole page alone, or its code (the user, 2026-12-29).
+          mode: ScanMode.page,
         );
         if (!mounted || !identical(_camera, camera)) return;
         _attempts++;
@@ -265,7 +266,6 @@ class _ScanScreenState extends State<ScanScreen>
   Widget build(BuildContext context) {
     final camera = _camera;
     final found = _found;
-    final mode = widget.settings.scanMode;
     return Scaffold(
       backgroundColor: Colors.black,
       // The riwayat chosen as in the mushaf: «الرواة» at the top.
@@ -279,15 +279,7 @@ class _ScanScreenState extends State<ScanScreen>
             fit: StackFit.expand,
             children: [
               if (camera != null && camera.value.isInitialized)
-                Center(
-                  child: CameraPreview(
-                    camera,
-                    // Over the picture itself, where the frame is read.
-                    child: mode == ScanMode.page || !_ready
-                        ? null
-                        : _BoxGuide(mode: mode, sweep: _sweep),
-                  ),
-                )
+                Center(child: CameraPreview(camera))
               else
                 Center(
                   child: _error == null
@@ -310,49 +302,46 @@ class _ScanScreenState extends State<ScanScreen>
                   ),
                 ),
               // The guide frame, with a sweeping line while reading.
-              if (mode == ScanMode.page)
-                IgnorePointer(
-                  child: Center(
-                    child: FractionallySizedBox(
-                      widthFactor: 0.88,
-                      heightFactor: 0.66,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          border: Border.all(
-                            color: MushafColors.gold,
-                            width: 2.5,
-                          ),
-                          borderRadius: BorderRadius.circular(18),
+              IgnorePointer(
+                child: Center(
+                  child: FractionallySizedBox(
+                    widthFactor: 0.88,
+                    heightFactor: 0.66,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        border: Border.all(
+                          color: MushafColors.gold,
+                          width: 2.5,
                         ),
-                        child: _ready
-                            ? AnimatedBuilder(
-                                animation: _sweep,
-                                builder: (context, _) => Align(
-                                  alignment: Alignment(0, _sweep.value * 2 - 1),
-                                  child: Container(
-                                    height: 3,
-                                    margin: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: MushafColors.gold,
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: MushafColors.gold.withAlpha(
-                                            160,
-                                          ),
-                                          blurRadius: 12,
-                                        ),
-                                      ],
-                                    ),
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: _ready
+                          ? AnimatedBuilder(
+                              animation: _sweep,
+                              builder: (context, _) => Align(
+                                alignment: Alignment(0, _sweep.value * 2 - 1),
+                                child: Container(
+                                  height: 3,
+                                  margin: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: MushafColors.gold,
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: MushafColors.gold.withAlpha(160),
+                                        blurRadius: 12,
+                                      ),
+                                    ],
                                   ),
                                 ),
-                              )
-                            : null,
-                      ),
+                              ),
+                            )
+                          : null,
                     ),
                   ),
                 ),
+              ),
               SafeArea(
                 child: Column(
                   children: [
@@ -382,16 +371,6 @@ class _ScanScreenState extends State<ScanScreen>
     );
   }
 
-  /// What the circle read last: the number, a «؟» for a digit not read.
-  String get _lastRead {
-    final n = _scanner.lastNumber;
-    if (n == null) return 'لم يظهر رقم في الدائرة بعد.';
-    final shown = n.runes
-        .map((c) => c == 0x3F ? '؟' : String.fromCharCode(c - 0x30 + 0x0660))
-        .join();
-    return 'قرأت: $shown';
-  }
-
   Widget _hint() => Container(
     margin: const EdgeInsets.all(16),
     padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
@@ -410,16 +389,9 @@ class _ScanScreenState extends State<ScanScreen>
           child: Text(
             !_ready
                 ? 'اختر رواية واحدة على الأقل من الأعلى لبدء التعرف على الصفحة.'
-                : switch (widget.settings.scanMode) {
-                    ScanMode.number =>
-                      'ضع رقم الصفحة داخل الدائرة أسفل الشاشة، ولك أن تقرّبه.'
-                          '${_attempts == 0 ? '' : '\n$_lastRead'}',
-                    ScanMode.line => 'ضع سطرًا من منتصف الصفحة داخل المستطيل.',
-                    ScanMode.page =>
-                      _attempts == 0
-                          ? 'وجّه الكاميرا للصفحة داخل الإطار وثبّتها لحظة.'
-                          : 'جارٍ التعرف… اجعل سطور منتصف الصفحة واضحة (محاولة $_attempts).',
-                  },
+                : _attempts == 0
+                ? 'وجّه الكاميرا إلى صفحة المصحف الورقي أو إلى كود QR داخل الإطار وثبّتها لحظة.'
+                : 'جارٍ التعرف… اجعل سطور منتصف الصفحة أو كود QR واضحًا (محاولة $_attempts).',
             style: const TextStyle(color: Colors.white),
           ),
         ),
@@ -617,7 +589,7 @@ class _TopPanel extends StatelessWidget {
               ),
               const Expanded(
                 child: Text(
-                  'وجّه الكاميرا إلى صفحة من المصحف',
+                  'وجّه الكاميرا إلى صفحة المصحف أو كود QR',
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 16,
@@ -627,86 +599,7 @@ class _TopPanel extends StatelessWidget {
               ),
             ],
           ),
-          // What is read of the page: its number is the quickest.
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 2, 8, 0),
-            child: SegmentedButton<ScanMode>(
-              key: const ValueKey('scan-mode'),
-              showSelectedIcon: false,
-              style: SegmentedButton.styleFrom(
-                foregroundColor: Colors.white,
-                selectedForegroundColor: Colors.black,
-                selectedBackgroundColor: MushafColors.gold,
-                side: BorderSide(color: MushafColors.gold),
-              ),
-              segments: [
-                for (final m in ScanMode.values)
-                  ButtonSegment(
-                    value: m,
-                    label: Text(m.labelAr),
-                    icon: Icon(switch (m) {
-                      ScanMode.number => Icons.tag,
-                      ScanMode.line => Icons.short_text,
-                      ScanMode.page => Icons.document_scanner,
-                    }),
-                  ),
-              ],
-              selected: {settings.scanMode},
-              onSelectionChanged: (m) => settings.scanMode = m.single,
-            ),
-          ),
         ],
-      ),
-    );
-  }
-}
-
-/// Where [mode] reads the frame, drawn over the camera's picture at the
-/// same place: a small circle for the page number, a strip for a line.
-class _BoxGuide extends StatelessWidget {
-  const _BoxGuide({required this.mode, required this.sweep});
-
-  final ScanMode mode;
-  final Animation<double> sweep;
-
-  @override
-  Widget build(BuildContext context) {
-    final box = mode == ScanMode.number ? numberBox : lineBox;
-    final round = mode == ScanMode.number;
-    return IgnorePointer(
-      child: LayoutBuilder(
-        builder: (context, size) {
-          final w = size.maxWidth * box.width, h = w * box.aspect;
-          return Stack(
-            children: [
-              Positioned(
-                key: ValueKey('scan-box-${mode.name}'),
-                left: size.maxWidth * box.x - w / 2,
-                top: size.maxHeight * box.y - h / 2,
-                width: w,
-                height: h,
-                child: AnimatedBuilder(
-                  animation: sweep,
-                  builder: (context, _) => DecoratedBox(
-                    decoration: BoxDecoration(
-                      shape: round ? BoxShape.circle : BoxShape.rectangle,
-                      borderRadius: round ? null : BorderRadius.circular(8),
-                      border: Border.all(color: MushafColors.gold, width: 2.5),
-                      boxShadow: [
-                        BoxShadow(
-                          color: MushafColors.gold.withAlpha(
-                            (60 + 120 * sweep.value).round(),
-                          ),
-                          blurRadius: 14,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          );
-        },
       ),
     );
   }

@@ -45,10 +45,15 @@ void main() {
     // «الرواة» of the mushaf, not a row of chips.
     expect(find.byType(RiwayatPanel), findsOneWidget);
     expect(find.byType(FilterChip), findsNothing);
-    // Read by the page number unless told otherwise.
-    expect(settings.scanMode, ScanMode.number);
+    // The paper page or its QR code, no other way to read it (the user,
+    // 2026-12-29).
+    expect(find.byKey(const ValueKey('scan-mode')), findsNothing);
+    expect(find.text(ScanMode.number.labelAr), findsNothing);
+    expect(find.text(ScanMode.line.labelAr), findsNothing);
     expect(
-      find.text('ضع رقم الصفحة داخل الدائرة أسفل الشاشة، ولك أن تقرّبه.'),
+      find.text(
+        'وجّه الكاميرا إلى صفحة المصحف الورقي أو إلى كود QR داخل الإطار وثبّتها لحظة.',
+      ),
       findsOneWidget,
     );
     // «الرواة» below that bar, and opened by a touch.
@@ -59,13 +64,6 @@ void main() {
     expect(find.byKey(const ValueKey('riwayat-panel')), findsOneWidget);
     await t.tap(arrow);
     await t.pump(const Duration(milliseconds: 400));
-    await t.tap(find.text(ScanMode.line.labelAr));
-    await t.pump();
-    expect(settings.scanMode, ScanMode.line);
-    expect(
-      find.text('ضع سطرًا من منتصف الصفحة داخل المستطيل.'),
-      findsOneWidget,
-    );
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 1));
   });

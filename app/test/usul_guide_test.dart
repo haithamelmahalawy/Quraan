@@ -178,7 +178,8 @@ void main() {
         usulKindOf('ترقيق الراء', v, quran.ayah(v.surah, v.ayah).words[v.word]);
     expect(
       tarqiq.where((v) => tarqiqKind(v) == 'بعد كسرة لازمة'),
-      hasLength(832),
+      // «إِرَمَ» (الفجر ٧) thick, not thinned (the user, 2026-12-28).
+      hasLength(831),
     );
     expect(tarqiq.singleWhere((v) => tarqiqKind(v) == 'المستثنى').surah, 77);
     expect(

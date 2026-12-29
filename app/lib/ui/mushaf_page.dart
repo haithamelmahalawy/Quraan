@@ -80,10 +80,13 @@ const _israilBadalNote =
     'مدين في كلمة أعجمية، وكثرة دورانها في القرآن، وكثرة حروفها؛ أما وقفًا '
     'ففيها بدل عارض للسكون، وله أوجه (القصر والتوسط والإشباع)';
 
-const _israilNote = 'ملحوظة: كلمة إسرائيل: لا ترقق راؤه لأنه اسم أعجمي';
+/// Warsh's «إِبۡرَٰهِيمَ»، «إِسۡرَٰٓءِيلَ»، «عِمۡرَٰنَ»: one note under ترقيق الراء
+/// (the user, 2026-12-28).
+const _ajamiRaNote = 'تفخم الراء في الأسماء الأعجمية (إبراهيم وإسرائيل وعمران)';
 
-/// Warsh's «عِمۡرَٰنَ», its ra thick as إسرائيل's (the user, 2026-12-01).
-const _imranNote = 'ملحوظة: كلمة عمران: لا ترقق راؤه لأنه اسم أعجمي';
+/// Warsh's ra repeated (ضِرَارٗا، مِّدۡرَارٗا، إِسۡرَارٗا، ٱلۡفِرَارُ، فِرَارٗا): thick, the
+/// word not shaded, a note under ترقيق الراء (the user, 2026-12-28).
+const _takrirRaNote = 'تفخم الراء إذا تكررت';
 
 /// Hafs's «عِمۡرَٰنَ».
 /// Each word of the usul a row of its own, its evidence beside it (the
@@ -100,6 +103,38 @@ String? Function(List<Variant> readings)? usulEvidenceKey;
 bool manhajBelowPages = true;
 
 bool isImran(String word) => _lettersOf(word) == 'عمرن';
+
+bool isIbrahim(String word) => _lettersOf(word).contains(RegExp('[اإ]برهيم'));
+
+/// A word of a repeated ra Warsh reads thick: ضِرَارٗا، مِّدۡرَارٗا، إِسۡرَارٗا،
+/// ٱلۡفِرَارُ، فِرَارٗا.
+bool isTakrirRa(String word) =>
+    RegExp(r'^[وفل]?(ضرار|مدرار|[اإ]سرار|(ا?ل)?فرار)ا?$')
+        .hasMatch(_lettersOf(word));
+
+/// Warsh's «إِرَمَ» (الفجر ٧): its ra thick, a note under ترقيق الراء (the
+/// user, 2026-12-28).
+const _iramNote = 'تفخم راؤه لورش';
+
+bool isIram(String word) => RegExp(r'^[اإ]رم$').hasMatch(_lettersOf(word));
+
+/// A word a note of ترقيق الراء tells of.
+bool _raNoteWord(String word) =>
+    isIsrail(word) ||
+    isImran(word) ||
+    isIbrahim(word) ||
+    isTakrirRa(word) ||
+    isIram(word) ||
+    isIstilaRa(word);
+
+/// Warsh's ra before a letter of isti'la (ٱلصِّرَٰطَ، إِعۡرَاضًا، إِعۡرَاضُهُمۡ، فِرۡقَةٖ،
+/// فِرَاقُ): thick, the word not shaded, a note under ترقيق الراء (the user,
+/// 2026-12-28).
+const _istilaRaNote = 'تفخم الراء إذا أتى بعدها حرف استعلاء';
+
+bool isIstilaRa(String word) =>
+    RegExp(r'صرط|^[وف]?[اإ]عراض|^فرقة$|^و?(ا?ل)?فراق$')
+        .hasMatch(_lettersOf(word));
 
 /// Hafs's «إِسۡرَٰٓءِيلَ», with a letter before it or not.
 bool isIsrail(String word) =>
@@ -721,6 +756,10 @@ class _MushafPageState extends State<MushafPage>
         '${source.label}:${source.ways.join("|")}',
         () => _UsulGroup(source.label, source.color)..ways.addAll(source.ways),
       );
+      // Its note too (ترقيق الراء: «تفخم الراء في الأسماء الأعجمية»).
+      if (source.note case final note? when group.note == null) {
+        group.note = note;
+      }
       for (final item in source.items.values) {
         // Those told beside («بقية القراء»، Hafs) an item of their own, as
         // in the organised layout: not joined to Warsh's «ءَامَنُوٓاْ» of
@@ -767,7 +806,10 @@ class _MushafPageState extends State<MushafPage>
     // The verified readers: a chapter once, at its first word.
     final notesOf = <String, List<_UsulGroup>>{};
     for (final (index, group) in merged.values.indexed) {
-      if (group.items.isEmpty) continue;
+      // A note alone too (إرم: «تفخم راؤه لورش», no ra thinned on the page).
+      if (group.items.isEmpty && (group.note == null || words.isEmpty)) {
+        continue;
+      }
       (notesOf[_isUnifiedGroup(group)
                   ? usulGuideLabel(group.label)
                   : '$index'] ??=
@@ -782,11 +824,17 @@ class _MushafPageState extends State<MushafPage>
       _ => 0,
     };
     for (final (index, of) in notesOf.values.indexed) {
-      final first = of.first.items.values.first;
       final rank = last(of);
+      final first = of.first.items.values.firstOrNull;
+      // A note alone at the word it tells of, else at the page's first.
       final (ayah, word) = rank > 0 && words.isNotEmpty
           ? words.last
-          : (first.ayah, first.word);
+          : first != null
+          ? (first.ayah, first.word)
+          : words.firstWhere(
+              (e) => _raNoteWord(e.$1.words[e.$2]),
+              orElse: () => words.first,
+            );
       notes.add(
         _SequentialNote(
           ayah,
@@ -794,7 +842,7 @@ class _MushafPageState extends State<MushafPage>
           false,
           KeyedSubtree(
             key: ValueKey(
-              'sequential-usul:${VariantRepository.key(first.ayah.surah, first.ayah.number, first.word)}:$index',
+              'sequential-usul:${VariantRepository.key(first?.ayah.surah ?? ayah.surah, first?.ayah.number ?? ayah.number, first?.word ?? word)}:$index',
             ),
             child: _UsulBox(
               groups: of,
@@ -897,7 +945,10 @@ class _MushafPageState extends State<MushafPage>
       packed: small,
       evidence: _printEvidence,
       mark: small
-          ? _PrintMark(link: _pageLink, starNote: _printEvidence)
+          ? _PrintMark(
+              link: _pageLink,
+              starNote: _printEvidence && !evidenceEveryRow,
+            )
           : null,
       intro: small && manhajBelowPages ? _manhajParts() : const [],
       usulParts: small
@@ -5266,9 +5317,30 @@ List<_UsulGroup> _usulNotes(
   // And «عِمۡرَٰنَ» likewise (the user, 2026-12-01).
   if ({...s.selected, ?s.displayed}.contains('warsh') &&
       s.kinds.contains(VariantKind.usul)) {
+    // «ملاحظة: (عِمْرَٰنَ) تفخم الراء ...»: the page's words of it first (the
+    // user, 2026-12-29).
+    String? noteOf(bool Function(String) of, String text) {
+      // A word once, whatever its ending (إِسۡرَٰٓءِيلَ، إِسۡرَٰٓءِيلُ).
+      final named = <String, String>{};
+      for (final e in words) {
+        final word = noteWord(e.$1.words[e.$2]);
+        if (of(word)) {
+          named.putIfAbsent(
+            _lettersOf(word).replaceAll(RegExp('[وفب]?ال?'), ''),
+            () => word,
+          );
+        }
+      }
+      return named.isEmpty
+          ? null
+          : 'ملاحظة: (${named.values.join('، ')}) $text';
+    }
+
     final notes = [
-      if (words.any((e) => isIsrail(e.$1.words[e.$2]))) _israilNote,
-      if (words.any((e) => isImran(e.$1.words[e.$2]))) _imranNote,
+      ?noteOf((w) => isIsrail(w) || isImran(w) || isIbrahim(w), _ajamiRaNote),
+      ?noteOf(isTakrirRa, _takrirRaNote),
+      ?noteOf(isIram, _iramNote),
+      ?noteOf(isIstilaRa, _istilaRaNote),
     ];
     if (notes.isNotEmpty) {
       (groups.values.where((g) => g.label == 'ترقيق الراء').firstOrNull ??
@@ -8065,19 +8137,6 @@ class _PrintMark extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (starNote) ...[
-              Text('أيُّ رقمٍ داخل ', style: style),
-              SizedBox.square(
-                dimension: 15,
-                child: CustomPaint(painter: _StarPainter(MushafColors.gold)),
-              ),
-              Text(
-                ' فهو رقم الدليل؛ فليُراجَع الدليلُ الذي يحمل هذا الرقم',
-                key: const ValueKey('print-star-note'),
-                style: style,
-              ),
-              const SizedBox(width: 8),
-            ],
             if (link case final link?)
               Container(
                 key: const ValueKey('print-page-code'),
@@ -8099,6 +8158,20 @@ class _PrintMark extends StatelessWidget {
                   ),
                 ),
               ),
+            if (starNote) ...[
+              // The code first, then the note (the user, 2026-12-29).
+              if (link != null) const SizedBox(width: 8),
+              Text('أيُّ رقمٍ داخل ', style: style),
+              SizedBox.square(
+                dimension: 15,
+                child: CustomPaint(painter: _StarPainter(MushafColors.gold)),
+              ),
+              Text(
+                ' فهو رقم الدليل؛ فليُراجَع الدليلُ الذي يحمل هذا الرقم',
+                key: const ValueKey('print-star-note'),
+                style: style,
+              ),
+            ],
           ],
         ),
       ),
@@ -8207,6 +8280,123 @@ class _RenderFitRow extends RenderBox
 
   @override
   void applyPaintTransform(RenderBox child, Matrix4 transform) {}
+}
+
+/// A row told one part under another: [words] over [face], [readers] beside
+/// both at most 0.3 of the width, as wide as their names; the row as high
+/// as the taller side, laid out and measured, the lower cells stretched down
+/// to its foot.
+class _StackedCells extends MultiChildRenderObjectWidget {
+  _StackedCells({
+    required Widget words,
+    required Widget face,
+    required Widget readers,
+  }) : super(children: [words, face, readers]);
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderStackedCells(Directionality.of(context));
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderStackedCells renderObject,
+  ) => renderObject.direction = Directionality.of(context);
+}
+
+class _RenderStackedCells extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, MultiChildLayoutParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, MultiChildLayoutParentData> {
+  _RenderStackedCells(this._direction);
+
+  TextDirection _direction;
+  set direction(TextDirection value) {
+    if (value == _direction) return;
+    _direction = value;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! MultiChildLayoutParentData) {
+      child.parentData = MultiChildLayoutParentData();
+    }
+  }
+
+  @override
+  void performLayout() {
+    final words = firstChild!;
+    final face = childAfter(words)!;
+    final readers = childAfter(face)!;
+    final width = constraints.maxWidth;
+    readers.layout(BoxConstraints(maxWidth: width * 0.3), parentUsesSize: true);
+    final side = readers.size.width;
+    final rest = math.max(0.0, width - side);
+    words.layout(BoxConstraints.tightFor(width: rest), parentUsesSize: true);
+    face.layout(BoxConstraints.tightFor(width: rest), parentUsesSize: true);
+    final natural = math.max(
+      words.size.height + face.size.height,
+      readers.size.height,
+    );
+    final height = constraints.hasTightHeight
+        ? constraints.maxHeight
+        : constraints.constrainHeight(natural);
+    // Down to the row's foot.
+    face.layout(
+      BoxConstraints.tightFor(
+        width: rest,
+        height: math.max(face.size.height, height - words.size.height),
+      ),
+      parentUsesSize: true,
+    );
+    readers.layout(
+      BoxConstraints.tightFor(width: side, height: height),
+      parentUsesSize: true,
+    );
+    // The readers first, at the row's start (the user, 2026-12-29).
+    final rtl = _direction == TextDirection.rtl;
+    final cells = rtl ? 0.0 : side;
+    (words.parentData! as MultiChildLayoutParentData).offset = Offset(cells, 0);
+    (face.parentData! as MultiChildLayoutParentData).offset = Offset(
+      cells,
+      words.size.height,
+    );
+    (readers.parentData! as MultiChildLayoutParentData).offset = Offset(
+      rtl ? rest : 0,
+      0,
+    );
+    size = constraints.constrain(Size(width, height));
+  }
+
+  @override
+  double computeMinIntrinsicHeight(double width) => _heightFor(width);
+
+  @override
+  double computeMaxIntrinsicHeight(double width) => _heightFor(width);
+
+  double _heightFor(double width) {
+    final words = firstChild!;
+    final face = childAfter(words)!;
+    final readers = childAfter(face)!;
+    final side = math.min(
+      readers.getMaxIntrinsicWidth(double.infinity),
+      width * 0.3,
+    );
+    final rest = math.max(0.0, width - side);
+    return math.max(
+      words.getMaxIntrinsicHeight(rest) + face.getMaxIntrinsicHeight(rest),
+      readers.getMaxIntrinsicHeight(side),
+    );
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      defaultPaint(context, offset);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
 }
 
 /// Each reader's name kept on one line, «أبو جعفر» never cut between two
@@ -9887,12 +10077,27 @@ class _UsulBox extends StatelessWidget {
           Widget who() {
             final names = told ? _restWho(readers) : _gridReaders(readers);
             final at = star;
-            if (at == null) return names;
+            if (at == null || sheet != null) return names;
             return Wrap(
               alignment: WrapAlignment.center,
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 3 * scale,
               children: [names, at],
+            );
+          }
+
+          // Printed: the evidence's star at the end, beside the face (the
+          // user, 2026-12-29).
+          Widget faceStar() {
+            final at = star;
+            if (at == null) return face();
+            return Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(child: face()),
+                SizedBox(width: 3 * scale),
+                at,
+              ],
             );
           }
 
@@ -9912,63 +10117,43 @@ class _UsulBox extends StatelessWidget {
                   // as it can be (the user, 2026-12-27).
                   // The readers last, at the row's end (the user,
                   // 2026-12-27).
+                  // The readers first, then the words, then the face (the
+                  // user, 2026-12-29).
                   wide: _gridFitLine(
                     tint,
-                    [flex[0], flex[2], flex[1]],
-                    [_gridWords(g, items), face(), who()],
+                    [flex[1], flex[0], flex[2]],
+                    [who(), _gridWords(g, items), faceStar()],
                   ),
                   // The words over the face, the readers one cell down
                   // beside both, as wide as their names (the user,
                   // 2026-12-27).
-                  stacked: LayoutBuilder(
-                    builder: (context, box) => IntrinsicHeight(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                _gridLine(tint, [
-                                  _gridCell(
-                                    all,
-                                    _gridWords(g, items),
-                                    first: true,
-                                  ),
-                                ]),
-                                Expanded(
-                                  child: _gridLine(tint, [
-                                    _gridCell(all, face(), first: true),
-                                  ]),
-                                ),
-                              ],
-                            ),
+                  // Its height measured, not estimated: the estimate fell a
+                  // few points short of some rows, their words over the
+                  // line under them (the user, 2026-12-28).
+                  stacked: _StackedCells(
+                    words: _gridLine(tint, [
+                      _gridCell(all, _gridWords(g, items), first: true),
+                    ]),
+                    face: _gridLine(tint, [
+                      _gridCell(all, faceStar(), first: true),
+                    ]),
+                    readers: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: tint,
+                        border: BorderDirectional(
+                          top: BorderSide(
+                            color: MushafColors.gold.withAlpha(200),
+                            width: 0.8,
                           ),
-                          ConstrainedBox(
-                            constraints: BoxConstraints(
-                              maxWidth: box.maxWidth * 0.3,
-                            ),
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: tint,
-                                border: BorderDirectional(
-                                  top: BorderSide(
-                                    color: MushafColors.gold.withAlpha(200),
-                                    width: 0.8,
-                                  ),
-                                  start: BorderSide(
-                                    color: MushafColors.gold.withAlpha(200),
-                                    width: 0.8,
-                                  ),
-                                ),
-                              ),
-                              child: Padding(
-                                padding: _gridPadding,
-                                child: Center(widthFactor: 1, child: who()),
-                              ),
-                            ),
+                          end: BorderSide(
+                            color: MushafColors.gold.withAlpha(200),
+                            width: 0.8,
                           ),
-                        ],
+                        ),
+                      ),
+                      child: Padding(
+                        padding: _gridPadding,
+                        child: Center(widthFactor: 1, child: who()),
                       ),
                     ),
                   ),
@@ -10341,9 +10526,8 @@ class _UsulBox extends StatelessWidget {
 
   /// The cells' padding: printed, a little space only over and under their
   /// words, for a larger hand (the user, 2026-12-28).
-  EdgeInsets get _gridPadding => grid
-      ? const EdgeInsets.symmetric(horizontal: 4, vertical: 0.5)
-      : _cellPadding;
+  EdgeInsets get _gridPadding =>
+      grid ? const EdgeInsets.fromLTRB(4, 0.5, 4, 2) : _cellPadding;
 
   /// The rules told: a rule with no kinds or faces on its line; the others
   /// under the name of their chapter, each kind with its table.
@@ -10629,7 +10813,27 @@ class _UsulBox extends StatelessWidget {
             .add(i);
       }
       for (final (items, readers, faces) in byRow.values) {
-        rows.add((g, items, readers, faces));
+        // Al-Susi's two faces: «الإدغام الكبير وله فيهما الاختلاس» (the
+        // user, 2026-12-28), «فيه» for one word, «فيها» for more than two.
+        final told = faces == 'وجهين: الإدغام الكبير؛ أو الاختلاس'
+            ? 'الإدغام الكبير وله ${switch (items.length) {
+                1 => 'فيه',
+                2 => 'فيهما',
+                _ => 'فيها',
+              }} الاختلاس'
+            // Al-Bazzi's ha al-sakt (فَلِمَهۡ): «بخلف عنه» before its two
+            // faces (the user, 2026-12-28).
+            : g.label == 'هاء السكت' &&
+                  readers.length == 1 &&
+                  readers.single == 'bazzi' &&
+                  faces.startsWith('1-')
+            ? 'بخلف عنه: $faces'
+            // Warsh's «شَيۡءٖ»، «سَوۡءَةَ»: «وجهان:» before its faces (the user,
+            // 2026-12-28).
+            : g.label == LinHamz.regular.label && faces.startsWith('1-')
+            ? 'وجهان: $faces'
+            : faces;
+        rows.add((g, items, readers, told));
       }
     }
     // In the order of the page, a word's rows together (أَتُمِدُّونَنِ of each
@@ -12758,6 +12962,17 @@ Widget? flashlightPanel({
           'كلمة إسرائيل'
         else if (isImran(ayah.words[w]))
           'كلمة عمران',
+      for (var w = first; w <= lastWord; w++)
+        if (isIsrail(ayah.words[w]) ||
+            isImran(ayah.words[w]) ||
+            isIbrahim(ayah.words[w]))
+          'الأسماء الأعجمية',
+      for (var w = first; w <= lastWord; w++)
+        if (isTakrirRa(ayah.words[w])) 'إذا تكررت',
+      for (var w = first; w <= lastWord; w++)
+        if (isIram(ayah.words[w])) 'تفخم راؤه',
+      for (var w = first; w <= lastWord; w++)
+        if (isIstilaRa(ayah.words[w])) 'حرف استعلاء',
     };
     final note = [
       for (final line in (g.note ?? '').split('\n'))

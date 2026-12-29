@@ -3121,7 +3121,7 @@ void main() {
           findsNothing,
         );
         expect(
-          find.text('ملحوظة: كلمة إسرائيل: لا ترقق راؤه لأنه اسم أعجمي'),
+          find.textContaining('تفخم الراء في الأسماء الأعجمية (إبراهيم وإسرائيل وعمران)'),
           findsOneWidget,
         );
         settings.mode = DisplayMode.highlight;

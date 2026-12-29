@@ -886,7 +886,7 @@ Map<String, int> buildAshabUsul(
         next.a == w.a ? 2 : 1,
         '',
         'u',
-        'بإدغام $what في ${_letterName[own.substring(0, 1)]} بلا غنة',
+        'بإدغام $what في ${_letterName[own.substring(0, 1)]} وترك الغنة',
         'idgham_bila_ghunna',
         {'source': ashabSource},
       ]);
@@ -3679,7 +3679,7 @@ void _finishRows(
           2,
           'فَمَن يَّطَّوَّعۡ',
           'u',
-          'بإدغام النون في الياء بلا غنة',
+          'بإدغام النون في الياء وترك الغنة',
           'idgham_bila_ghunna',
         ],
     ]) {
@@ -4351,6 +4351,7 @@ void _finishRows(
   _raaaKawkab(id, data['variants'] as List);
   _taraaa(id, data['variants'] as List);
   _kilta(data['variants'] as List);
+  _mutatarrifMadd(data['variants'] as List);
   falHaqq(data['variants'] as List);
   // «ءَاتَىٰنِيَ ٱلۡكِتَٰبَ» (مريم ٣٠) leaned by al-Kisa'i alone, not by Hamza nor
   // Khalaf al-'Ashir (the user, 2026-12-06).
@@ -5398,6 +5399,30 @@ void _kilta(List variants) {
   }
 }
 
+/// A final hamza after an alif, middle at the stop (سَوَآءٗ، تَرَٰٓءَا): its easing
+/// «مع المد المشبع» (the user, 2026-12-28).
+void _mutatarrifMadd(List variants) {
+  for (final r in variants.cast<List>()) {
+    if (r.length < 9 || r[7] != 'hisham_waqf') continue;
+    final m = r[8] as Map;
+    final ways = m['ways'];
+    if (m['kind'] != 'الهمز المتطرف بعد ألف' ||
+        ways is! List ||
+        ways.isEmpty ||
+        ways.first != 'تسهيلها بين بين مع المد') {
+      continue;
+    }
+    r[6] = '${r[6]}'.replaceFirst(
+      'تسهيلها بين بين مع المد،',
+      'تسهيلها بين بين مع المد المشبع،',
+    );
+    r[8] = {
+      ...m,
+      'ways': ['تسهيلها بين بين مع المد المشبع', ...ways.skip(1)],
+    };
+  }
+}
+
 void _taraaa(String id, List variants) {
   if (!_hamza.contains(id) && !_khalafAshir.contains(id)) return;
   final rows = variants.cast<List>();
@@ -5539,7 +5564,7 @@ void _raaaKawkab(String id, List variants) {
       ways: const [
         'إبدالها ألفًا مع القصر',
         'إبدالها ألفًا مع التوسط',
-        'إبدالها ألفًا مع المد',
+        'إبدالها ألفًا مع الإشباع',
       ],
       kind: 'الهمز المتطرف بعد ألف',
     );

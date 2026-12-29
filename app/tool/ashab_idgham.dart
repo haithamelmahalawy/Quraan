@@ -252,7 +252,7 @@ void _idgham(
         add(
           w,
           'idgham_bila_ghunna',
-          'بإدغام $what في ${_letterName[first]} بلا غنة',
+          'بإدغام $what في ${_letterName[first]} وترك الغنة',
           text: '',
         );
         continue;
@@ -260,7 +260,7 @@ void _idgham(
       add(
         (s: w.s, a: w.a, w: w.w, t: '${w.t} ${next.t}'),
         'idgham_bila_ghunna',
-        'بإدغام $what في ${_letterName[first]} بلا غنة',
+        'بإدغام $what في ${_letterName[first]} وترك الغنة',
         text: _merged(w.t, next.t),
       );
     }

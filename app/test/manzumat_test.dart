@@ -132,7 +132,8 @@ void main() {
     );
     final r = manzumat.referenceOf(v, 'تَفَرَّقُواْ', 3, surahs);
     expect(r.poem, Poem.shatibiyya);
-    expect(r.mention, {526, 527});
+    // «وَفي آلِ عِمْرَانٍ لَهُ لَا تَفَرَّقُوا» alone (the user, 2026-12-28).
+    expect(r.mention, {527});
   });
 
   test("Ibn Kathir's «ءَا۬ن» cites «يُشَفَّعُ أَنْ يُؤْتَى»", () {
@@ -2863,7 +2864,7 @@ void main() {
           'qalun',
           surah,
           'ٱلتَّوۡرَىٰةَ',
-          description: 'بالفتح والتقليل، والراجح الفتح',
+          description: 'بالفتح والتقليل، والراجح التقليل',
           rule: 'fath_taqlil',
           kind: VariantKind.usul,
         );
@@ -9332,7 +9333,7 @@ void main() {
         count: 2,
         text: 'ظُلُمَٰتٞ وَّرَعۡدٞ',
         kind: VariantKind.usul,
-        description: 'بإدغام التنوين في الواو بلا غنة',
+        description: 'بإدغام التنوين في الواو وترك الغنة',
         rule: 'idgham_bila_ghunna',
       ),
       'ظُلُمَٰتٞ وَرَعۡدٞ',

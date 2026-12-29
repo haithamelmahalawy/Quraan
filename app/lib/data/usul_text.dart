@@ -353,8 +353,15 @@ String usulReadingText(
   // A context opening with the word itself gives what follows it (the
   // sakin of «قُلُوبِهِمِ ٱلۡعِجۡلَ»): the reading, then those words; never
   // the Hafs word again before it.
+  // Not the word before alike in its skeleton («مَنۡ ءَامَنَ»: «من» both, the
+  // user, 2026-12-28).
+  String bare(String s) => s.replaceAll(RegExp('[ً-ٰٟۖ-ۭـ]'), '');
+  final before = reading.word > 0 ? ayah.words[reading.word - 1] : null;
   if (context.length > reading.count &&
-      skeleton(context.first) == skeleton(ayah.words[reading.word])) {
+      skeleton(context.first) == skeleton(ayah.words[reading.word]) &&
+      (bare(context.first) == bare(ayah.words[reading.word]) ||
+          before == null ||
+          bare(context.first) != bare(before))) {
     return madinahScript([target, ...context.skip(reading.count)].join(' '));
   }
   final prefixLength = context.length - reading.count;
@@ -372,7 +379,14 @@ String usulReadingText(
       continue;
     }
     final actual = at(a, w)
-        .where((v) => v.word == w && v.count == 1 && v.text.isNotEmpty)
+        .where(
+          (v) =>
+              v.word == w &&
+              v.count == 1 &&
+              v.text.isNotEmpty &&
+              // The stop told without the sakt's sign (مَنۡ ءَامَنَ).
+              !(reading.rule == 'hisham_waqf' && v.isSakt),
+        )
         .firstOrNull;
     var text = actual == null
         ? context[i]

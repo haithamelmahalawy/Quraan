@@ -446,7 +446,7 @@ void main() {
         }
       }
       final v = where('ibn_wardan', 3, 91, 10).single;
-      expect(v[6], 'بضم اللام وحذف الهمزة');
+      expect(v[6], 'بضم اللام وحذف الهمزة وصلًا ووقفًا');
       expect(v[7], 'naql');
     });
 
@@ -1155,7 +1155,7 @@ void main() {
       expect(rows, hasLength(18));
       for (final v in rows) {
         expect(v[4], '');
-        expect(v[6], 'بالفتح والتقليل، والراجح الفتح');
+        expect(v[6], 'بالفتح والتقليل، والراجح التقليل');
       }
     });
 

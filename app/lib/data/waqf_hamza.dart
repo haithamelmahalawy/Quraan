@@ -160,7 +160,7 @@ String rawmMaddOf(String told, Iterable<String> readers) {
 const qiyasFive = [
   'إبدالها ألفًا مع القصر',
   'إبدالها ألفًا مع التوسط',
-  'إبدالها ألفًا مع المد',
+  'إبدالها ألفًا مع الإشباع',
   rawmMaddOwn,
   'تسهيلها بالروم مع القصر',
 ];
