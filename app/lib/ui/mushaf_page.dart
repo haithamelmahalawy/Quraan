@@ -3269,7 +3269,8 @@ class _MushafPageState extends State<MushafPage>
       // والميم» (بِهِمُ ٱلۡأَسۡبَابُ): both.
       if (const {'ha_damir', 'mim_jam', 'ha_silah'}.contains(v.rule) &&
           !v.description.contains('صلة')) {
-        final desc = v.description;
+        // «إتباعًا لحركة الهاء» names the ha it follows, not a ha changed.
+        final desc = v.description.replaceAll('لحركة الهاء', '');
         final ha = v.rule != 'mim_jam' || desc.contains('الهاء');
         final mim = v.rule == 'mim_jam' || desc.contains('والميم');
         if (ha) {

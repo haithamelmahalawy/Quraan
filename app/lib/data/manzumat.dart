@@ -1259,6 +1259,9 @@ class Manzumat {
     // 2026-12-29).
     '3:195:24': {576, 577, 585},
     '3:195:25': {576, 577, 585},
+    // «يُضَٰعِفۡهَا» (النساء ٤٠): «وَالْعَيْنُ في الْكُلِّ ثُقِّلَا / كَماَ دَارَ وَاقْصُرْ
+    // مَعْ مُضَعَّفَةٍ» alone, not 600 (the user, 2026-12-30).
+    '4:40:9': {516, 517},
   };
 
   /// Words whose Durrah evidence is the bayts named alone.
@@ -1485,8 +1488,7 @@ class Manzumat {
       // وَاقْصُرْ مَعْ مُضَعَّفَةٍ» (516-517), nothing before it (the user,
       // 2026-12-29).
       : poem == Poem.shatibiyya &&
-            surah == 3 &&
-            ayah == 130 &&
+            (surah == 3 && ayah == 130 || surah == 4 && ayah == 40) &&
             (b.n == 516 || b.n == 517)
       ? (
           n: b.n,
@@ -3976,8 +3978,15 @@ class Manzumat {
           ? {450}
           : {449};
     }
+    // The Durrah's «وَأَوْ / وَلَ السَّاكِنَيْنِ اضْمُمْ فَتىً» alone; a tanween's
+    // with «وَبِكَسْرِهِ / لِتَنْوِيِنهِ قالَ ابْنُ ذَكْوَانَ مُقْوِلَا», Ibn Dhakwan's
+    // kasr (the user, 2026-12-30).
     if (v.rule == 'first_sakin') {
-      return poem == Poem.durrah ? {72, 73} : {495};
+      return poem == Poem.durrah
+          ? {72}
+          : v.description.contains('التنوين')
+          ? {495, 497}
+          : {495};
     }
     // Khalaf al-'Ashir's, the Durrah's bayt of the word (the user,
     // 2026-11-14): «يُظۡلَمُونَ» (النساء ٧٧) «وَلاَ يُظْلَمُوا أُدْ يَا»; «نِعِمَّا»
@@ -4058,8 +4067,9 @@ class Manzumat {
     if (poem == Poem.durrah && const {'ishaq', 'idris'}.contains(v.riwayaId)) {
       final at = '${v.surah}:${v.ayah}:${v.word}';
       if (at == '4:77:46') return {96};
-      // «نِعِمَّا حُزَ اسْكِنْ أُدْ» (83) alone (the user, 2026-12-16).
-      if (at == '2:271:3' || at == '4:58:17') return {83};
+      // «وَاكْسِرْ فَصُرْهُنَّ طِبْ أَلَا / نِعِمَّا حُزَ اسْكِنْ أُدْ» (82-83) (the user,
+      // 2026-12-30).
+      if (at == '2:271:3' || at == '4:58:17') return {82, 83};
     }
     // «تَحۡسَبَنَّ، يَحۡسَبَنَّ» told by a bayt of their own (the ya or the ta):
     // the bayt of the sin with it, Qalun and Ibn Kathir's kasra «وَيَحْسَبُ

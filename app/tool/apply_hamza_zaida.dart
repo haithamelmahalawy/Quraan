@@ -138,7 +138,8 @@ void applyMikail(String id, List rows) {
       v[6] = 'بإسكان الباء مع الإظهار والقلقلة';
     }
   }
-  // «فَنِعۡمَّا» (البقرة ٢٧١) of Qalun: the sukun first, or the kasra stolen.
+  // «فَنِعۡمَّا» (البقرة ٢٧١) of Qalun: the sukun or the kasra stolen, neither
+  // told first (the user, 2026-12-30).
   if (id == 'qalun') {
     for (final v in rows.cast<List>()) {
       final twoFaces = v[0] == 2 && v[1] == 271 && v[2] == 3;
@@ -146,7 +147,7 @@ void applyMikail(String id, List rows) {
       if (!twoFaces && !inNisa || v[5] != 'f') continue;
       v
         ..[4] = inNisa ? 'نِعۡمَّا' : 'فَنِعۡمَّا'
-        ..[6] = 'بوجهين: إسكان العين، وهو المقدم؛ أو اختلاس كسرة العين';
+        ..[6] = 'بوجهين: إسكان العين، أو اختلاس كسرة العين';
     }
   }
   // «لَأَعۡنَتَكُمۡ» (البقرة ٢٢٠) of al-Bazzi: eased or not, the easing first.

@@ -475,7 +475,7 @@ void main() {
     for (final id in ['ibn_wardan', 'ibn_jammaz']) {
       final r = of(id, 'فَمَنُ', 'first_sakin');
       expect(r.poem, Poem.durrah, reason: id);
-      expect(r.mention, {72, 73}, reason: id);
+      expect(r.mention, {72}, reason: id);
       expect(of(id, 'ٱضۡطِرَّ', '').mention, {72, 73}, reason: id);
       expect(of(id, 'نَضۡطَرُّهُمُۥ', '').mention, isNot(contains(72)));
     }
@@ -6608,7 +6608,7 @@ void main() {
       expect(yuzlamun.mention, {96}, reason: id);
       for (final (s, a, w) in const [(2, 271, 3), (4, 58, 17)]) {
         final nimma = at(id, s, a, w, 'نِعِمَّا', 'نَعِمَّا');
-        expect(nimma.mention, {83}, reason: '$id $s:$a');
+        expect(nimma.mention, {82, 83}, reason: '$id $s:$a');
       }
     }
   });
@@ -6792,8 +6792,8 @@ void main() {
       ('qalun', {495}),
       ('hisham', {495}),
       ('duri_kisai', {495}),
-      ('ibn_wardan', {72, 73}),
-      ('ishaq', {72, 73}),
+      ('ibn_wardan', {72}),
+      ('ishaq', {72}),
     ]) {
       for (final (s, a, w, hafs, text, how) in const [
         (2, 173, 13, 'فَمَنِ', 'فَمَنُ', 'بضم النون وصلًا لالتقاء الساكنين'),
@@ -6815,7 +6815,15 @@ void main() {
           s,
           surahs,
         );
-        expect(r.mention, expected, reason: '$id $s:$a');
+        // The tanween's with Ibn Dhakwan's kasra «وَبِكَسْرِهِ لِتَنْوِينِهِ» (497)
+        // too (the user, 2026-12-30).
+        expect(
+          r.mention,
+          expected.contains(495) && how.contains('التنوين')
+              ? {...expected, 497}
+              : expected,
+          reason: '$id $s:$a',
+        );
       }
     }
   });

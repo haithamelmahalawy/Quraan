@@ -419,7 +419,7 @@ int _waqfSeparated(String id, List<_Word> words, void Function(List row) put) {
   return n;
 }
 
-const _ordinals = ['الأولى', 'الثانية', 'الثالثة'];
+const _ordinals = ['الهمزة الأولى', 'الهمزة الثانية', 'الهمزة الثالثة'];
 
 /// The faces of a word's hamzas told one by one (the user, 2026-11-12):
 /// «الأولى: التحقيق، وهو المقدّم، أو إبدالها ياءً مفتوحة؛ والثانية: …»,
