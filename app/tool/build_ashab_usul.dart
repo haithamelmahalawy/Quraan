@@ -4647,7 +4647,7 @@ void _userFarsh(String id, List variants) {
   // «تَسَوَّىٰ» النساء ٤٢: its ta opened and its waw leaned (the user,
   // 2026-11-14); the book's quotation, its small alif left out, told a ya
   // quiet and an alif gone.
-  if (at(4, 42, 7) case final v?) v[6] = 'بفتح التاء وبإمالة الواو';
+  if (at(4, 42, 7) case final v?) v[6] = 'بفتح التاء وبإمالة الألف';
   // «رِسَالَٰتِهِۦ» (الأنعام ١٢٤) in the plural, its ha with the kasra, written
   // as Ruways's for every reader of it (the user, 2026-11-19).
   if (at(6, 124, 17) case final v?) v[4] = 'رِسَالَٰتِهِۦ';

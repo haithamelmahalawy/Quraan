@@ -144,13 +144,57 @@ bool isIsrail(String word) =>
 String _lettersOf(String word) =>
     word.replaceAll(RegExp('[^ء-ي]'), '').replaceAll('ى', 'ي');
 
-/// The chapter's name as shown: «إدغام الكبير» without the article (the
-/// user, 2026-12-27).
+/// The chapter's name as shown (the user, 2026-12-30).
 String _chapterTitle(String label) => switch (label) {
   'مد البدل' => 'مد البدل (تثليث البدل "القصر - التوسط - الإشباع")',
-  'الإدغام الكبير' => 'إدغام الكبير',
+  'الإدغام' => 'الإدغام الصغير',
+  'الإدغام بلا غنة' => 'ترك الغنة (لخلف)',
+  'الإخفاء' => 'الإخفاء مع الغنة (لأبي جعفر)',
   _ => label,
 };
+
+/// The usul in the band in this order, each after those before it; one not
+/// named beside its kin, the rest before الوقف على الهمز (the user,
+/// 2026-12-30).
+const _chapterOrder = [
+  ayahCountLabel,
+  'صلة ميم الجمع',
+  'ميم الجمع',
+  'تاءات البزي',
+  'هاء الكناية',
+  'ترقيق الراء',
+  'تغليظ اللام',
+  'مد البدل',
+  'مد اللين المهموز',
+  'مد أنا',
+  'المد المنفصل',
+  'الإمالة',
+  'إمالة هاء التأنيث',
+  'التقليل',
+  'الإدغام',
+  'الإدغام الكبير',
+  'الهمز المفرد',
+  'الهمزتان من كلمة',
+  'الهمزتان من كلمتين',
+  'النقل',
+  'تحقيق الهمز',
+  'الإدغام بلا غنة',
+  'الإخفاء',
+  'السكت قبل الهمز',
+  'ترك السكت',
+  'ياءات الإضافة',
+  'ياءات الزوائد',
+  'الوقف على مرسوم الخط',
+  'هاء السكت',
+  'الإشمام',
+];
+
+int _chapterRank(String label) {
+  final chapter = usulGuideLabel(label);
+  if (chapter == 'الوقف على الهمز') return _chapterOrder.length + 1;
+  final at = _chapterOrder.indexOf(chapter);
+  return at < 0 ? _chapterOrder.length : at;
+}
 
 const _ashabSilah = {'qalun', 'bazzi', 'qunbul', 'ibn_wardan', 'ibn_jammaz'};
 
@@ -5436,13 +5480,6 @@ List<_UsulGroup> _usulNotes(
         (groups['$label:'] = _UsulGroup(label, ReadingColors.forLabel(label)));
     g.note = [?g.note, 'ملحوظة: ${iwa.join('، ')} $_iwaNote'].join('\n');
   }
-  // «الوقف على الهمز» last, «السكت قبل الهمز» just before it, the others in
-  // the order of the page (the user, 2026-11-18).
-  int last(_UsulGroup g) => switch (usulGuideLabel(g.label)) {
-    'الوقف على الهمز' => 2,
-    'السكت قبل الهمز' => 1,
-    _ => 0,
-  };
   // A word on the page again in another ayah with the question's hamza or
   // without it, which readers read alike: its ayah told beside it, where it
   // is told once («أَئِنَّكُمۡ - آية ٢٩» beside «إِنَّكُمۡ» of ٢٨, العنكبوت; the
@@ -5465,12 +5502,14 @@ List<_UsulGroup> _usulNotes(
       );
     }
   }
-  return [
-    for (final at in const [0, 1, 2])
-      ...groups.values.where((g) => last(g) == at),
-    // After the usul: where the chosen differ in counting the ayat.
-    ?_ayahCounting(words, s, quran),
-  ];
+  // In the order the user set, the page's order within one rank.
+  final counting = _ayahCounting(words, s, quran);
+  final ordered = [?counting, ...groups.values].indexed.toList()
+    ..sort((a, b) {
+      final r = _chapterRank(a.$2.label).compareTo(_chapterRank(b.$2.label));
+      return r != 0 ? r : a.$1.compareTo(b.$1);
+    });
+  return [for (final (_, g) in ordered) g];
 }
 
 /// The new asl after the usul (the user, 2026-12-01).
@@ -7901,7 +7940,17 @@ class _SequentialMarginPageState extends State<_SequentialMarginPage> {
         for (final n in notes)
           if (n.groups == null) n.child,
       ];
-      final groups = [for (final n in notes) ...?n.groups];
+      // The usul in the order the user set (2026-12-30), not the page's.
+      final groups = [
+        for (final (_, g)
+            in ([for (final n in notes) ...?n.groups].indexed.toList()
+              ..sort((a, b) {
+                final r = _chapterRank(a.$2.label)
+                    .compareTo(_chapterRank(b.$2.label));
+                return r != 0 ? r : a.$1.compareTo(b.$1);
+              })))
+          g,
+      ];
       return LayoutBuilder(
         builder: (context, box) {
           // The two columns touching, a thick rule between them (the user,
@@ -10513,7 +10562,7 @@ class _UsulBox extends StatelessWidget {
       Text(
         // Printed small: the asl's name alone, «مد البدل» without what is
         // in brackets after it (the user, 2026-12-18).
-        '${grid ? _chapterTitle(chapter).replaceAll(RegExp(r'\s*\(.*\)'), '') : _chapterTitle(chapter)}:',
+        '${grid && chapter == 'مد البدل' ? chapter : _chapterTitle(chapter)}:',
         style: titleStyle,
       ),
     );

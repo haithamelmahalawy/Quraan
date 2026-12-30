@@ -43,7 +43,7 @@ void main() {
     for (final id in const ['abul_harith', 'duri_kisai', 'ishaq', 'idris']) {
       expect(
         File('assets/data/qiraat/$id.json').readAsStringSync(),
-        contains('[4,42,7,1,"تَسَوَّىٰ","f","بفتح التاء وبإمالة الواو"'),
+        contains('[4,42,7,1,"تَسَوَّىٰ","f","بفتح التاء وبإمالة الألف"'),
       );
     }
   });
