@@ -46,3 +46,10 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Working pictures and probe tests of the review, not committed.
+/pic_tmp/
+/test/zz_*.dart
+
+# Gradle caches of the vendored plugins.
+/third_party/**/.gradle/
