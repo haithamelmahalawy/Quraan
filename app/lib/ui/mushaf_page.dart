@@ -5419,7 +5419,7 @@ List<_UsulGroup> _usulNotes(
     final notes = <String>{
       for (final e in words)
         if (sakinHamzaWord(e.$1.words[e.$2]) case final name?)
-          'ملحوظة: كلمة $name ليس بها نقل، والسبب وقوع الهمزة بعد حرف ساكن '
+          'ملحوظة: كلمة $name ليس بها بدل، والسبب وقوع الهمزة بعد حرف ساكن '
               'صحيح متصل بها',
       if (words.any((e) => isIsrail(e.$1.words[e.$2]))) _israilBadalNote,
     };
@@ -6567,14 +6567,19 @@ List<(_UsulItem, int)> _together(Iterable<_UsulItem> items) {
 /// on its first with «معًا» or «جميعًا»: the same word and the same readings
 /// (the user, 2026-11-20).
 List<HameshEntry> _togetherEntries(List<HameshEntry> entries) {
+  // The madd sign before a hamza after it aside, the madd told in the usul:
+  // «فَتَبَيَّنُواْ ... فَتَبَيَّنُوٓاْۚ» (النساء ٩٤) one word (the user, 2026-12-30).
+  String alike(String text) => _toldAlike(text).replaceAll('\u0653', '');
   final out = <String, HameshEntry>{};
   for (final e in entries) {
     final key = [
-      _toldAlike(e.hafs),
+      alike(e.hafs),
       ({
         for (final v in e.readings)
-          '${v.riwayaId}=${v.kind.name}=${_toldAlike(v.text)}='
-              '${v.description}=${v.count}',
+          // Read as Hafs, whether told so or its madd's length dropped from
+          // its wording (بالقصر), told in the usul.
+          '${v.riwayaId}=${v.kind.name}=${alike(v.text)}='
+              '${v.description.isEmpty ? 'كقراءة حفص' : v.description}=${v.count}',
       }.toList()..sort()).join(';'),
     ].join('#');
     final seen = out[key];
@@ -8550,6 +8555,21 @@ class _RenderStackedCells extends RenderBox
       defaultHitTestChildren(result, position: position);
 }
 
+/// Al-Duri's big idgham, his alone where al-Susi's is his rule (بَيَّت طَّآئِفَةٞ،
+/// النساء ٨١): «أبو عمرو (والدوري وافق السوسي في هذا الموضع)» (the user,
+/// 2026-12-30).
+String _duriWithSusi(String names, List<String> readers, String label) {
+  if (label != 'الإدغام الكبير' ||
+      !readers.contains('duri_abuamr') ||
+      !readers.contains('susi')) {
+    return names;
+  }
+  return names.replaceFirst(
+    RegExp('أبو[ \u00A0]عمرو'),
+    'أبو\u00A0عمرو (والدوري وافق السوسي في هذا الموضع)',
+  );
+}
+
 /// Each reader's name kept on one line, «أبو جعفر» never cut between two
 /// (the user, 2026-12-27): its spaces unbreaking, those after «،» not, nor
 /// the one before «عن» (الدوري / عن أبي عمرو, too wide for its column whole;
@@ -10226,7 +10246,9 @@ class _UsulBox extends StatelessWidget {
               ? _countFace(g, faces, _countWhere(items)!, items.first.ayah)
               : _gridFace(g, faces);
           Widget who() {
-            final names = told ? _restWho(readers) : _gridReaders(readers);
+            final names = told
+                ? _restWho(readers)
+                : _gridReaders(readers, label: g.label);
             final at = star;
             if (at == null || sheet != null) return names;
             return Wrap(
@@ -10661,8 +10683,8 @@ class _UsulBox extends StatelessWidget {
         ],
       );
 
-  Widget _gridReaders(List<String> readers) => Text(
-    _wholeNames(readersAr(readers, const [])),
+  Widget _gridReaders(List<String> readers, {String label = ''}) => Text(
+    _duriWithSusi(_wholeNames(readersAr(readers, const [])), readers, label),
     style: TextStyle(fontSize: 8.5 * scale, color: MushafColors.ink),
   );
 
@@ -11207,8 +11229,8 @@ class _UsulBox extends StatelessWidget {
       ),
       style: TextStyle(fontSize: 8.5 * scale, height: 1.3, color: g.color),
     );
-    Widget reader(List<String> readers) => Text(
-      readersAr(readers, const []),
+    Widget reader(List<String> readers, [String label = '']) => Text(
+      _duriWithSusi(readersAr(readers, const []), readers, label),
       style: TextStyle(fontSize: 8.5 * scale, color: MushafColors.ink),
     );
     Widget toldFace(_UsulGroup g, String faces) => Text(
@@ -11245,7 +11267,7 @@ class _UsulBox extends StatelessWidget {
                             wordsOf(g, items),
                             toldRow(rows[n])
                                 ? restOf(readers, faces)
-                                : reader(readers),
+                                : reader(readers, g.label),
                             toldRow(rows[n])
                                 ? toldFace(g, _restFace(readers, faces))
                                 : face(g, faces),
@@ -11297,7 +11319,7 @@ class _UsulBox extends StatelessWidget {
                       cell(
                         toldRow(rows[n])
                             ? restOf(readers, faces)
-                            : reader(readers),
+                            : reader(readers, g.label),
                       ),
                       cell(
                         toldRow(rows[n])

@@ -720,6 +720,17 @@ Map<String, int> buildYaqubUsul(Map quran, Map data, String id) {
         stopText: w.t.replaceFirst(RegExp(r'ت[َُِۖ-ۭ]*$'), 'هۡ'),
       );
     }
+    // His «حَصِرَةً» (النساء ٩٠) stopped on with the ha (the user, 2026-12-30).
+    if (w.s == 4 && w.a == 90 && b == 'حصرت') {
+      add(
+        w,
+        'rasm_stop',
+        'بالوقف بالهاء',
+        29,
+        stop: true,
+        stopText: 'حَصِرَهۡ',
+      );
+    }
   }
   // The finite hā-al-kināya exceptions are safer than guessing from spelling.
   for (final w in words) {

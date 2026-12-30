@@ -2397,7 +2397,8 @@ class Manzumat {
   bool _ibnKathirQuran(Poem poem, Variant v, String hafs) =>
       poem == Poem.shatibiyya &&
       const {'bazzi', 'qunbul'}.contains(v.riwayaId) &&
-      v.description == 'بفتح الراء وحذف الهمزة' &&
+      v.description ==
+          'بنقل حركة الهمزة إلى الراء الساكنة قبلها وحذف الهمزة' &&
       RegExp('قر[ءا]*ن').hasMatch(_letters('$hafs ${v.text}'));
 
   /// «مُؤۡمِنٗا» (النساء ٩٤): «وَأُخْرَى مُؤْمِنًا فَتْحُهُ بَلَا», Ibn Wardan's the
@@ -3978,15 +3979,12 @@ class Manzumat {
           ? {450}
           : {449};
     }
-    // The Durrah's «وَأَوْ / وَلَ السَّاكِنَيْنِ اضْمُمْ فَتىً» alone; a tanween's
-    // with «وَبِكَسْرِهِ / لِتَنْوِيِنهِ قالَ ابْنُ ذَكْوَانَ مُقْوِلَا», Ibn Dhakwan's
-    // kasr (the user, 2026-12-30).
+    // The Durrah's «وَأَوْ / وَلَ السَّاكِنَيْنِ اضْمُمْ فَتىً» alone; the
+    // Shatibiyya's 495-497 whole, its examples «قُلِ ادْعُوا أَوِ انْقُصْ ...» and
+    // Ibn Dhakwan's kasr «وَبِكَسْرِهِ / لِتَنْوِيِنهِ قالَ ابْنُ ذَكْوَانَ مُقْوِلَا»
+    // with them (the user, 2026-12-30).
     if (v.rule == 'first_sakin') {
-      return poem == Poem.durrah
-          ? {72}
-          : v.description.contains('التنوين')
-          ? {495, 497}
-          : {495};
+      return poem == Poem.durrah ? {72} : {495, 496, 497};
     }
     // Khalaf al-'Ashir's, the Durrah's bayt of the word (the user,
     // 2026-11-14): «يُظۡلَمُونَ» (النساء ٧٧) «وَلاَ يُظْلَمُوا أُدْ يَا»; «نِعِمَّا»
@@ -4951,6 +4949,14 @@ class Manzumat {
         v.rule == 'rasm_stop' &&
         RegExp(r'^(مرضت|مرضتي|للت|ذت|ولت)$').hasMatch(skeleton(hafs))) {
       return {379};
+    }
+    // «فَمَالِ، مَالِ» stopped on the alif, Abu 'Amr's and al-Kisa'i's by a
+    // khulf: «وَمَالِ لَدَى الْفُرْقَانِ وَالْكَهْفِ وَالنِّسَا / وَسَالَ عَلَى مَا حَجَّ
+    // وَالْخُلْفُ رُتِّلَا» (381) (the user, 2026-12-30).
+    if (poem == Poem.shatibiyya &&
+        v.rule == 'rasm_stop' &&
+        RegExp(r'^ف?مل$').hasMatch(skeleton(hafs))) {
+      return {381};
     }
     // Ibn Kathir's stop with the ya: «هَادِ، وَالِ، وَاقِ، بَاقِ»: «وَهَادٍ وَوَالٍ قِفْ
     // وَوَاقٍ بِيَائِهِ / وَبَاقٍ دَنَا».

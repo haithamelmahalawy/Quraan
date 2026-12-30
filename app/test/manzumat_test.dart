@@ -354,7 +354,7 @@ void main() {
           count: 1,
           text: text,
           kind: VariantKind.hamza,
-          description: 'بفتح الراء وحذف الهمزة',
+          description: 'بنقل حركة الهمزة إلى الراء الساكنة قبلها وحذف الهمزة',
         );
         final r = manzumat.referenceOf(v, hafs, s, surahs);
         expect(r.poem, Poem.shatibiyya, reason: '$id $s:$a');
@@ -470,7 +470,7 @@ void main() {
     for (final id in ['qalun', 'bazzi', 'qunbul']) {
       final r = of(id, 'فَمَنُ', 'first_sakin');
       expect(r.poem, Poem.shatibiyya, reason: id);
-      expect(r.mention, {495}, reason: id);
+      expect(r.mention, {495, 496, 497}, reason: id);
     }
     for (final id in ['ibn_wardan', 'ibn_jammaz']) {
       final r = of(id, 'فَمَنُ', 'first_sakin');
@@ -549,7 +549,7 @@ void main() {
           'ٱلۡقُرۡءَانَۚ',
           'ٱلۡقُرَانَۚ',
           h,
-          'بفتح الراء وحذف الهمزة',
+          'بنقل حركة الهمزة إلى الراء الساكنة قبلها وحذف الهمزة',
         ),
         502,
       ),
@@ -562,7 +562,7 @@ void main() {
           'ٱلۡقُرۡءَانُ',
           'ٱلۡقُرَانُ',
           h,
-          'بفتح الراء وحذف الهمزة',
+          'بنقل حركة الهمزة إلى الراء الساكنة قبلها وحذف الهمزة',
         ),
         502,
       ),
@@ -6789,9 +6789,9 @@ void main() {
   // Durrah's «وَأَوَّلَ السَّاكِنَيْنِ اضْمُمْ ...» (the user, 2026-11-14).
   test('the first of two quiescents cites its bayts in both poems', () {
     for (final (id, expected) in const [
-      ('qalun', {495}),
-      ('hisham', {495}),
-      ('duri_kisai', {495}),
+      ('qalun', {495, 496, 497}),
+      ('hisham', {495, 496, 497}),
+      ('duri_kisai', {495, 496, 497}),
       ('ibn_wardan', {72}),
       ('ishaq', {72}),
     ]) {
@@ -6815,15 +6815,7 @@ void main() {
           s,
           surahs,
         );
-        // The tanween's with Ibn Dhakwan's kasra «وَبِكَسْرِهِ لِتَنْوِينِهِ» (497)
-        // too (the user, 2026-12-30).
-        expect(
-          r.mention,
-          expected.contains(495) && how.contains('التنوين')
-              ? {...expected, 497}
-              : expected,
-          reason: '$id $s:$a',
-        );
+        expect(r.mention, expected, reason: '$id $s:$a');
       }
     }
   });

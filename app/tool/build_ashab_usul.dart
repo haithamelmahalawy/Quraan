@@ -778,6 +778,29 @@ Map<String, int> buildAshabUsul(
       ]);
       stops[key] = word.t;
     }
+    // «فَمَالِ، مَالِ»: the stop on the alif, his by a khulf (the user,
+    // 2026-12-30).
+    for (final (s, a, w) in _malStops) {
+      final key = _key(s, a, w);
+      final word = index[key];
+      if (word == null || !told.add(key)) continue;
+      rows.add([
+        s,
+        a,
+        w,
+        1,
+        '',
+        'u',
+        _malStop,
+        'rasm_stop',
+        {
+          'source': ashabSource,
+          'stopOnly': true,
+          'bandNote': 'بخلف عنه',
+          'stopText': word.t.replaceFirst(RegExp(r'لِ$'), ''),
+        },
+      ]);
+    }
     // Its ha as a feminine ha: imala by the letter before it.
     final imala = {
       for (final v in rows)

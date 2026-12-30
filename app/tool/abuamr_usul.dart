@@ -12,6 +12,13 @@ const abuAmrRiwayat = ['duri_abuamr', 'susi'];
 
 /// The rows of the source kept as they are: chapters the verified readers
 /// word alike.
+/// «فَمَالِ، مَالِ» stopped on the alif by Abu 'Amr, by al-Kisa'i with a
+/// khulf (the user, 2026-12-30).
+const _malStops = [(4, 78, 29), (18, 49, 9), (25, 7, 1), (70, 36, 0)];
+const _malNashr =
+    'واختار ابن الجزري في النشر جواز الوقف على الألف وعلى اللام لجميع القراء';
+const _malStop = 'بالوقف على الألف، $_malNashr';
+
 const _abuAmrKeptRules = {
   'ya_zaida',
   'rasm_stop',
@@ -987,6 +994,29 @@ Map<String, int> buildAbuAmrUsul(
         ]);
       }
     }
+  }
+  // ---- «فَمَالِ، مَالِ» (النساء ٧٨، الكهف ٤٩، الفرقان ٧، المعارج ٣٦): the stop
+  // on the alif, «وَمَالِ لَدَى الْفُرْقَانِ وَالْكَهْفِ وَالنِّسَا ... وَسَالَ عَلَى
+  // مَا حَجَّ» (the user, 2026-12-30).
+  for (final (s, a, w) in _malStops) {
+    final key = _key(s, a, w);
+    final word = index[key];
+    if (word == null || !stopsTold.add(key)) continue;
+    put([
+      s,
+      a,
+      w,
+      1,
+      '',
+      'u',
+      _malStop,
+      'rasm_stop',
+      {
+        'source': source,
+        'stopOnly': true,
+        'stopText': word.t.replaceFirst(RegExp('لِ\$'), ''),
+      },
+    ]);
   }
   counts['farsh copied'] = copied;
   counts['farsh own'] = ownRows;

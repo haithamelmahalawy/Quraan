@@ -775,11 +775,15 @@ List<Variant> compareReadings({
   // A reader's idgham into the next word beside his own farsh of the word
   // (Abu Amr's «فَيَغۡفِر لِّمَن» by «فَيَغۡفِرۡ»، البقرة ٢٨٤): the word alone
   // compared, the idgham told in the usul (the user, 2026-12-17).
+  // So beside another's farsh of the word alone (Ya'qub's «حَصِرَةً» by the
+  // others' «حَصِرَت صُّدُورُهُمۡ»، النساء ٩٠, the user, 2026-12-30).
   bool idghamBesideFarsh(Variant v) =>
       _writtenIdgham(v) &&
       v.count > 1 &&
-      _rows(repository, v.riwayaId, ayah, v.word, v.word + 1).any(
-        (o) => o != v && !o.isUsul && o.word == v.word && o.count == 1,
+      narrators.any(
+        (id) => _rows(repository, id, ayah, v.word, v.word + 1).any(
+          (o) => o != v && !o.isUsul && o.word == v.word && o.count == 1,
+        ),
       );
   while (expanded) {
     expanded = false;
