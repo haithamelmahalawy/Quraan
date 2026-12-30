@@ -435,7 +435,12 @@ Map<String, int> correctWarshUsul(
         v,
         'naql',
         [
-          'بنقل حركة الهمزة إلى اللام',
+          // «ٱلۡـَٰٔنَ» with Ibn Wardan one row, «قَالُواْ ٱلۡـَٰٔنَ» apart (the
+          // user, 2026-12-29).
+          RegExp(r'^(فَ)?ٱلۡ[ـَٰٔأ]+نَ[ۖ-ۜ]*$').hasMatch(w.text) &&
+                  '${w.surah}:${w.ayah}' != '2:71'
+              ? 'بالنقل وصلًا ووقفًا، ويجوز الابتداء لهما بهمزة الوصل أو بحذفها'
+              : 'بنقل حركة الهمزة إلى اللام',
           if (how.contains('التقليل')) _taqlil(how),
           if (how.contains('الإمالة')) 'بالإمالة',
         ].join('، '),
@@ -567,6 +572,21 @@ Map<String, int> correctWarshUsul(
       context: w.text,
       ways: [_easedSecond],
     );
+  }
+
+  // A quiet hamza changed after the naql of the word's first (أَتَأۡخُذُونَهُۥ،
+  // أَيَأۡمُرُكُم): its ibdal a row of its own, with al-Susi and Abu Ja'far
+  // under الهمز المفرد (the user, 2026-12-29).
+  for (final at_ in const ['3:80:7', '4:20:13']) {
+    final w = byKey[at_];
+    if (w == null ||
+        (at[at_]?.any((v) => v.length > 7 && v[7] == 'ibdal_single') ??
+            false)) {
+      continue;
+    }
+    final v = add(w);
+    v[4] = w.text.replaceFirst('أۡ', 'ا');
+    tag(v, 'ibdal_single', 'بإبدال الهمزة الساكنة ألفًا', context: w.text);
   }
 
   // The source represents a facilitated second hamza on waw/ya with a
@@ -873,7 +893,8 @@ List<String> _sameVowelWays(_Word w, String vowel) {
   final sakin =
       !(w.surah == 46 && w.ayah == 32) && _hasSakin(lettersOf(w.text)[1]);
   return [
-    tasheel,
+    // Without «وصلاً», Qunbul one row with him (the user, 2026-12-29).
+    'تسهيل الهمزة الثانية بين بين',
     if (arid) ...[
       '${_ibdal(letter, 6)} اعتبارًا بالسكون الأصلي',
       '${_ibdal(letter, 2)} اعتدادًا بالحركة العارضة',

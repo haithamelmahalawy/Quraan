@@ -1,5 +1,8 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/foundation.dart' show mapEquals, setEquals;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 
 import '../data/reading_comparison.dart';
 import '../data/kharouf.dart';
@@ -707,54 +710,15 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
                     // 2026-12-10).
                     // Two bayts in one box: the first's number in a circle
                     // between them (the user, 2026-12-16).
-                    child: Text.rich(
-                      TextSpan(
-                        children: [
-                          for (final (i, c) in group.indexed) ...[
-                            if (i > 0) ...[
-                              const TextSpan(text: ' '),
-                              WidgetSpan(
-                                alignment: PlaceholderAlignment.middle,
-                                child: Container(
-                                  key: ValueKey(
-                                    'lamp-evidence-bayt-end:${group[i - 1].$2.n}',
-                                  ),
-                                  constraints: BoxConstraints(
-                                    minWidth: size * 1.3,
-                                    minHeight: size * 1.3,
-                                  ),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 3,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(size),
-                                    border: Border.all(
-                                      color: MushafColors.frame,
-                                      width: 1.2,
-                                    ),
-                                  ),
-                                  child: Center(
-                                    widthFactor: 1,
-                                    heightFactor: 1,
-                                    child: Text(
-                                      '${group[i - 1].$2.n}',
-                                      style: TextStyle(
-                                        fontSize: size * .6,
-                                        height: 1,
-                                        fontWeight: FontWeight.normal,
-                                        color: MushafColors.frame,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const TextSpan(text: ' '),
-                            ],
-                            ...halves(c.$1, c.$2, c.$3),
-                          ],
-                        ],
-                      ),
-                      textDirection: TextDirection.rtl,
+                    // Its circles told in their order by
+                    // [_CircledBayts] (the user, 2026-12-29).
+                    child: _CircledBayts(
+                      parts: [for (final c in group) halves(c.$1, c.$2, c.$3)],
+                      labels: [
+                        for (final c in group.skip(1).toList().indexed)
+                          group[c.$1].$2.n,
+                      ],
+                      size: size,
                       style: TextStyle(
                         fontSize: size,
                         height: 1.35,
@@ -1616,3 +1580,111 @@ String _joined(Iterable<String> words) => words
     .join(' ')
     .replaceAll(RegExp(r'ـ\s+-?'), '')
     .replaceAll(RegExp(r'\s+-'), '');
+
+/// Bayts in one box, the number of each but the last in a circle after it
+/// (the user, 2026-12-16). Flutter gives the boxes of inline widgets on a
+/// right-to-left line in their visual order, two circles on one line told
+/// swapped (454 after «حَلَا», 453 after «تَلَا»): the boxes put back in the
+/// order read, right to left, line by line (the user, 2026-12-29).
+class _CircledBayts extends StatelessWidget {
+  const _CircledBayts({
+    required this.parts,
+    required this.labels,
+    required this.size,
+    required this.style,
+  });
+
+  /// Each bayt's evidence, in order.
+  final List<List<InlineSpan>> parts;
+
+  /// The number after each bayt but the last.
+  final List<int> labels;
+  final double size;
+  final TextStyle style;
+
+  Widget _circle(int n) => Container(
+    key: ValueKey('lamp-evidence-bayt-end:$n'),
+    constraints: BoxConstraints(minWidth: size * 1.3, minHeight: size * 1.3),
+    padding: const EdgeInsets.symmetric(horizontal: 3),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(size),
+      border: Border.all(color: MushafColors.frame, width: 1.2),
+    ),
+    child: Center(
+      widthFactor: 1,
+      heightFactor: 1,
+      child: Text(
+        '$n',
+        style: TextStyle(
+          fontSize: size * .6,
+          height: 1,
+          fontWeight: FontWeight.normal,
+          color: MushafColors.frame,
+        ),
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => _RtlRichText(
+    text: TextSpan(
+      style: DefaultTextStyle.of(context).style.merge(style),
+      children: [
+        for (final (i, part) in parts.indexed) ...[
+          if (i > 0) ...[
+            const TextSpan(text: ' '),
+            WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: _circle(labels[i - 1]),
+            ),
+            const TextSpan(text: ' '),
+          ],
+          ...part,
+        ],
+      ],
+    ),
+    textDirection: TextDirection.rtl,
+    textScaler: MediaQuery.textScalerOf(context),
+  );
+}
+
+/// Right-to-left text whose inline widgets take their boxes in the order
+/// read: right to left on a line, the lines top to bottom.
+class _RtlRichText extends RichText {
+  _RtlRichText({
+    required super.text,
+    required super.textDirection,
+    super.textScaler,
+  });
+
+  @override
+  RenderParagraph createRenderObject(BuildContext context) => _RtlParagraph(
+    text,
+    textDirection: textDirection!,
+    textScaler: textScaler,
+    locale: locale ?? Localizations.maybeLocaleOf(context),
+    devicePixelRatio: MediaQuery.maybeDevicePixelRatioOf(context) ?? 1,
+  );
+}
+
+class _RtlParagraph extends RenderParagraph {
+  _RtlParagraph(
+    super.text, {
+    required super.textDirection,
+    super.textScaler,
+    super.locale,
+    super.devicePixelRatio,
+  });
+
+  @override
+  void positionInlineChildren(List<ui.TextBox> boxes) {
+    int byLine(ui.TextBox a, ui.TextBox b) {
+      final ra = a.toRect(), rb = b.toRect();
+      // One line where their heights meet.
+      final sameLine = ra.top < rb.bottom && rb.top < ra.bottom;
+      return sameLine ? rb.right.compareTo(ra.right) : ra.top.compareTo(rb.top);
+    }
+
+    super.positionInlineChildren([...boxes]..sort(byLine));
+  }
+}

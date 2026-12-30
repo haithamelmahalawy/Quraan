@@ -72,6 +72,9 @@ List<String> _maddIbdal(String vowel, String second) {
   return ['إبدال الهمزة الثانية $letter $length'];
 }
 
+/// «ٱلۡـَٰٔنَ» of Warsh and Ibn Wardan, one row (the user, 2026-12-29).
+const alAnNaql = 'بالنقل وصلًا ووقفًا، ويجوز الابتداء لهما بهمزة الوصل أو بحذفها';
+
 String _faces(List<String> ways) => switch (ways.length) {
   1 => 'ب${ways.single}',
   2 => 'بوجهين: ${ways.join('؛ أو ')}',
@@ -87,12 +90,14 @@ List<String> _pairWays(
 }) {
   if (first == second) {
     if (id == 'qunbul') {
-      return ['تسهيل الهمزة الثانية، وهو المقدم', ..._maddIbdal(second, next)];
+      // Warsh's wording, Qunbul one row with him (the user, 2026-12-29).
+      return ['تسهيل الهمزة الثانية بين بين', ..._maddIbdal(second, next)];
     }
-    if (_abuJafar(id)) return ['تسهيل الهمزة الثانية'];
+    // Ruways's wording, one row with him (the user, 2026-12-29).
+    if (_abuJafar(id)) return ['تسهيل الهمزة الثانية بين بين'];
     return first == 'فتح'
         ? [
-            'إسقاط الهمزة الأولى مع القصر، وهو الأرجح',
+            'إسقاط الهمزة الأولى مع القصر',
             'إسقاط الهمزة الأولى مع المد',
           ]
         : [
@@ -502,7 +507,12 @@ Map<String, int> buildAshabSilahUsul(
             (key, v),
     ];
     final silah = told.any((t) => '${t.$2[6]}'.contains('صلة'));
-    final how = [faces(ways), if (silah) 'بصلة ميم الجمع'].join('، ');
+    final how = [
+      id == 'qunbul' && first == second
+          ? 'ب${ways.join('؛ أو ')}'
+          : faces(ways),
+      if (silah) 'بصلة ميم الجمع',
+    ].join('، ');
     final ibdal = ways.length == 1 && ways.single.startsWith('إبدال');
     final rule = onFirst
         ? 'tasheel_pair_first'
@@ -1623,7 +1633,8 @@ Map<String, int> buildAshabSilahUsul(
           .replaceFirst('لۡأَن', 'لَان'),
       'h',
       // قَالُواْ ٱلۡـَٰٔنَ, as the book has it.
-      '$s:$a' == '2:71' ? 'بحذف الواو وصلًا وبالنقل' : 'بالنقل',
+      // With Warsh one row (the user, 2026-12-29).
+      '$s:$a' == '2:71' ? 'بحذف الواو وصلًا وبالنقل' : alAnNaql,
       'naql',
     ]);
     count('al_an');

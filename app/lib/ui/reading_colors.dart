@@ -102,6 +102,8 @@ abstract final class ReadingColors {
     if (d.contains('صلة')) return silah;
     if (RegExp('إدغام|ادغام').hasMatch(d)) return idgham;
     if (RegExp('المد|القصر|البدل').hasMatch(d)) return MushafColors.green;
+    // Warsh's «أَنَا» «بإثبات الألف وصلاً», a madd (the user, 2026-12-29).
+    if (isWarshAnaMadd(v)) return MushafColors.green;
     return other;
   }
 

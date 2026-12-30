@@ -497,12 +497,17 @@ void main() {
 
     test('nutih: Qalun\'s kasra, Abu Ja\'far\'s sakin in both places', () {
       for (final w in [14, 20]) {
-        expect(where('qalun', 3, 145, w).single[6], 'بكسر الهاء');
+        expect(where('qalun', 3, 145, w).single[6], 'بكسر الهاء دون صلة');
         for (final id in ['ibn_wardan', 'ibn_jammaz']) {
           final v = where(id, 3, 145, w).firstWhere((v) => v[5] != 'u');
           expect('${v[4]}', isNot(contains('ۦ')));
-          expect(v[6], 'بإبدال الهمزة واوًا وإسكان الهاء');
+          expect(v[6], 'بإبدال الهمزة واوًا');
           expect(v[7], 'ibdal_single');
+          // The iskan of the ha a farsh of its own (the user, 2026-12-29).
+          expect(
+            where(id, 3, 145, w).where((v) => v[5] == 'f').single[6],
+            'بإسكان الهاء',
+          );
         }
       }
     });
@@ -520,7 +525,7 @@ void main() {
         ]) {
           final v = where(id, s, a, 0).firstWhere((v) => '${v[4]}'.isNotEmpty);
           expect('${v[4]}', contains('۬'), reason: '$s:$a');
-          expect('${v[6]}', contains('تسهيلها'), reason: '$s:$a');
+          expect('${v[6]}', contains('تسهيل'), reason: '$s:$a');
         }
       }
     });

@@ -42,6 +42,7 @@ void main() {
       ...huzuwanFarsh(quran, data['variants'] as List, id),
       ...jazaaKaffara(data['variants'] as List, id),
       ...nuwallihiQasr(data['variants'] as List, id),
+      ...nutihiQasr(data['variants'] as List, id),
       ...abuJafarNuwallih(data['variants'] as List, id),
       ...inniOpenOnly(data['variants'] as List),
       ...kufuwanFarsh(data['variants'] as List, id),
@@ -853,6 +854,27 @@ Map<String, int> nuwallihiQasr(List variants, String id) {
     n++;
   }
   return n == 0 ? {} : {'نوله ونصله': n};
+}
+
+/// «نُؤۡتِهِۦ مِنۡهَا» (آل عمران ١٤٥، معًا): Ya'qub's kasra of the ha without
+/// its silah a farsh with Qalun's, «بكسر الهاء دون صلة», not in the usul
+/// (the user, 2026-12-29).
+Map<String, int> nutihiQasr(List variants, String id) {
+  if (!const {'rawh', 'ruways'}.contains(id)) return {};
+  const how = 'بكسر الهاء دون صلة';
+  var n = 0;
+  for (final v in variants.cast<List>()) {
+    if (v[0] != 3 || v[1] != 145 || (v[2] != 14 && v[2] != 20)) continue;
+    final rule = v.length > 7 ? '${v[7]}' : '';
+    if (rule.isNotEmpty && rule != 'ha_silah') continue;
+    if (v[5] == 'f' && v[6] == how && rule.isEmpty) continue;
+    v[4] = 'نُؤۡتِهِ';
+    v[5] = 'f';
+    v[6] = how;
+    if (v.length > 7) v[7] = '';
+    n++;
+  }
+  return n == 0 ? {} : {'نؤته': n};
 }
 
 /// Abu Ja'far's «ٱلۡمُومِنِينَ نُوَلِّهۡ» (النساء ١١٥) told apart: the

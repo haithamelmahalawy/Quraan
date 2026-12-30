@@ -318,7 +318,7 @@ void main() {
         description: 'بتشديد التاء',
       );
       final r = manzumat.referenceOf(v, 'وَقُتِلُواْ', 3, surahs);
-      expect(r.mention, {576, 577}, reason: id);
+      expect(r.mention, {576, 577, 585}, reason: id);
     }
   });
 
@@ -2110,7 +2110,7 @@ void main() {
         }
         for (final (s, a, w, own) in [
           (3, 178, 1, <int>{}),
-          (3, 188, 1, {90}),
+          (3, 188, 1, <int>{}),
           (8, 59, 1, {119}),
           (24, 57, 1, {171}),
         ]) {
@@ -3078,7 +3078,9 @@ void main() {
       expect(
         naql.description,
         // البقرة ٧١ told by its chapter alone: no waw in the word to drop.
-        s == 2 && a == 71 ? '' : 'بالنقل',
+        s == 2 && a == 71
+            ? ''
+            : 'بالنقل وصلًا ووقفًا، ويجوز الابتداء لهما بهمزة الوصل أو بحذفها',
       );
       expect(naql.inHamesh, isFalse);
       // «وَلاَ نَقْلَ إِلاَّ الآنَ مَعْ يُوْنُسٍ بَدَا».
@@ -3287,7 +3289,7 @@ void main() {
   test("Qunbul's second hamza changed: its letter and one length", () async {
     final variants = await VariantRepository.discover();
     await variants.ensureLoaded(['qunbul']);
-    const tasheel = 'تسهيل الهمزة الثانية، وهو المقدم';
+    const tasheel = 'تسهيل الهمزة الثانية بين بين';
     for (final (s, a, w, ibdal) in [
       (2, 31, 12, 'ياءً مدية مع المد المشبع (٦ حركات)'),
       (32, 5, 4, 'ياءً مدية مع القصر (حركتان)'),
@@ -3488,7 +3490,7 @@ void main() {
     ]) {
       final v = variants
           .at(['warsh'], surah, ayah, word)
-          .singleWhere((r) => r.description == 'بالمد');
+          .singleWhere((r) => r.description == 'بإثبات الألف وصلاً');
       final r = manzumat.referenceOf(
         v,
         quran.ayah(surah, ayah).words[word],
@@ -3642,7 +3644,7 @@ void main() {
               .mention;
       expect(mention('hisham', 3, 168, 7, 'قُتِّلُواْ'), {576});
       expect(mention('ibn_dhakwan', 3, 169, 3, 'قُتِّلُواْ'), {576});
-      expect(mention('hisham', 3, 195, 25, 'وَقُتِّلُواْ'), {576, 577});
+      expect(mention('hisham', 3, 195, 25, 'وَقُتِّلُواْ'), {576, 577, 585});
       expect(mention('ibn_dhakwan', 22, 58, 6, 'قُتِّلُواْ'), {576});
     },
   );

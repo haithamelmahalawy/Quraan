@@ -295,8 +295,12 @@ bool isWarshRabbahuMadd(Variant v) =>
     skeleton(v.text).startsWith('رب');
 
 /// أَنَا۠: its last alif read with the madd before a hamza.
+/// Warsh's «أَنَا» «بإثبات الألف وصلاً», Qalun's and Abu Ja'far's wording (the
+/// user, 2026-12-30).
 bool isWarshAnaMadd(Variant v) =>
-    v.riwayaId == 'warsh' && v.description == 'بالمد' && !isWarshRabbahuMadd(v);
+    v.riwayaId == 'warsh' &&
+    (v.description == 'بإثبات الألف وصلاً' ||
+        v.description == 'بالمد' && !isWarshRabbahuMadd(v));
 
 /// What the page's key names a general rule, explained: the rule itself, as
 /// any reader of it has it. What a riwaya does in it is told by its own rows.

@@ -224,7 +224,8 @@ void main() {
     // «ٱلَّٰٓـِٔي»; «يُضَٰهُونَ» (2026-11-14). The 11 of «هُزُؤًا» and
     // «كُفُؤًا» a farsh (2026-12-02), the 5 of «أَنۢبِئَآءَ» (2026-12-10).
     // «النبيء» and its bab a farsh (the user, 2026-12-24).
-    expect(lin['الهمز المفرد'], hasLength(999));
+    // Warsh's «أَيَأۡمُرُكُم» and «أَتَأۡخُذُونَهُۥ» (the user, 2026-12-29).
+    expect(lin['الهمز المفرد'], hasLength(1001));
     expect(
       kinds('الهمز المفرد')
           .where((k) => !k.startsWith('همز «ائتنا» ابتداءً: ')),

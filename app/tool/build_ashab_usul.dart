@@ -5409,26 +5409,21 @@ void _kilta(List variants) {
   }
 }
 
-/// A final hamza after an alif, middle at the stop (سَوَآءٗ، تَرَٰٓءَا): its easing
-/// «مع المد المشبع» (the user, 2026-12-28).
+/// A hamza eased «بين بين» after an alif at the stop (سَوَآءٗ، تَرَٰٓءَا، خَآئِبِينَ،
+/// طَآئِفَتَانِ، ٱلۡمَلَٰٓئِكَةِ): its easing «مع المد المشبع», wherever the hamza
+/// stands (the user, 2026-12-28, every kind 2026-12-29).
 void _mutatarrifMadd(List variants) {
+  const bare = 'تسهيلها بين بين مع المد';
+  final re = RegExp('$bare(?! المشبع)');
   for (final r in variants.cast<List>()) {
     if (r.length < 9 || r[7] != 'hisham_waqf') continue;
     final m = r[8] as Map;
     final ways = m['ways'];
-    if (m['kind'] != 'الهمز المتطرف بعد ألف' ||
-        ways is! List ||
-        ways.isEmpty ||
-        ways.first != 'تسهيلها بين بين مع المد') {
-      continue;
-    }
-    r[6] = '${r[6]}'.replaceFirst(
-      'تسهيلها بين بين مع المد،',
-      'تسهيلها بين بين مع المد المشبع،',
-    );
+    if (ways is! List || !ways.any((w) => re.hasMatch('$w'))) continue;
+    r[6] = '${r[6]}'.replaceAll(re, '$bare المشبع');
     r[8] = {
       ...m,
-      'ways': ['تسهيلها بين بين مع المد المشبع', ...ways.skip(1)],
+      'ways': [for (final w in ways) '$w'.replaceAll(re, '$bare المشبع')],
     };
   }
 }

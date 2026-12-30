@@ -10,9 +10,10 @@ import 'variant_repository.dart';
 /// The key of a reading's text, for comparing it with another's. The non-joiner
 /// marks a reading written as Hafs's but read otherwise (لَأَتَوْهَا): it differs.
 /// [text] without Hamza's sakt drawn on a quiet letter of a farsh
-/// (فِتۡنَتَهُمۡۜ): told under its usul, not part of the farsh.
+/// (فِتۡنَتَهُمۡۜ): told under its usul, not part of the farsh. On a tanween
+/// too (Khalaf's «لِنَبِيٍّۜ أَن», آل عمران ١٦١; the user, 2026-12-29).
 String withoutFarshSakt(String text) =>
-    text.replaceAll(RegExp('(?<=[ْۡ])ۜ'), '');
+    text.replaceAll(RegExp('(?<=[\u064B-\u064D\u08F0-\u08F2ْۡ]\u0651?)ۜ'), '');
 
 String readingTextKey(String text, {String? baseline}) {
   // The sakt drawn on a farsh (فِتۡنَتَهُمۡۜ for Khalaf) is no part of it:

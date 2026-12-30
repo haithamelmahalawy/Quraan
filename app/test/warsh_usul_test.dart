@@ -1007,7 +1007,7 @@ void main() {
   test('falan on page 29 has naql as well as badal', () {
     expect(quran.pageOf(2, 187), 29);
     final naql = rule(2, 187, 23, 'naql');
-    expect(naql.description, contains('نقل حركة الهمزة إلى اللام'));
+    expect(naql.description, startsWith('بالنقل وصلًا ووقفًا'));
     expect(naql.text, 'فَٱلَٰنَ');
     expect(naql.isUsul, isTrue);
     expect(rule(2, 187, 23, 'badal').isBadal, isTrue);

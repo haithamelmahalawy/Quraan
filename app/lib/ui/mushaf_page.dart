@@ -6716,7 +6716,7 @@ const _ibdalReaders = {'warsh', 'susi', 'ibn_wardan', 'ibn_jammaz'};
 
 /// A farsh read alike, al-Susi's or Abu Ja'far's word with the hamza
 /// changed (نُؤۡتِهۡ، نُوتِهۡ؛ دَأۡبٗا، دَابٗا): one line, the hamza's word,
-/// «بإسكان الهمزة، والإبدال لأبي جعفر والسوسي»; the ibdal kept under its asl
+/// «بإسكان الهمزة، والإبدال للسوسي وأبي جعفر»; the ibdal kept under its asl
 /// below (the user, 2026-11-27, 2026-11-28).
 List<Variant> _abuAmrIbdal(List<Variant> rows) {
   for (final changed in rows.where(
@@ -6746,19 +6746,24 @@ List<Variant> _abuAmrIbdal(List<Variant> rows) {
         if (isChanged(v)) v.riwayaId,
     };
     final abuJafar = who.containsAll(const ['ibn_wardan', 'ibn_jammaz'])
-        ? 'لأبي جعفر'
+        ? 'أبي جعفر'
         : who.contains('ibn_wardan')
-        ? 'لابن وردان'
+        ? 'ابن وردان'
         : who.contains('ibn_jammaz')
-        ? 'لابن جماز'
+        ? 'ابن جماز'
         : null;
+    // «والإبدال للسوسي وأبي جعفر»: the lam once, al-Susi first (the user,
+    // 2026-12-07, 2026-12-29).
     final names = [
-      if (who.contains('warsh')) 'لورش',
+      if (who.contains('warsh')) 'ورش',
+      if (who.contains('susi')) 'السوسي',
       ?abuJafar,
-      if (who.contains('susi')) 'للسوسي',
     ];
-    // «والإبدال للسوسي» (the user, 2026-12-07).
-    final told = '${base.description}، والإبدال ${names.join(' و')}';
+    final first = names.first.startsWith('ال')
+        ? 'ل${names.first.substring(1)}'
+        : 'ل${names.first}';
+    final told =
+        '${base.description}، والإبدال ${[first, ...names.skip(1)].join(' و')}';
     Variant as(Variant v) => Variant(
       riwayaId: v.riwayaId,
       surah: v.surah,
@@ -6920,7 +6925,85 @@ List<HameshEntry> _entriesOf(
       );
     }
   }
-  return out;
+  return _joinedPlaces(out, variants);
+}
+
+/// Two places of one ayah told in one row of the hamesh, a dash between
+/// them, each reader by his reading of the two and «في الأولى …، وفي الثانية
+/// …» («لَا تَحۡسَبَنَّ - فَلَا تَحۡسَبَنَّهُم»، آل عمران ١٨٨; the user,
+/// 2026-12-30). Each place by its words, from and to.
+const _joined = {
+  '3:188': ((0, 2), (12, 14)),
+  // «وَقَٰتَلُواْ وَقُتِلُواْ» (آل عمران ١٩٥), the two side by side: no dash.
+  '3:195': ((24, 25), (25, 26)),
+};
+
+List<HameshEntry> _joinedPlaces(
+  List<HameshEntry> entries,
+  VariantRepository variants,
+) {
+  for (final MapEntry(:key, value: (first, second)) in _joined.entries) {
+    bool at(HameshEntry e, (int, int) span) =>
+        '${e.ayah.surah}:${e.ayah.number}' == key &&
+        e.word >= span.$1 &&
+        e.word < span.$2;
+    final i = entries.indexWhere((e) => at(e, first));
+    final j = entries.indexWhere((e) => at(e, second));
+    if (i < 0 || j < 0) continue;
+    final a = entries[i], b = entries[j];
+    final ayah = a.ayah;
+    String wordingOf(String id, (int, int) span) => {
+      for (var k = span.$1; k < span.$2; k++)
+        for (final v in variants.at([id], ayah.surah, ayah.number, k))
+          if (!v.isUsul && !v.stopOnly && v.description.isNotEmpty)
+            v.description,
+    }.join('، ');
+    final all = [...a.readings, ...b.readings];
+    const asHafs = 'كقراءة حفص';
+    final dash = second.$1 == first.$2 ? ' ' : ' - ';
+    final readings = [
+      for (final id in {for (final v in all) v.riwayaId})
+        if (all.firstWhere((v) => v.riwayaId == id) case final v)
+          Variant(
+            riwayaId: id,
+            surah: ayah.surah,
+            ayah: ayah.number,
+            word: a.word,
+            count: 1,
+            text: [
+              for (final span in [first, second])
+                readingText(
+                  variants,
+                  id == hafsId ? null : id,
+                  ayah,
+                  span.$1,
+                  span.$2,
+                ),
+            ].join(dash),
+            kind: VariantKind.farsh,
+            rule: v.rule,
+            description: () {
+              if (id == hafsId) return v.description;
+              final one = wordingOf(id, first), two = wordingOf(id, second);
+              if (one.isEmpty && two.isEmpty) return asHafs;
+              return 'في الأولى ${one.isEmpty ? asHafs : one}، '
+                  'وفي الثانية ${two.isEmpty ? asHafs : two}';
+            }(),
+          ),
+    ];
+    entries[i] = HameshEntry(
+      ayah,
+      a.word,
+      [
+        for (final span in [first, second])
+          ayah.words.sublist(span.$1, span.$2).join(' '),
+      ].join(dash),
+      a.color,
+      readings,
+    )..together = a.together;
+    entries.removeAt(j);
+  }
+  return entries;
 }
 
 /// The shown riwaya's farsh at [w], where «عرض الفرش للكل» is chosen and
@@ -6991,6 +7074,9 @@ _Naql? _naqlKind(Variant v) => switch (v.description) {
   final d
       when v.rule == 'naql' && d.startsWith('بنقل حركة الهمزة إلى اللام،') =>
     _Naql.lam,
+  // «ٱلۡـَٰٔنَ» with its beginning's two faces (the user, 2026-12-29).
+  final d when v.rule == 'naql' && d.startsWith('بالنقل وصلًا ووقفًا') =>
+    _Naql.lam,
   // The alef left of a hamza whose vowel went to the word before (اُخَرَ).
   'بتخفيف الهمزة' when RegExp(r'^ا[َ-ِ]?[ء-ي]').hasMatch(v.text) => _Naql.alef,
   final d
@@ -7032,7 +7118,9 @@ String _ownPart(String description, String label) {
   if (mark == null) return description;
   final own = [
     for (final p in parts)
-      if (p.contains(mark)) p,
+      // What follows the asl's own wording, part of it («ويجوز الابتداء
+      // لهما ...» of «ٱلۡـَٰٔنَ»; the user, 2026-12-29).
+      if (p.contains(mark) || p.startsWith('ويجوز')) p,
   ];
   if (own.isEmpty || own.length == parts.length) return description;
   final joined = own.join('، ');
@@ -11535,7 +11623,9 @@ class _UsulBox extends StatelessWidget {
             if (v.rule == 'naql' &&
                 _ashabSilah.contains(v.riwayaId) &&
                 v.description.isNotEmpty &&
-                v.description != 'بالنقل')
+                v.description != 'بالنقل' &&
+                // Told whole under the words (ٱلۡـَٰٔنَ).
+                !v.description.contains('ويجوز الابتداء'))
               v.description,
         })
           Text(
@@ -12435,6 +12525,32 @@ class _EntryView extends StatelessWidget {
           ? g.names.single.$2
           : MushafColors.multi,
     );
+    // Two places told in one row ([_joined]): the dash between them in a
+    // plain font, the mushaf's having none (the user, 2026-12-30).
+    if (text.contains(' - ')) {
+      final parts = text.split(' - ');
+      return TextSpan(
+        children: [
+          for (final (i, part) in parts.indexed) ...[
+            if (i > 0)
+              TextSpan(
+                text: ' - ',
+                style: TextStyle(fontSize: style.fontSize, color: style.color),
+              ),
+            g.font == 'Hafs' && HafsFontMarks.needsAdjustment(part)
+                ? WidgetSpan(
+                    alignment: PlaceholderAlignment.baseline,
+                    baseline: TextBaseline.alphabetic,
+                    child: QuranWordText(part, style: style),
+                  )
+                : TextSpan(
+                    text: g.font == 'Hafs' ? hafsDrawable(part) : part,
+                    style: style,
+                  ),
+          ],
+        ],
+      );
+    }
     // Ashab al-Silah's eased hamza with the tasheel dot, as on the page.
     final ashab = [
       for (final v in e.readings)
@@ -12554,8 +12670,15 @@ class _EntryView extends StatelessWidget {
       bool sameFaces(_Reading g) =>
           !(g.description.startsWith('بخلف') || _brief(v).startsWith('بخلف')) ||
           g.description == _brief(v);
+      // Read «دون صلة» told so (قالون ويعقوب في «نُؤۡتِهِۦ»، آل عمران ١٤٥): the
+      // silah's readers a line of their own (the user, 2026-12-29).
+      bool silahApart(_Reading g) =>
+          (bare != text && g.description.contains('دون صلة')) ||
+          (_brief(v).contains('دون صلة') && withoutHaSilah(g.text) != g.text);
       final same =
-          out.where((g) => g.key == key && sameFaces(g)).firstOrNull ??
+          out
+              .where((g) => g.key == key && sameFaces(g) && !silahApart(g))
+              .firstOrNull ??
           out
               .where(
                 (g) =>
@@ -12569,6 +12692,7 @@ class _EntryView extends StatelessWidget {
                     // 2026-12-07).
                     !g.description.startsWith('بوجهين') &&
                     !_brief(v).startsWith('بوجهين') &&
+                    !silahApart(g) &&
                     (hamzaOnly(g) ||
                         g.description.isEmpty ||
                         _brief(v).isEmpty ||
@@ -12590,6 +12714,19 @@ class _EntryView extends StatelessWidget {
             imala: v.isImala,
           );
       if (same == null) out.add(group);
+      // The line first opened by one who changes the hamza (Warsh's
+      // «نُوتِهِۦ»، آل عمران ١٤٥): the hamza's word shown, his ibdal told (the
+      // user, 2026-12-29).
+      if (same != null &&
+          same.silah.isNotEmpty &&
+          same.ibdal.isEmpty &&
+          hamzas.allMatches(text).length >
+              hamzas.allMatches(same.text).length &&
+          unIbdal(text).replaceAll('\u06E1', '') ==
+              unIbdal(same.text).replaceAll('\u06E1', '')) {
+        same.ibdal.addAll([for (final n in same.names) n.$1]);
+        same.text = text;
+      }
       // The first told without one (al-Bazzi's ta, told in the usul): the
       // wording of another read alike (لَآ تَّنَاصَرُونَ «بتشديد التاء»).
       if (group.description.isEmpty) group.description = _brief(v);
@@ -12637,7 +12774,11 @@ class _EntryView extends StatelessWidget {
                 (_brief(m.$2).startsWith('بخلف') ||
                         _brief(mine.first.$2).startsWith('بخلف')
                     ? _brief(m.$2) == _brief(mine.first.$2)
-                    : true),
+                    : true) &&
+                // Qalun's «دون صلة», Warsh's silah (نُؤۡتِهِۦ، آل عمران ١٤٥):
+                // apart (the user, 2026-12-29).
+                _brief(m.$2).contains('دون صلة') ==
+                    _brief(mine.first.$2).contains('دون صلة'),
           );
       // Read alike but one of the two with a dispute (Ibn Amir's
       // «إِبۡرَٰهَٰمَ»: هشام، وابن ذكوان بخلف عنه): one line, the dispute told of
@@ -12698,12 +12839,34 @@ class _EntryView extends StatelessWidget {
         'و${[for (final n in g.silah) n.startsWith('ال') ? 'ل${n.substring(1)}' : 'ل$n'].join(' و')} بالصلة',
       ].join('، ');
     }
+    // The silah's line beside a line told «دون صلة»: «بكسر الهاء مع الصلة».
+    for (final g in out) {
+      if (g.silah.isEmpty ||
+          g.withoutSilah ||
+          (g.description.isNotEmpty && g.description != 'كقراءة حفص')) {
+        continue;
+      }
+      final bare = withoutHaSilah(g.text);
+      if (out.any(
+        (o) =>
+            o != g &&
+            o.description.contains('دون صلة') &&
+            withoutHaSilah(o.text).replaceAll('\u06E1', '') ==
+                bare.replaceAll('\u06E1', ''),
+      )) {
+        g.description = 'بكسر الهاء مع الصلة';
+      }
+    }
     // The hamza changed into its letter, told of its readers.
     for (final g in out) {
       if (g.ibdal.isEmpty) continue;
       g.description = [
         if (g.description.isNotEmpty) g.description,
-        'و${[for (final n in g.ibdal) 'ل${_genitive(n)}'].join(' و')} بإبدال الهمزة',
+        // «بكسر الهاء مع الصلة، والإبدال لورش» (نُؤۡتِهِۦ، the user,
+        // 2026-12-29).
+        g.description == 'بكسر الهاء مع الصلة'
+            ? 'والإبدال ${[for (final n in g.ibdal) 'ل${_genitive(n.split(' عن ').first)}'].join(' و')}'
+            : 'و${[for (final n in g.ibdal) 'ل${_genitive(n)}'].join(' و')} بإبدال الهمزة',
       ].join('، ');
     }
     // The notes on their readers' lines, once for a line of two riwayat
@@ -13197,9 +13360,20 @@ HameshEntry withAlike(
             .where((v) => const {'ibdal_ya', 'ibdal_waw'}.contains(v.rule))
             .firstOrNull
             ?.rule;
-  final shown = farshOf(
-    readingText(variants, settings.displayed, e.ayah, e.word, end),
-  );
+  // A naql of the reader beside another's farsh (Warsh's «وَالَارۡحَامَ»,
+  // النساء ١): told in the usul, the reader with those reading as Hafs (the
+  // user, 2026-12-29).
+  bool naqlOf(String? id) =>
+      id != null &&
+      id != hafsId &&
+      [
+        for (var k = e.word; k < end; k++)
+          ...variants.at([id], e.ayah.surah, e.ayah.number, k),
+      ].any((v) => v.rule == 'naql' && !v.stopOnly);
+  String readingOf(String? id) => naqlOf(id)
+      ? hafsAt
+      : farshOf(readingText(variants, id, e.ayah, e.word, end));
+  final shown = readingOf(settings.displayed);
   // The shown riwaya's own wording of the word, told with «كالرواية
   // المعروضة»; none where it reads as Hafs (the user, 2026-12-01).
   String wordingOf(String id) => {
@@ -13223,16 +13397,7 @@ HameshEntry withAlike(
             ((r.id == hafsId && withHafs) ||
                 r.id == shownId ||
                 settings.selected.contains(r.id)))
-          if (farshOf(
-                readingText(
-                  variants,
-                  r.id == hafsId ? null : r.id,
-                  e.ayah,
-                  e.word,
-                  end,
-                ),
-              )
-              case final own)
+          if (readingOf(r.id == hafsId ? null : r.id) case final own)
             Variant(
               riwayaId: r.id,
               surah: e.ayah.surah,

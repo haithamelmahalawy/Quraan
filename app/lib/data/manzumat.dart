@@ -154,6 +154,30 @@ class Manzumat {
       ? const [
           (keys: ['*'], span: (6, 13)),
         ]
+      // «سَنَكۡتُبُ … وَقَتۡلَهُمُ ٱلۡأَنۢبِيَآءَ … وَنَقُولُ» (آل عمران ١٨١):
+      // «سَنَكْتُبُ مَعْ مَا بَعْدُ كَالْبَصْرِ فُزْ» alone (the user, 2026-12-29).
+      : poem == Poem.durrah && n == 92 && v.surah == 3 && v.ayah == 181
+      ? const [
+          (keys: ['*'], span: (0, 6)),
+        ]
+      // «لَا يَغُرَّنَّكَ» (آل عمران ١٩٦): «خَفَّفُوا طُلَا / يَغُرَّنْكَ» alone (the
+      // user, 2026-12-29).
+      : poem == Poem.durrah && n == 93 && v.surah == 3 && v.ayah == 196
+      ? const [
+          (keys: ['*'], span: (0, 1)),
+        ]
+      // «وَقَٰتَلُواْ وَقُتِلُواْ» (آل عمران ١٩٥): «بِمَا قُتِلُوا التَّشْدِيدُ ...
+      // دَرَاكِ» (576-577) with 585 (the user, 2026-12-29).
+      // «يُوصَىٰ» (النساء ١١): «وَيُوصَى بِفَتْحِ الصَّادِ صَحَّ كَمَا دَنَا» (589;
+      // the user, 2026-12-29).
+      : poem == Poem.shatibiyya && n == 589 && v.surah == 4 && v.ayah == 11
+      ? const [
+          (keys: ['*'], span: (0, 6)),
+        ]
+      : poem == Poem.shatibiyya && n == 577 && v.surah == 3 && v.ayah == 195
+      ? const [
+          (keys: ['*'], span: (0, 1)),
+        ]
       // The Durrah's 13 to its own: Ya'qub's «وَقَبْلَ سَاكِنٍ أَتْبِعًا حُزْ»,
       // Khalaf al-'Ashir's «غَيْرُهُ أَصْلَهُ تَلَا» (the user, 2026-12-16).
       : poem == Poem.durrah &&
@@ -676,11 +700,18 @@ class Manzumat {
       found = (
         poem: found.poem,
         chapter: found.chapter,
+        // A bayt named but not found added («وَحَفْصٌ هُناَ اجْتَلَا» before
+        // «وَبِالْغَيْبِ عَنْهُ تَجْمَعُونَ», 574-575; the user, 2026-12-29).
         verses: [
-          for (final b in found.verses)
-            if (!found.mention.contains(b.n) || alone.contains(b.n)) b,
+          for (final b in {
+            for (final b in found.verses)
+              if (!found.mention.contains(b.n) || alone.contains(b.n)) b,
+            for (final b in verses(Poem.shatibiyya))
+              if (alone.contains(b.n)) b,
+          }.toList()..sort((x, y) => x.n.compareTo(y.n)))
+            b,
         ],
-        mention: found.mention.intersection(alone),
+        mention: alone,
         fromBook: found.fromBook,
         bookExplanation: found.bookExplanation,
         asl: found.asl,
@@ -1191,6 +1222,17 @@ class Manzumat {
     if (RegExp(r'^[وفل]?[ينت]بشر(?!ي$|وهن)').hasMatch(bare)) return const {87};
     // «أَرَءَيۡتَ» of the question: «وَسَهِّلَا / أَرَيْتَ ...».
     if (RegExp(r'^[وف]?اف?رءيت').hasMatch(bare)) return const {33, 34};
+    // «وَكَأَيِّن»: «وَسَهِّلَا / أَرَيْتَ وَإِسْرَائِيْلَ كَائِنْ وَمَدَّ أُدْ» (the
+    // user, 2026-12-29).
+    if (RegExp(r'^[وف]?كاين$').hasMatch(bare)) return const {33, 34};
+    // «قِيَٰمٗا» (النساء ٥): «قِيَامًا وَجُهِّلَا / أَحَلَّ وَنَصْبَ اللهُ وَاللاَّتِ أُدْ»
+    // (the user, 2026-12-29).
+    if (surah == 4 && ayah == 5 && bare.startsWith('قيم')) return const {94, 95};
+    // «وَأُحِلَّ» (النساء ٢٤): «وَجُهِّلَا / أَحَلَّ وَنَصْبَ اللهُ وَاللاَّتِ أُدْ»، not
+    // «يَكُنْ فَأَنِّثْ» (the user, 2026-12-30).
+    if (surah == 4 && ayah == 24 && RegExp(r'^و?[اأ]حل$').hasMatch(bare)) {
+      return const {94, 95};
+    }
     // «يَرِثُنِي وَيَرِثُ» (مريم ٦): «يَرِثْ رَفْعُ حُزْ».
     if (surah == 19 && ayah == 6 && RegExp(r'^و?يرث').hasMatch(bare)) {
       return const {153};
@@ -1203,10 +1245,27 @@ class Manzumat {
     '3:37:7': {552},
     '3:37:8': {553},
     '3:37:12': {553},
+    // «بِمَا تَعۡمَلُونَ بَصِيرٞ» (آل عمران ١٥٦): «بِمَا يَعْمَلُونَ الْغَيْبُ شَايَعَ
+    // دُخْلُلَا» (573) alone, not 579 of آل عمران ١٨٠ (the user, 2026-12-29).
+    '3:156:34': {573},
+    // «مِّمَّا يَجۡمَعُونَ» (آل عمران ١٥٧): «وَحَفْصٌ هُناَ اجْتَلَا / وَبِالْغَيْبِ عَنْهُ
+    // تَجْمَعُونَ» (574-575; the user, 2026-12-29).
+    '3:157:13': {574, 575},
+    // «وَٱللَّهُ بِمَا تَعۡمَلُونَ خَبِيرٞ» (آل عمران ١٨٠): «وَقُلْ بِمَا يَعْمَلُونَ
+    // الْغَيْبُ حَقٌّ وَذُو مَلَا» (579) alone (the user, 2026-12-29).
+    '3:180:28': {579},
+    // «وَقَٰتَلُواْ وَقُتِلُواْ» (آل عمران ١٩٥): «بِمَا قُتِلُوا التَّشْدِيدُ ...
+    // دَرَاكِ» (576-577) and «هُناَ قَاتَلُوا أَخِّرْ شِفَاءً» (585) (the user,
+    // 2026-12-29).
+    '3:195:24': {576, 577, 585},
+    '3:195:25': {576, 577, 585},
   };
 
   /// Words whose Durrah evidence is the bayts named alone.
   static const _durrahOnlyAt = {
+    // «وَٰحِدَةٗ» (النساء ١١): Abu Ja'far reads as Nafi', no Durrah bayt (94
+    // is «فَوَاحِدَةٌ» of النساء ٣; the user, 2026-12-29).
+    '4:11:19': <int>{},
     '2:259:60': {82},
     '2:279:3': {83},
     // «وَلَا يَأۡمُرَكُمۡ»: «بَارِئْ بَابَ يَأْمُرْ أَتِمَّ حُمْ» alone (the user, 2026-12-25).
@@ -1214,6 +1273,10 @@ class Manzumat {
     '3:83:13': {63, 88},
     // «ٱلۡأَنۢبِيَآءَ» (آل عمران ١١٢): 35 alone, not 91 (the user, 2026-12-28).
     '3:112:27': {35},
+    // «لَا تَحۡسَبَنَّ … فَلَا تَحۡسَبَنَّهُم» (آل عمران ١٨٨): 83 alone, not 90 of
+    // «بِكُفْرٍ وَبُخْلٍ … كَذِيْ فَرَحٍ» (the user, 2026-12-29).
+    '3:188:1': {83},
+    '3:188:13': {83},
   };
 
   static const _durrahBesideSevenAt = {
@@ -1416,6 +1479,21 @@ class Manzumat {
             19 => 'وَمَرْيَمٍ',
             _ => 'وَفِي الطَّوْلِ عَنْهُ',
           },
+          ajz: '',
+        )
+      // «مُضَٰعَفَةٗ» (آل عمران ١٣٠): «وَالْعَيْنُ في الْكُلِّ ثُقِّلَا كَماَ دَارَ
+      // وَاقْصُرْ مَعْ مُضَعَّفَةٍ» (516-517), nothing before it (the user,
+      // 2026-12-29).
+      : poem == Poem.shatibiyya &&
+            surah == 3 &&
+            ayah == 130 &&
+            (b.n == 516 || b.n == 517)
+      ? (
+          n: b.n,
+          chapter: b.chapter,
+          sadr: b.n == 516
+              ? 'وَالْعَيْنُ في الْكُلِّ ثُقِّلَا'
+              : 'كَماَ دَارَ وَاقْصُرْ مَعْ مُضَعَّفَةٍ',
           ajz: '',
         )
       : // Abu 'Amr's «وَجَٰعِلُ ٱلَّيۡلِ» (الأنعام ٩٦): «وَجَاعِلُ اقْصُرْ وَفَتْحُ
@@ -1746,7 +1824,9 @@ class Manzumat {
             // وَأَنَآ، فَأَنَآ with the same madd.
             v.riwayaId == 'warsh' &&
                 const {'وانا', 'فانا'}.contains(_letters(word))) &&
-        (d.contains('مد') || RegExp('إثبات.*ألف.*أنا').hasMatch(d));
+        (d.contains('مد') ||
+            RegExp('إثبات.*ألف.*أنا').hasMatch(d) ||
+            d.startsWith('بإثبات الألف وصل'));
   }
 
   /// Warsh's two faces of أَرَءَيۡتَ of the question, wherever it comes:
@@ -2958,12 +3038,12 @@ class Manzumat {
     }
     // Abu 'Amr's «يَنصُرۡكُمۡ» (آل عمران ١٦٠، الملك ٢٠): «وَإِسْكَانُ بَارِئْكُمْ ...»
     // and «وَيَنْصُرُكُمْ أَيْضاً ... مُخْتَلِساً جَلَا» (454، 455) (the user,
-    // 2026-12-07).
+    // 2026-12-07); «حَلَا» of 453 before it (the user, 2026-12-29).
     if (poem == Poem.shatibiyya &&
         const {'duri_abuamr', 'susi'}.contains(v.riwayaId) &&
         !v.isUsul &&
         _letters(hafs).contains('ينصركم')) {
-      return {454, 455};
+      return {453, 454, 455};
     }
     // A farsh whose bayt names it otherwise than Hafs's word (the user,
     // 2026-12-01).

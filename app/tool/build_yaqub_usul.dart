@@ -467,10 +467,11 @@ Map<String, int> buildYaqubUsul(Map quran, Map data, String id) {
           add(
             w,
             'tasheel_pair',
-            'بتسهيل الهمزة الثانية وصلاً',
+            // Abu Ja'far's wording, one row with him (the user, 2026-12-29).
+            'بتسهيل الهمزة الثانية بين بين',
             24,
             context: '${previous.t} ${w.t}',
-            ways: ['تسهيل الهمزة الثانية بين بين وصلاً'],
+            ways: ['تسهيل الهمزة الثانية بين بين'],
           );
         } else if (v2 == 'َ') {
           final letter = v1 == 'ِ' ? 'ي' : 'و';
