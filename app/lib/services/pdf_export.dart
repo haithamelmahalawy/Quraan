@@ -92,6 +92,16 @@ Future<double> fitScale(Future<bool> Function(double scale) fits) async {
   for (var up = lo - 1; up >= top && up >= lo - 5; up--) {
     if (await fits(printScales[up])) best = up;
   }
+  // Between it and the size above, a little larger while it fits: any room
+  // left used, the type larger (the user, 2026-12-31: «يرجي استغلال اي
+  // مساحة بتكبير خط الكلام»).
+  if (best > top) {
+    final above = printScales[best - 1], at = printScales[best];
+    for (var sc = above - 0.005; sc > at + 1e-9; sc -= 0.005) {
+      final tried = double.parse(sc.toStringAsFixed(3));
+      if (await fits(tried)) return tried;
+    }
+  }
   return printScales[best];
 }
 
@@ -361,8 +371,12 @@ class PdfExport {
           if (scale.value != best) await drawAt(best);
           // Drawn afresh it may settle taller than measured: a step
           // smaller until it fits.
-          while (!fits() && best != printScales.last) {
-            best = printScales[printScales.indexOf(best) + 1];
+          while (!fits() && best > printScales.last) {
+            final now = best;
+            best = printScales.firstWhere(
+              (s) => s < now,
+              orElse: () => printScales.last,
+            );
             await drawAt(best);
           }
           // The notes below in one column where it fits the sheets so; two

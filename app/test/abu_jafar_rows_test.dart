@@ -1112,8 +1112,8 @@ void main() {
       for (final id in ['ibn_wardan', 'ibn_jammaz']) {
         expect(where(id, 4, 58, 17).single[6], 'بإسكان العين');
         expect(
-          where(id, 4, 40, 9).single[4],
-          where('bazzi', 4, 40, 9).single[4],
+          where(id, 4, 40, 8).single[4],
+          where('bazzi', 4, 40, 8).single[4],
         );
         expect(where(id, 42, 20, 14).single[7], 'ibdal_single');
         expect(where(id, 15, 48, 7), isEmpty);

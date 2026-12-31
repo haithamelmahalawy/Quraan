@@ -205,6 +205,21 @@ String usulReadingText(
               )
               .firstOrNull
               ?.text ??
+          // A word of a farsh of several words (وَٱلنُّجُومَ مُسَخَّرَٰتٍ،
+          // النحل ١٢): its own word of the farsh (the user, 2026-12-31).
+          (reading.riwayaId != 'susi'
+              ? null
+              : at(ayah, w)
+                    .where(
+                      (v) =>
+                          v.kind == VariantKind.farsh &&
+                          v.count > 1 &&
+                          v.word <= w &&
+                          w < v.word + v.count &&
+                          v.text.split(' ').length == v.count,
+                    )
+                    .map((v) => v.text.split(' ')[w - v.word])
+                    .firstOrNull) ??
           fallback;
       final pair = ruwaysKabirText(
         reading,

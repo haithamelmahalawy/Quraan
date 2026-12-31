@@ -2505,7 +2505,28 @@ class _MushafPageState extends State<MushafPage>
     );
     if (shown == null) return null;
     var text = shown.text;
-    if (ownKabir != null) {
+    // A farsh of several words drawn here, the big idgham within it
+    // (وَٱلنُّجُوم مُّسَخَّرَٰتٍ، النحل ١٢): both, each word by the farsh,
+    // the idgham between them (the user, 2026-12-31).
+    final rowParts = text.split(' ');
+    if (ownKabir != null && rowParts.length > 1) {
+      final pair = ruwaysKabirText(ownKabir, rowParts[0], rowParts[1]);
+      if (pair != null) {
+        rowParts[0] = pair.first;
+        rowParts[1] = pair.second;
+      }
+      for (var i = 1; i + 1 < rowParts.length; i++) {
+        final inner = _baseAt(widget.variants, widget.settings, ayah, w + i)
+            .where((v) => pairKabir(v, w + i))
+            .firstOrNull;
+        if (inner == null) continue;
+        final p = ruwaysKabirText(inner, rowParts[i], rowParts[i + 1]);
+        if (p == null) continue;
+        rowParts[i] = p.first;
+        rowParts[i + 1] = p.second;
+      }
+      text = rowParts.join(' ');
+    } else if (ownKabir != null) {
       final nextAyah = w + 1 < ayah.words.length
           ? ayah
           : ayah.number < widget.quran.surahs[ayah.surah - 1].ayahCount
@@ -10603,6 +10624,7 @@ class _UsulBox extends StatelessWidget {
 
   Widget _gridWords(_UsulGroup g, List<_UsulItem> items, [String? face]) {
     final all = _together(items);
+    final shared = _sharedNotes(g, all, true);
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
@@ -10620,8 +10642,10 @@ class _UsulBox extends StatelessWidget {
             places: places,
             inTable: true,
             rowFace: face,
+            shared: shared,
           ),
         ],
+        if (shared.isNotEmpty) _sharedText(g, shared),
       ],
     );
   }
@@ -11207,19 +11231,31 @@ class _UsulBox extends StatelessWidget {
     final beside = data.beside;
     final toldRow = data.told;
     Widget cell(Widget child) => Padding(padding: _cellPadding, child: child);
-    Widget wordsOf(_UsulGroup g, List<_UsulItem> items) => Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        for (final (n, (i, places)) in _together(items).indexed) ...[
-          if (n > 0)
-            Text(
-              '، ',
-              style: TextStyle(fontSize: 9 * scale, color: g.color),
+    Widget wordsOf(_UsulGroup g, List<_UsulItem> items) {
+      final all = _together(items);
+      final shared = _sharedNotes(g, all, true);
+      return Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          for (final (n, (i, places)) in all.indexed) ...[
+            if (n > 0)
+              Text(
+                '، ',
+                style: TextStyle(fontSize: 9 * scale, color: g.color),
+              ),
+            _item(
+              g,
+              i,
+              named: false,
+              places: places,
+              inTable: true,
+              shared: shared,
             ),
-          _item(g, i, named: false, places: places, inTable: true),
+          ],
+          if (shared.isNotEmpty) _sharedText(g, shared),
         ],
-      ],
-    );
+      );
+    }
     Widget face(_UsulGroup g, String faces) => Text(
       faces,
       key: ValueKey(
@@ -11412,8 +11448,17 @@ class _UsulBox extends StatelessWidget {
                         '، ',
                         style: TextStyle(fontSize: 9 * scale, color: g.color),
                       ),
-                    _item(g, i, named: false, places: places),
+                    _item(
+                      g,
+                      i,
+                      named: false,
+                      places: places,
+                      shared: _sharedNotes(g, _together(items), false),
+                    ),
                   ],
+                  if (_sharedNotes(g, _together(items), false)
+                      case final shared when shared.isNotEmpty)
+                    _sharedText(g, shared),
                   Text(
                     ' (${readersAr(readers, const [])})',
                     style: TextStyle(
@@ -11529,6 +11574,7 @@ class _UsulBox extends StatelessWidget {
     int places = 1,
     bool inTable = false,
     String? rowFace,
+    Set<String> shared = const {},
   }) => InkWell(
     key: ValueKey(
       'usul-reference:${g.label}:${i.ayah.surah}:${i.ayah.number}:${i.word}:${i.riwayat.join(',')}'
@@ -11539,7 +11585,7 @@ class _UsulBox extends StatelessWidget {
     onTap: () => onTap(i),
     child: Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
+      children: _withoutShared(shared, [
         // An ayah's end not counted: its words, dots in an ordinary hand for
         // the rest of the ayah (the print's font has none), then its last
         // words and number (the user, 2026-12-01).
@@ -11850,8 +11896,56 @@ class _UsulBox extends StatelessWidget {
             ' ${fiveQiyas(i.ways) ? '$fiveQiyasLabel: ' : ''}${i.ways.join('؛ ')}',
             style: TextStyle(fontSize: 8.5 * scale, color: g.color),
           ),
-      ],
+      ]),
     ),
+  );
+
+  /// The notes beside a word that every word of its row shares («وقفًا فقط»،
+  /// «بخلف»، «وصلًا فقط»): told once after the last word, «(وقفًا فقط
+  /// للجميع)», not beside each (the user, 2026-12-31).
+  static final _sharedNote = RegExp(
+    r'^ \(([^()]*(?:وقفًا فقط|وصلًا فقط|بخلف)[^()]*)\)$',
+  );
+
+  static List<Widget> _withoutShared(Set<String> shared, List<Widget> all) =>
+      shared.isEmpty
+      ? all
+      : [
+          for (final w in all)
+            if (!(w is Text &&
+                shared.contains(_sharedNote.firstMatch(w.data ?? '')?[1])))
+              w,
+        ];
+
+  /// The notes of [_sharedNote] beside [i] in its row.
+  Set<String> _notesOf(_UsulGroup g, _UsulItem i, int places, bool inTable) {
+    final item = _item(g, i, named: false, places: places, inTable: inTable);
+    final wrap = (item as InkWell).child! as Wrap;
+    return {
+      for (final w in wrap.children)
+        if (w is Text) ?_sharedNote.firstMatch(w.data ?? '')?[1],
+    };
+  }
+
+  /// The notes all of [all] share, more than one word.
+  Set<String> _sharedNotes(
+    _UsulGroup g,
+    List<(_UsulItem, int)> all,
+    bool inTable,
+  ) {
+    if (all.length < 2) return const {};
+    Set<String>? common;
+    for (final (i, places) in all) {
+      final notes = _notesOf(g, i, places, inTable);
+      common = common == null ? notes : common.intersection(notes);
+      if (common.isEmpty) return const {};
+    }
+    return common ?? const {};
+  }
+
+  Widget _sharedText(_UsulGroup g, Set<String> shared) => Text(
+    shared.map((n) => ' ($n للجميع)').join(),
+    style: TextStyle(fontSize: 9 * scale, color: g.color),
   );
 
   Widget _usulWord(_UsulItem item, Color color) {

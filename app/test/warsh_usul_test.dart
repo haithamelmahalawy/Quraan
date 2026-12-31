@@ -1540,7 +1540,7 @@ void main() {
         ..compareHafs = true
         ..displayed = 'warsh',
     );
-    expect(find.text(' (بخلف)'), findsWidgets);
+    expect(find.textContaining('(بخلف'), findsWidgets);
   });
 
   testWidgets('Warsh has no imala in the usul, زلفى and أهدى are taqlil', (
@@ -1563,7 +1563,7 @@ void main() {
         ..compareHafs = true
         ..displayed = 'warsh',
     );
-    expect(find.text(' (بخلف)'), findsWidgets);
+    expect(find.textContaining('(بخلف'), findsWidgets);
     expect(variants.at(['warsh'], 41, 9, 1).any((v) => v.isImala), isFalse);
   });
 
@@ -1722,7 +1722,7 @@ void main() {
     );
     // «ضُحَىٰهَا» twice on the page, told once with «معًا» (the user,
     // 2026-11-20).
-    expect(find.text(' (بخلف)'), findsWidgets);
+    expect(find.textContaining('(بخلف'), findsWidgets);
     expect(find.text(' (معًا)'), findsWidgets);
     await page(
       t,
@@ -1731,7 +1731,7 @@ void main() {
         ..compareHafs = true
         ..displayed = 'warsh',
     );
-    expect(find.text(' (بخلف)'), findsWidgets);
+    expect(find.textContaining('(بخلف'), findsWidgets);
   });
 
   testWidgets(
