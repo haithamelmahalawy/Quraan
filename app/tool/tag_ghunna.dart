@@ -49,7 +49,9 @@ void main(List<String> args) {
         if (q == hafs || !reads(q, 'خلف') || !text.contains('غنة')) continue;
         if (_norm(text) == _norm(hafs['qiraa_text'] as String) ||
             _sameWords(text, hafs['qiraa_text'] as String)) {
-          likeHafs.putIfAbsent('${e['surah']}:${e['ayah']}', () => []).add(text);
+          likeHafs
+              .putIfAbsent('${e['surah']}:${e['ayah']}', () => [])
+              .add(text);
         }
       }
     }
@@ -69,6 +71,8 @@ void main(List<String> args) {
     }
   }
   file.writeAsStringSync(jsonEncode(json));
-  stdout.writeln('khalaf_hamzah: $tagged readings tagged ghunna '
-      '(${likeHafs.values.fold(0, (n, l) => n + l.length)} in the dump)');
+  stdout.writeln(
+    'khalaf_hamzah: $tagged readings tagged ghunna '
+    '(${likeHafs.values.fold(0, (n, l) => n + l.length)} in the dump)',
+  );
 }

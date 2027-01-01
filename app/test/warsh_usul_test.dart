@@ -104,13 +104,13 @@ void main() {
       if ((s, a, w) == (27, 67, 7) || (s, a, w) == (56, 47, 2)) {
         expect(ways, hasLength(2), reason: '$s:$a');
         expect(
-          ways.where((w) => w.contains('بتسهيل الهمزة الثانية بلا إدخال')),
+          ways.where((w) => w.contains('بتسهيل الهمزة الثانية بين بين بلا إدخال')),
           hasLength(1),
           reason: '$s:$a',
         );
       } else {
         expect(ways, [
-          'تحقيق الأولى وتسهيل الثانية بلا إدخال',
+          'تسهيل الهمزة الثانية بين بين بلا إدخال',
         ], reason: '$s:$a');
       }
     }
@@ -563,7 +563,7 @@ void main() {
     final at = variants.at(['warsh'], 43, 19, 7);
     expect(
       at.singleWhere((v) => v.rule == 'tasheel_word').description,
-      'بتحقيق الأولى وتسهيل الثانية بلا إدخال',
+      'بتسهيل الهمزة الثانية بين بين بلا إدخال',
     );
     expect(at.where((v) => v.rule == 'naql'), hasLength(1));
   });
@@ -611,8 +611,8 @@ void main() {
       final v = variants
           .at(['warsh'], surah, ayah, word)
           .singleWhere((v) => v.rule == 'tasheel_word');
-      expect(v.description, 'بتحقيق الأولى وتسهيل الثانية بلا إدخال');
-      expect(v.usulWays, ['تحقيق الأولى وتسهيل الثانية بلا إدخال']);
+      expect(v.description, 'بتسهيل الهمزة الثانية بين بين بلا إدخال');
+      expect(v.usulWays, ['تسهيل الهمزة الثانية بين بين بلا إدخال']);
     }
     expect(
       variants
@@ -624,7 +624,7 @@ void main() {
       variants
           .allOf('warsh')
           .where(
-            (v) => v.description == 'بتحقيق الأولى وتسهيل الثانية بلا إدخال',
+            (v) => v.description == 'بتسهيل الهمزة الثانية بين بين بلا إدخال',
           ),
       hasLength(37),
     );
@@ -2316,7 +2316,7 @@ void main() {
 
   testWidgets('page 51 tasheel sits above waw without sukun', (t) async {
     final v = rule(3, 15, 1, 'tasheel_word');
-    expect(v.usulWays, ['تحقيق الأولى وتسهيل الثانية بلا إدخال']);
+    expect(v.usulWays, ['تسهيل الهمزة الثانية بين بين بلا إدخال']);
     expect(
       variants.at(['warsh'], 3, 15, 1).any((v) => v.rule == 'naql'),
       isTrue,
@@ -3123,7 +3123,9 @@ void main() {
           findsNothing,
         );
         expect(
-          find.textContaining('تفخم الراء في الأسماء الأعجمية (إبراهيم وإسرائيل وعمران)'),
+          find.textContaining(
+            'تفخم الراء في الأسماء الأعجمية (إبراهيم وإسرائيل وعمران)',
+          ),
           findsOneWidget,
         );
         settings.mode = DisplayMode.highlight;

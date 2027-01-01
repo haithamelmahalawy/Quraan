@@ -30,9 +30,7 @@ void main() {
 
   // Hamza's «ءَاتَىٰنِيۡ» (مريم ٣٠): the ya of the idafa quiet colours the word,
   // its ta not leaned, al-Kisa'i's alone (the user, 2026-12-06).
-  testWidgets('Hamza\'s ءاتاني has its ya of the idafa, no imala', (
-    t,
-  ) async {
+  testWidgets('Hamza\'s ءاتاني has its ya of the idafa, no imala', (t) async {
     t.view.physicalSize = const Size(430, 860);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -63,6 +61,7 @@ void main() {
     expect(
       parts.where((p) => p.$1.trim().isNotEmpty && p.$2 == MushafColors.multi),
       isEmpty,
-    );    expect(t.takeException(), isNull);
+    );
+    expect(t.takeException(), isNull);
   });
 }

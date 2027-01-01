@@ -17,6 +17,7 @@ void main() {
   modes();
   ten();
   alike();
+  joined();
   testWidgets('the lamp over a differing word', (t) async {
     late Mushafs mushafs;
     late VariantRepository variants;
@@ -363,5 +364,61 @@ void alike() {
       alone.readings.where((v) => v.riwayaId == 'hafs').single.description,
       isEmpty,
     );
+  });
+}
+
+/// «وَٱلۡعَيۡنَ - وَٱلۡأَنفَ - وَٱلۡأُذُنَ بِٱلۡأُذُنِ - وَٱلسِّنَّ - وَٱلۡجُرُوحَ» (المائدة
+/// ٤٥): the lamp over any of them tells the row whole, and the usul of its
+/// own word alone, not the sakt of بِٱلۡأُذُنِ before وَٱلسِّنَّ (the user,
+/// 2027-01-01).
+void joined() {
+  testWidgets('the lamp over a joined place tells the row', (t) async {
+    late Mushafs mushafs;
+    late VariantRepository variants;
+    await t.runAsync(() async {
+      await (FontLoader(
+        'Hafs',
+      )..addFont(rootBundle.load('assets/fonts/hafs.18.ttf'))).load();
+      mushafs = await Mushafs.load();
+      variants = await VariantRepository.discover();
+      await variants.ensureLoaded(variants.available);
+    });
+    final quran = mushafs.of(MushafEdition.madani);
+    final s = ReaderSettings.memory(selected: {'khallad'})
+      ..flashMode = FlashMode.ten;
+    for (final (word, sakt) in [
+      (6, false),
+      (10, true),
+      (12, false),
+      (14, false),
+    ]) {
+      final panel = flashlightPanel(
+        ayah: quran.ayah(5, 45),
+        word: word,
+        quran: quran,
+        variants: variants,
+        settings: s,
+        onWordTap: (_, _) {},
+      );
+      expect(panel, isNotNull, reason: '$word');
+      await t.pumpWidget(
+        MaterialApp(
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Material(child: SingleChildScrollView(child: panel)),
+          ),
+        ),
+      );
+      expect(
+        find.textContaining('والجروح بضم الحاء', findRichText: true),
+        findsWidgets,
+        reason: '$word',
+      );
+      expect(
+        find.textContaining('السكت على لام التعريف', findRichText: true),
+        sakt ? findsWidgets : findsNothing,
+        reason: '$word',
+      );
+    }
   });
 }

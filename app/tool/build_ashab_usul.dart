@@ -179,6 +179,7 @@ Map<String, int> buildAshabUsul(
     String how, {
     required String text,
     List<String> ways = const [],
+    String? context,
   }) {
     final key = _key(w.s, w.a, w.w);
     final count = w.t.split(' ').length;
@@ -194,6 +195,7 @@ Map<String, int> buildAshabUsul(
       {
         'source': ashabSource,
         if (ways.isNotEmpty) ...{'ways': ways, 'ownWays': true},
+        'context': ?context,
       },
     ];
     rows.add(row);
@@ -260,6 +262,13 @@ Map<String, int> buildAshabUsul(
       'ha_damir',
       'بضم الهاء إتباعًا للميم قبل الساكن',
       text: '${w.t.substring(0, m.start)}هُمُ${m[1]}',
+      // Its whole word: al-Kisa'i's «عَلَيۡهُمُ ٱلۡأَوۡلَيَٰنِ» apart from Hamza's
+      // «عَلَيۡهُمُ ٱلۡأَوَّلِينَ» (المائدة ١٠٧; the user, 2027-01-01).
+      context: (w.s, w.a, w.w) == (5, 107, 12)
+          ? _kisai.contains(id)
+                ? 'عَلَيۡهُمُ ٱلۡأَوۡلَيَٰنِ'
+                : 'عَلَيۡهُمُ ٱلۡأَوَّلِينَ'
+          : null,
     );
   }
 
@@ -4644,6 +4653,17 @@ void _userFarsh(String id, List variants) {
     variants.insert(i < 0 ? variants.length : i, row);
   }
 
+  // «تَكُن فِتۡنَتَهُمۡ» (الأنعام ٢٣) one farsh of both words, as Hamza's
+  // and al-Kisa'i's (the user, 2027-01-01).
+  if (khalaf.contains(id)) {
+    if (at(6, 23, 3) case final v?) {
+      v[2] = 2;
+      v[3] = 2;
+      v[4] = 'تَكُن ${v[4]}';
+      v[6] = 'الأولى بالتاء، والثانية بفتح التاء';
+      if (v.length > 8) v[8] = {'source': ashabSource, 'farshFrom': 'shubah'};
+    }
+  }
   // «أَنَّ ٱلدِّينَ» (آل عمران ١٩): al-Kisa'i's fatha, «وَبَعْدُ وَأَنَّ الدِّينَ
   // بِالْفَتْحِ رُفِّلَا» (548).
   if (kisai.contains(id)) {
@@ -4827,8 +4847,27 @@ void _userFarsh(String id, List variants) {
       3,
       'هَل تَّسۡتَطِيعُ رَبَّكَ',
       'f',
-      'بالتاء وإدغام لام «هل» فيها وفتح باء «ربك»',
+      'بالتاء وإدغام لام «هل» فيها وفتح باء «ربك» وتشديدها',
       '',
+      {'source': ashabSource},
+    ]);
+    // Its lam merged into the ta under الإدغام الصغير too (the user,
+    // 2027-01-01).
+    variants.removeWhere(
+      (v) => v[0] == 5 && v[1] == 112 && v[2] == 6 && v[7] == 'idgham_saghir',
+    );
+    final farsh = variants.cast<List>().indexWhere(
+      (v) => v[0] == 5 && v[1] == 112 && v[2] == 6 && v[5] == 'f',
+    );
+    variants.insert(farsh + 1, [
+      5,
+      112,
+      6,
+      2,
+      'هَل تَّسۡتَطِيعُ',
+      'u',
+      'بإدغام اللام في التاء',
+      'idgham_saghir',
       {'source': ashabSource},
     ]);
   }

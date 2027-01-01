@@ -26,9 +26,9 @@ const line2 = 'بِقُوَّةٖ';
 
 void main() {
   testWidgets('render the app icon', (tester) async {
-    await (FontLoader('Hafs')
-          ..addFont(rootBundle.load('assets/fonts/hafs.18.ttf')))
-        .load();
+    await (FontLoader(
+      'Hafs',
+    )..addFont(rootBundle.load('assets/fonts/hafs.18.ttf'))).load();
     tester.view
       ..physicalSize = const Size(1024, 1024)
       ..devicePixelRatio = 1;
@@ -78,10 +78,7 @@ class _Icon extends StatelessWidget {
     }
     return DecoratedBox(
       decoration: const BoxDecoration(
-        gradient: RadialGradient(
-          colors: [green, deepGreen],
-          radius: 0.9,
-        ),
+        gradient: RadialGradient(colors: [green, deepGreen], radius: 0.9),
       ),
       child: Padding(
         padding: const EdgeInsets.all(64),
@@ -106,17 +103,21 @@ class _Icon extends StatelessWidget {
   }
 
   Widget _line(String text, double size) => Text(
-        text,
-        textDirection: TextDirection.rtl,
-        style: TextStyle(
-          fontFamily: 'Hafs',
-          fontSize: size,
-          height: 1.25,
-          fontWeight: FontWeight.bold,
-          color: cream,
-          shadows: [
-            Shadow(color: Colors.black.withAlpha(120), offset: const Offset(0, 8), blurRadius: 18),
-          ],
+    text,
+    textDirection: TextDirection.rtl,
+    style: TextStyle(
+      fontFamily: 'Hafs',
+      fontSize: size,
+      height: 1.25,
+      fontWeight: FontWeight.bold,
+      color: cream,
+      shadows: [
+        Shadow(
+          color: Colors.black.withAlpha(120),
+          offset: const Offset(0, 8),
+          blurRadius: 18,
         ),
-      );
+      ],
+    ),
+  );
 }

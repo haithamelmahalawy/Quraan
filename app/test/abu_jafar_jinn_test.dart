@@ -9,9 +9,7 @@ void main() {
   test("Abu Ja'far's «وَإِنَّا» of al-Jinn", () {
     for (final id in ['ibn_wardan', 'ibn_jammaz']) {
       final rows =
-          ((jsonDecode(
-                        File('assets/data/qiraat/$id.json').readAsStringSync(),
-                      )
+          ((jsonDecode(File('assets/data/qiraat/$id.json').readAsStringSync())
                       as Map)['variants']
                   as List)
               .where((v) => v[0] == 72 && v[2] == 0 && v[5] == 'f')

@@ -17,9 +17,6 @@ void main() {
     expect(line.leadingEnd?.number, 61);
     expect(lines[i - 1].endMoved, isTrue);
     expect(lines[i - 1].words.last.$1.number, 61);
-    expect(
-      lines.where((l) => l.endMoved || l.leadingEnd != null).length,
-      2,
-    );
+    expect(lines.where((l) => l.endMoved || l.leadingEnd != null).length, 2);
   });
 }

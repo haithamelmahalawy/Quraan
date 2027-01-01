@@ -35,7 +35,15 @@ const pitch = 89.3, top = 45.0, right = 866.0, width = 870.0, marker = 46.0;
 /// and a narrower text area.
 const openings = {
   2: (
-    lines: {'1:1': 0, '1:2': 1, '1:3': 2, '1:4': 2, '1:5': 3, '1:6': 4, '1:7': 6},
+    lines: {
+      '1:1': 0,
+      '1:2': 1,
+      '1:3': 2,
+      '1:4': 2,
+      '1:5': 3,
+      '1:6': 4,
+      '1:7': 6,
+    },
     count: 7,
   ),
   3: (lines: {'2:1': 0, '2:2': 1, '2:3': 3, '2:4': 5}, count: 6),
@@ -47,30 +55,43 @@ typedef Ayah = ({int surah, int ayah, List<String> words});
 void main() {
   testWidgets('build the Shamarly layout', (tester) async {
     await tester.runAsync(() async {
-      await (FontLoader('Hafs')
-            ..addFont(rootBundle.load('assets/fonts/hafs.18.ttf')))
-          .load();
+      await (FontLoader(
+        'Hafs',
+      )..addFont(rootBundle.load('assets/fonts/hafs.18.ttf'))).load();
     });
-    final quran = jsonDecode(File('assets/data/quran.json').readAsStringSync())
-        as Map<String, dynamic>;
+    final quran = jsonDecode(
+      File('assets/data/quran.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
     final ayahs = <Ayah>[
       for (final a in quran['ayahs'] as List)
-        (surah: a[0] as int, ayah: a[1] as int, words: (a[4] as String).split(' ')),
+        (
+          surah: a[0] as int,
+          ayah: a[1] as int,
+          words: (a[4] as String).split(' '),
+        ),
     ];
     final indexOf = {
       for (final (i, a) in ayahs.indexed) '${a.surah}:${a.ayah}': i,
     };
-    final surahAyahs = [for (final s in quran['surahs'] as List) s['ayahs'] as int];
+    final surahAyahs = [
+      for (final s in quran['surahs'] as List) s['ayahs'] as int,
+    ];
 
     // Marker of each ayah: page, line, x.
     final markers = <int, ({int page, int line, double x})>{};
-    for (final m in jsonDecode(File('$src/markers.json').readAsStringSync())
-        as List) {
-      final (page, surah, ayah, x, y) =
-          (m[0] as int, m[1] as int, m[2] as int, (m[3] as num).toDouble(), (m[4] as num).toDouble());
+    for (final m
+        in jsonDecode(File('$src/markers.json').readAsStringSync()) as List) {
+      final (page, surah, ayah, x, y) = (
+        m[0] as int,
+        m[1] as int,
+        m[2] as int,
+        (m[3] as num).toDouble(),
+        (m[4] as num).toDouble(),
+      );
       if (ayah == 0) continue;
       final key = '$surah:$ayah';
-      final line = openings[page]?.lines[key] ??
+      final line =
+          openings[page]?.lines[key] ??
           ((y - top) / pitch).round().clamp(0, 14);
       markers[indexOf[key]!] = (page: page, line: line, x: x);
     }
@@ -92,7 +113,9 @@ void main() {
       final w = firstWord[p] ?? 0;
       final next = ended + 1;
       if (w >= ayahs[next].words.length || markers[next]!.page < p) {
-        fail('page $p: starts at word $w of ${ayahs[next].surah}:${ayahs[next].ayah}');
+        fail(
+          'page $p: starts at word $w of ${ayahs[next].surah}:${ayahs[next].ayah}',
+        );
       }
       starts[p] = (next, w);
     }
@@ -103,7 +126,7 @@ void main() {
         (header[page] ??= {})[line] = kind;
     for (var s = 3; s <= 114; s++) {
       final end = markers[indexOf['${s - 1}:${surahAyahs[s - 2]}']!]!;
-      final slots = [ 'h', 'h', if (s != 9) 'b'];
+      final slots = ['h', 'h', if (s != 9) 'b'];
       final free = 14 - end.line;
       var (page, line) = (end.page, end.line + 1);
       if (free < 2) (page, line) = (end.page + 1, 0); // a header is not split
@@ -116,7 +139,10 @@ void main() {
     // Word widths in the Hafs font.
     double measure(String word) {
       final painter = TextPainter(
-        text: TextSpan(text: word, style: const TextStyle(fontFamily: 'Hafs', fontSize: 20)),
+        text: TextSpan(
+          text: word,
+          style: const TextStyle(fontFamily: 'Hafs', fontSize: 20),
+        ),
         textDirection: TextDirection.rtl,
       )..layout();
       final w = painter.width;
@@ -128,9 +154,14 @@ void main() {
     var estimated = 0, total = 0;
     for (var p = first; p <= last; p++) {
       final opening = openings[p];
-      final (r, w) = opening == null ? (right, width) : (openingRight, openingWidth);
+      final (r, w) = opening == null
+          ? (right, width)
+          : (openingRight, openingWidth);
       final slots = opening == null
-          ? [for (var l = 0; l < 15; l++) if (header[p]?[l] == null) l]
+          ? [
+              for (var l = 0; l < 15; l++)
+                if (header[p]?[l] == null) l,
+            ]
           : [for (var l = 0; l < opening.count; l++) l];
       double at(int line, double x) => slots.indexOf(line) * w + (r - x);
 
@@ -156,8 +187,12 @@ void main() {
           begin = at(before!.line, before.x) + marker / 2;
         }
         final m = markers[i]!;
-        final end = m.page == p ? at(m.line, m.x) - marker / 2 : slots.length * w;
-        final widths = [for (var k = from; k < to; k++) measure(ayahs[i].words[k])];
+        final end = m.page == p
+            ? at(m.line, m.x) - marker / 2
+            : slots.length * w;
+        final widths = [
+          for (var k = from; k < to; k++) measure(ayahs[i].words[k]),
+        ];
         final sum = widths.fold(0.0, (a, b) => a + b);
         var acc = 0.0;
         final lastSlot = m.page == p ? slots.indexOf(m.line) : slots.length - 1;
@@ -178,17 +213,25 @@ void main() {
       final out = <Object>[if (opening != null) 'c'];
       final lineCount = opening == null ? 15 : opening.count;
       if (p == 2) out.add(['s', 1]);
-      if (p == 3) out.addAll([['s', 2], ['b', 2]]);
+      if (p == 3)
+        out.addAll([
+          ['s', 2],
+          ['b', 2],
+        ]);
       for (var l = 0; l < lineCount; l++) {
         final kind = opening == null ? (header[p]?[l]) : null;
         if (kind == 'h') {
           if (header[p]?[l - 1] == 'h') continue; // its second line
-          final surah = ayahs[_firstAyahAfter(header, p, l, starts, ayahs, markers)].surah;
+          final surah =
+              ayahs[_firstAyahAfter(header, p, l, starts, ayahs, markers)]
+                  .surah;
           out.add(['s', surah, header[p]?[l + 1] == 'h' ? 2 : 1]);
           continue;
         }
         if (kind == 'b') {
-          final surah = ayahs[_firstAyahAfter(header, p, l, starts, ayahs, markers)].surah;
+          final surah =
+              ayahs[_firstAyahAfter(header, p, l, starts, ayahs, markers)]
+                  .surah;
           out.add(['b', surah]);
           continue;
         }
@@ -200,19 +243,29 @@ void main() {
           out.add(['e']);
         } else {
           final (a, b) = (words.first, words.last);
-          out.add(['a', ayahs[a.$1].surah, ayahs[a.$1].ayah, a.$2,
-              ayahs[b.$1].surah, ayahs[b.$1].ayah, b.$2]);
+          out.add([
+            'a',
+            ayahs[a.$1].surah,
+            ayahs[a.$1].ayah,
+            a.$2,
+            ayahs[b.$1].surah,
+            ayahs[b.$1].ayah,
+            b.$2,
+          ]);
         }
       }
       pages.add(out);
     }
-    File('assets/data/layout_shamarly.json').writeAsStringSync(jsonEncode({
-      'source': 'Shamarly mushaf (Egyptian print): ayah-end markers from '
-          'github.com/Mr-DDDAlKilanny/Shamarly, page starts from '
-          'github.com/quran/quran_android/issues/1180',
-      'first': first,
-      'pages': pages,
-    }));
+    File('assets/data/layout_shamarly.json').writeAsStringSync(
+      jsonEncode({
+        'source':
+            'Shamarly mushaf (Egyptian print): ayah-end markers from '
+            'github.com/Mr-DDDAlKilanny/Shamarly, page starts from '
+            'github.com/quran/quran_android/issues/1180',
+        'first': first,
+        'pages': pages,
+      }),
+    );
     // ignore: avoid_print
     print('${pages.length} pages, $total words, $estimated placed by width');
   });

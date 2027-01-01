@@ -65,7 +65,9 @@ void main(List<String> args) {
     r'^\s*[.،,]?\s*(?:و)?(?:تام|كاف|حسن|أكفى|أتم|أحسن|قبيح|صالح|جائز|'
     r'ليس بتام|ليس بوقف|لا يوقف|لا يتم|وقف|مثله|كذلك|نظيره|التمام)',
   );
-  final leadIn = RegExp(r'(?:و?(?:الوقف )?على|ثم|ومثله|وكذلك|ونظيره)(?: قوله)?:?\s*$');
+  final leadIn = RegExp(
+    r'(?:و?(?:الوقف )?على|ثم|ومثله|وكذلك|ونظيره)(?: قوله)?:?\s*$',
+  );
   // … ومثله {جرزا}: a stop judged as the one before it.
   final likeBefore = RegExp(r'(?:ومثله|وكذلك|ونظيره)\s*$');
   final byAyah = <int, List<String>>{};
@@ -80,10 +82,9 @@ void main(List<String> args) {
   );
   final likeOnly = RegExp(r'^(?:ومثله|وكذلك|ونظيره) [﴿«][^﴾»]+[﴾»]\s*\.?$');
   void add(int key, String part) {
-    var t = tidy(part).replaceAllMapped(
-      RegExp(r'\(\(\s*([^)]+?)\s*\)\)'),
-      (m) => '«${m[1]}»',
-    );
+    var t = tidy(
+      part,
+    ).replaceAllMapped(RegExp(r'\(\(\s*([^)]+?)\s*\)\)'), (m) => '«${m[1]}»');
     if (t.isEmpty || key == 0) return;
     if (likeOnly.hasMatch(t) && judgement.isNotEmpty) {
       t = '${t.replaceFirst(RegExp(r'\s*\.$'), '')} [أي: $judgement]';

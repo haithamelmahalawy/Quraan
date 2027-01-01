@@ -121,6 +121,11 @@ List<String> _pairWays(
           : 'إبدال الهمزة الثانية واوًا خالصة وصلاً',
     ];
   }
+  // A fatha then a kasra («وَٱلۡبَغۡضَآءَ إِلَىٰ»): Warsh's and Ruways's
+  // wording, one row of them all (the user, 2027-01-01).
+  if (first == 'فتح' && second == 'كسر') {
+    return ['تسهيل الهمزة الثانية بين بين'];
+  }
   return ['تسهيل الهمزة الثانية وصلاً'];
 }
 

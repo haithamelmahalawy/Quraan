@@ -187,7 +187,11 @@ List<String> usulOf(Variant v) {
     if (RegExp('صلة (ال)?ميم|وصلة الميم|صلة الميم').hasMatch(d))
       'صلة ميم الجمع',
     if (RegExp('صلة (ال)?هاء|بصلة الهاء|ترك صلة').hasMatch(d)) 'صلة هاء الضمير',
-    if (RegExp('إدغام|ادغام|الإدغام').hasMatch(d)) 'الإدغام',
+    // Not the hamza made a ya merged into the ya before it, told under the
+    // hamza alone (Abu Ja'far's «كَهَيَّةِ»، المائدة ١١٠; the user, 2027-01-01).
+    if (RegExp('إدغام|ادغام|الإدغام').hasMatch(d) &&
+        !RegExp('إبدال الهمزة (ياءً|واوًا) وإدغام').hasMatch(d))
+      'الإدغام',
     if (RegExp(r'نقل').hasMatch(d)) 'النقل',
     if (RegExp('إبدال|ابدال').hasMatch(d))
       unified ? _singleHamzaIbdal : 'إبدال الهمز',

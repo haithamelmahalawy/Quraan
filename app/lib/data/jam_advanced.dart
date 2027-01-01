@@ -90,10 +90,7 @@ class _Part {
   _Part.fixed(this.sign, {this.text, this.description})
     : key = null,
       alts = const [];
-  _Part.khulf(this.key, this.alts)
-    : sign = '',
-      text = null,
-      description = null;
+  _Part.khulf(this.key, this.alts) : sign = '', text = null, description = null;
 
   final String? key;
   final List<_Alt> alts;
@@ -340,12 +337,14 @@ List<List<_Part>> _partsOf(
     }
     // The stop that changes the hamza tells its madd itself (يشاء: إبدالها
     // ألفًا مع القصر …): Hamza's ishba' not told beside it, so he joins Hisham.
-    final stopHamza = stop &&
-        rows.any((v) =>
-            v.stopOnly && RegExp('إبدال|تسهيل|بالروم').hasMatch(v.description));
-    if (_muttasilLong.contains(id) &&
-        _muttasil.hasMatch(hafs) &&
-        !stopHamza) {
+    final stopHamza =
+        stop &&
+        rows.any(
+          (v) =>
+              v.stopOnly &&
+              RegExp('إبدال|تسهيل|بالروم').hasMatch(v.description),
+        );
+    if (_muttasilLong.contains(id) && _muttasil.hasMatch(hafs) && !stopHamza) {
       parts.add(_Part.fixed('إشباع المتصل', description: 'بإشباع المتصل'));
     }
     for (final v in rows) {

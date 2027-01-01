@@ -80,6 +80,13 @@ const _israilBadalNote =
     'مدين في كلمة أعجمية، وكثرة دورانها في القرآن، وكثرة حروفها؛ أما وقفًا '
     'ففيها مد عارض للسكون، وله أوجه (القصر والتوسط والإشباع)';
 
+/// Warsh's «يُؤَاخِذُكُمُ»: its badal short, one face, a note under مد البدل with
+/// its bayt (المائدة ٨٩; the user, 2027-01-01).
+String _yuakhidhNote(String name) =>
+    'ملحوظة: كلمة $name بقصر مد البدل لورش قولًا واحدًا، والدليل: '
+    '«إِذَا سَكَنَتْ فَاءً مِنَ الْفِعْلِ هَمْزَةٌ فَوَرْشٌ يُرِيهَا حَرْفَ مَدٍّ '
+    'مُبَدِّلَا» (ش ٢١٤)';
+
 /// Warsh's «إِبۡرَٰهِيمَ»، «إِسۡرَٰٓءِيلَ»، «عِمۡرَٰنَ»: one note under ترقيق الراء
 /// (the user, 2026-12-28).
 const _ajamiRaNote = 'تفخم الراء في الأسماء الأعجمية (إبراهيم وإسرائيل وعمران)';
@@ -445,6 +452,10 @@ class HameshEntry {
   /// Several places told in one row ([_joined]): each place's readings, its
   /// evidence by its own word (المائدة ٤٥; the user, 2026-12-31).
   List<Variant>? placeReadings;
+
+  /// The places told in it, from and to ([_joined]): the lamp over any of
+  /// them tells the row whole (المائدة ٤٥; the user, 2027-01-01).
+  List<(int, int)>? places;
 
   /// The word is on the page again in another ayah: its ayah told beside it
   /// (ٱلرِّيَٰحَ - آية ٤٨، الروم ٤٦ و٤٨ on one page; the user, 2026-12-06).
@@ -821,7 +832,10 @@ class _MushafPageState extends State<MushafPage>
             '${item.stopOnly}:'
             '${item.text.replaceAll(RegExp('[ۖ-ۜ\u0653]|\u06E1(?= |\$)'), '')}:'
             '${item.replacement}${told ? ':told' : ''}'
-            '${item.readings.any((v) => v.fathPreferred) ? ':fath' : ''}';
+            '${item.readings.any((v) => v.fathPreferred) ? ':fath' : ''}'
+            // Warsh's taqlil by khulf apart from Abu 'Amr's (عِيسَى، المائدة
+            // ١١٦; the user, 2027-01-01).
+            '${source.label == 'التقليل' && item.readings.any((v) => v.description.contains('بخلف')) ? ':khulf' : ''}';
         var existing = group.items.putIfAbsent(key, () => item);
         // Another place of the word read by other readers: told apart, not
         // joined to it («إِنِّيَ» of الأنعام ١٤ for Nafi' and Abu Ja'far,
@@ -5297,15 +5311,20 @@ List<_UsulGroup> _usulNotes(
         final word = label == 'صلة ميم الجمع' && !kafDhikr
             ? _silahAlone(ayah.words[w], text)
             : text;
-        final faces =
-            ReadingColors.labelForRule(v.rule) != null ||
-                v.isLinHamz ||
-                v.rule == 'ya_zaida' ||
-                label.startsWith('الهمزتان من كلمتين') ||
-                label.contains('همز') &&
-                    (v.usulWays.length > 1 ||
-                        v.rule == 'tasheel_pair' ||
-                        v.rule == 'tasheel_word')
+        // The ha of the pronoun's damma one face, its own or the mim's, told
+        // by «وصلًا فقط» and «وصلًا ووقفًا» beside the word: «عَلَيۡهُمُ
+        // ٱلۡأَوَّلِينَ» of Hamza, Ya'qub and Khalaf one row (المائدة ١٠٧; the
+        // user, 2027-01-01).
+        final faces = v.rule == 'ha_damir'
+            ? const <String>[]
+            : ReadingColors.labelForRule(v.rule) != null ||
+                  v.isLinHamz ||
+                  v.rule == 'ya_zaida' ||
+                  label.startsWith('الهمزتان من كلمتين') ||
+                  label.contains('همز') &&
+                      (v.usulWays.length > 1 ||
+                          v.rule == 'tasheel_pair' ||
+                          v.rule == 'tasheel_word')
             // Hisham's and Hamza's rawm with the madd one face to group by.
             ? [for (final w in v.usulWays) rawmMaddShared(w)]
             : const <String>[];
@@ -5339,6 +5358,13 @@ List<_UsulGroup> _usulNotes(
               RegExp(label.startsWith('الهمزتان من كلمتين') ? 'ٓ' : r'(?!)'),
               '',
             )
+            // Nor the silah of its mim, told in its own chapter: Warsh's
+            // «يُوَاخِذُكُم» and Abu Ja'far's «يُوَاخِذُكُمُۥ بِمَا» one (المائدة
+            // ٨٩; the user, 2027-01-01).
+            .replaceAll(
+              RegExp(label == 'صلة ميم الجمع' ? r'(?!)' : r'مُۥٓ?(?= |$)'),
+              'م',
+            )
             // Nor its dhal merged into the ta, told in its own chapter: one
             // silah of «أَتَّخَذۡتُمُۥ» for al-Bazzi and Abu Ja'far.
             .replaceAllMapped(
@@ -5352,6 +5378,7 @@ List<_UsulGroup> _usulNotes(
               // Told beside an item of its own (قالون: «ٱتَّخَذۡتُمُ» بالإظهار
               // apart from Rawh's merging, the user, 2026-12-06).
               ? 'yaqub:${v.stopOnly}:$same:${v.hamzaReplacement}'
+                    '${label == 'التقليل' && v.description.contains('بخلف') ? ':khulf' : ''}'
                     '${told ? ':told' : ''}'
               // Al-Susi's stop and wasl by khulf, al-Duri's stop: one word
               // (يَرَى ٱلَّذِينَ) (the user, 2026-11-27).
@@ -5362,7 +5389,10 @@ List<_UsulGroup> _usulNotes(
                     // Qalun's two faces of «ٱلتَّوۡرَىٰةَ» a row of his own,
                     // not with Warsh's and Hamza's taqlil alone (the user,
                     // 2026-12-20).
-                    '${v.fathPreferred ? ':fath' : ''}',
+                    '${v.fathPreferred ? ':fath' : ''}'
+                    // Warsh's taqlil by khulf a row apart from Abu 'Amr's
+                    // without it (عِيسَى، المائدة ١١٦; the user, 2027-01-01).
+                    '${label == 'التقليل' && v.description.contains('بخلف') ? ':khulf' : ''}',
           () => _UsulItem(
             ayah,
             w,
@@ -5450,9 +5480,16 @@ List<_UsulGroup> _usulNotes(
     final notes = <String>{
       for (final e in words)
         if (sakinHamzaWord(e.$1.words[e.$2]) case final name?)
-          'ملحوظة: كلمة $name ليس بها بدل، والسبب وقوع الهمزة بعد حرف ساكن '
+          'ملحوظة: كلمة $name ليس بها بدل لورش، والسبب وقوع الهمزة بعد حرف ساكن '
               'صحيح متصل بها',
       if (words.any((e) => isIsrail(e.$1.words[e.$2]))) _israilBadalNote,
+      for (final e in words)
+        if (_lettersOf(e.$1.words[e.$2]).contains('ؤاخذ'))
+          _yuakhidhNote(
+            e.$1.words[e.$2]
+                .replaceAll(RegExp('[\u064B-\u065F\u0670\u06D6-\u06ED]'), '')
+                .replaceAll('ٱ', 'ا'),
+          ),
     };
     if (notes.isNotEmpty) {
       final g =
@@ -5517,6 +5554,9 @@ List<_UsulGroup> _usulNotes(
   // is told once («أَئِنَّكُمۡ - آية ٢٩» beside «إِنَّكُمۡ» of ٢٨, العنكبوت; the
   // user, 2026-12-06).
   String plain(String word) => _lettersOf(word).replaceAll('ا', '');
+  // «يَشَإِ ٱللَّهُ» and «يَشَأۡ يَجۡعَلۡهُ» (الأنعام ٣٩): one word, its hamza's seat
+  // aside (the user, 2027-01-01).
+  String seatless(String word) => _bareOf(word).replaceAll(RegExp('[أإؤئ]'), 'ء');
   for (final g in groups.values) {
     for (final i in g.items.values) {
       final own = i.ayah.words[i.word];
@@ -5524,7 +5564,7 @@ List<_UsulGroup> _usulNotes(
         (e) =>
             (e.$1.surah, e.$1.number, e.$2) !=
                 (i.ayah.surah, i.ayah.number, i.word) &&
-            _bareOf(e.$1.words[e.$2]) == _bareOf(own),
+            seatless(e.$1.words[e.$2]) == seatless(own),
       );
       i.againOnPage = words.any(
         (e) =>
@@ -6401,9 +6441,13 @@ List<(String, String?)> _haDamirNotes(List<Variant> readings) {
         : 'وصلًا ووقفًا';
     (by[d] ??= []).add(v.riwayaId);
   }
+  // The reader's own damma first (وصلًا ووقفًا: حمزة، يعقوب، then وصلًا فقط:
+  // خلف العاشر; the user, 2027-01-01).
+  final order = ['وصلًا ووقفًا', 'وصلًا فقط'];
   return [
-    for (final MapEntry(key: d, value: ids) in by.entries)
-      (d, by.length > 1 ? readersAr(ids, const []) : null),
+    for (final d in order)
+      if (by[d] case final ids?)
+        (d, by.length > 1 ? readersAr(ids, const []) : null),
   ];
 }
 
@@ -6429,13 +6473,19 @@ void _splitByReaders(_UsulGroup g, QuranRepository quran) {
       final first = rows.first;
       final told = alike.putIfAbsent(
         readers[place]!,
-        () => _UsulItem(
-          quran.ayah(first.surah, first.ayah),
-          first.word,
-          item.text,
-          item.stopOnly,
-          item.replacement,
-        ),
+        () =>
+            _UsulItem(
+                quran.ayah(first.surah, first.ayah),
+                first.word,
+                item.text,
+                item.stopOnly,
+                item.replacement,
+              )
+              // Its word in another place of the page: the next word tells
+              // which («إِنِّيٓ أُمِرۡتُ»، «إِنِّيٓ أَخَافُ»، الأنعام ١٤-١٥; the user,
+              // 2027-01-01).
+              ..twinOnPage = true
+              ..againOnPage = item.againOnPage,
       );
       told.spots.add(place);
       told.riwayat.addAll(rows.map((v) => v.riwayaId));
@@ -6484,7 +6534,11 @@ List<_UsulItem> _placesApart(Iterable<_UsulItem> items) {
               ..spots.add(spot)
               ..riwayat.addAll(rows.map((v) => v.riwayaId))
               ..readings.addAll(rows)
-              ..ways.addAll(i.ways),
+              ..ways.addAll(i.ways)
+              // Its word in another place of the page (إِنِّيٓ أُمِرۡتُ،
+              // إِنِّيٓ أَخَافُ).
+              ..twinOnPage = true
+              ..againOnPage = i.againOnPage,
   ];
 }
 
@@ -6501,7 +6555,9 @@ Iterable<_UsulItem> _fathApart(_UsulItem i) {
         ..spots.addAll(i.spots)
         ..riwayat.addAll(rows.map((v) => v.riwayaId))
         ..readings.addAll(rows)
-        ..ways.addAll(i.ways);
+        ..ways.addAll(i.ways)
+        ..twinOnPage = i.twinOnPage
+        ..againOnPage = i.againOnPage;
   return [
     part(fath),
     part([
@@ -6599,7 +6655,17 @@ List<(_UsulItem, int)> _together(Iterable<_UsulItem> items) {
     final key = [
       // A last sukun aside: «قَد جَّآءَكُمۡ» and «قَد جَّآءَكُم» (المائدة ١٥)
       // one, «(معًا)» (the user, 2026-12-31).
-      _toldAlike(i.text).replaceAll(RegExp('ۡ(?= |\$)'), ''),
+      // The madd sign before a hamza after it aside, as in the hamesh:
+      // «ءَامَنُواْ ... ءَامَنُوٓاْ» (المائدة ٥١، ٥٣) one, «(جميعًا)» (the user,
+      // 2027-01-01).
+      _toldAlike(i.text)
+          .replaceAll(RegExp('ۡ(?= |\$)'), '')
+          .replaceAll('\u0653', '')
+          // The mim of the plural moved for the sakin after it aside:
+          // «يُؤَاخِذُكُمُ ٱللَّهُ» and «يُؤَاخِذُكُم بِمَا» (المائدة ٨٩) one,
+          // «(معًا)» (the user, 2027-01-01).
+          .replaceAll(RegExp('(?<=[كهت][ُِ]م)ُ(?= |\$)'), '')
+          .replaceAll(RegExp('(?<=م)ُۥٓ?(?= |\$)'), ''),
       i.stopOnly,
       i.replacement == null ? null : _toldAlike(i.replacement!),
       (i.riwayat.toList()..sort()).join(','),
@@ -6640,7 +6706,52 @@ List<HameshEntry> _togetherEntries(List<HameshEntry> entries) {
       seen.together++;
     }
   }
-  return out.values.toList();
+  return _raaytaJoined(out.values.toList());
+}
+
+/// «أَرَءَيۡتُمۡ» and «أَرَءَيۡتَكُمۡ» on one page, each reader's wording the
+/// same: one row of the farsh, the words side by side (الأنعام ٤٦-٤٧; the
+/// user, 2027-01-01).
+List<HameshEntry> _raaytaJoined(List<HameshEntry> entries) {
+  bool raayta(HameshEntry e) =>
+      e.together == 1 &&
+      e.readings.every((v) => v.kind == VariantKind.farsh) &&
+      RegExp('^[فو]?أرءيت').hasMatch(_bareOf(e.hafs));
+  String wordings(HameshEntry e) => ({
+    for (final v in e.readings) '${v.riwayaId}=${v.description}',
+  }.toList()..sort()).join(';');
+  final out = <HameshEntry>[];
+  for (final e in entries) {
+    final i = !raayta(e)
+        ? -1
+        : out.indexWhere((o) => raayta(o) && wordings(o) == wordings(e));
+    if (i < 0) {
+      out.add(e);
+      continue;
+    }
+    final o = out[i];
+    out[i] = HameshEntry(o.ayah, o.word, '${o.hafs} - ${e.hafs}', o.color, [
+      for (final v in o.readings)
+        Variant(
+          riwayaId: v.riwayaId,
+          surah: v.surah,
+          ayah: v.ayah,
+          word: v.word,
+          count: v.count,
+          text: [
+            v.text,
+            ?e.readings
+                .where((x) => x.riwayaId == v.riwayaId)
+                .firstOrNull
+                ?.text,
+          ].join(' - '),
+          kind: v.kind,
+          description: v.description,
+          rule: v.rule,
+        ),
+    ]);
+  }
+  return out;
 }
 
 /// Hamesh entries of [ayahs] in page order: one per word where a reading
@@ -6990,8 +7101,9 @@ List<Variant> _hafsAgainstIkhtilas(List<Variant> rows) {
 List<HameshEntry> _entriesOf(
   List<Ayah> ayahs,
   VariantRepository variants,
-  ReaderSettings settings,
-) {
+  ReaderSettings settings, {
+  HameshEntry Function(HameshEntry)? alike,
+}) {
   final out = <HameshEntry>[];
   final seen = <String>{};
   for (final ayah in ayahs) {
@@ -7065,7 +7177,9 @@ List<HameshEntry> _entriesOf(
       // «عرض الفرش للكل»: the shown riwaya and those reading as it told too
       // (the user, 2026-12-01).
       out.add(
-        settings.farshShow == FarshShow.all
+        alike != null
+            ? alike(entry)
+            : settings.farshShow == FarshShow.all
             ? withAlike(
                 entry,
                 variants,
@@ -7093,6 +7207,15 @@ const _joined = <String, List<(int, int)>>{
   // «وَٱلۡعَيۡنَ - وَٱلۡأَنفَ - وَٱلۡأُذُنَ بِٱلۡأُذُنِ - وَٱلسِّنَّ - وَٱلۡجُرُوحَ» (المائدة
   // ٤٥), each word's face for every reader (the user, 2026-12-31).
   '5:45': [(6, 7), (8, 9), (10, 12), (12, 13), (14, 15)],
+  // «نَحۡشُرُهُمۡ - نَقُولُ» (الأنعام ٢٢), Ya'qub's «بالياء في الكلمتين» (the
+  // user, 2027-01-01).
+  '6:22': [(1, 2), (4, 5)],
+  // «نُكَذِّبَ - وَنَكُونَ» (الأنعام ٢٧; the user, 2027-01-01).
+  '6:27': [(10, 11), (13, 14)],
+  // «أَنَّهُۥ - فَأَنَّهُۥ» (الأنعام ٥٤; the user, 2027-01-01).
+  '6:54': [(13, 14), (24, 25)],
+  // «وَلِتَسۡتَبِينَ سَبِيلُ» (الأنعام ٥٥; the user, 2027-01-01).
+  '6:55': [(3, 4), (4, 5)],
 };
 
 List<HameshEntry> _joinedPlaces(
@@ -7162,6 +7285,7 @@ List<HameshEntry> _joinedPlaces(
               }
               final one = wordingOf(id, first), two = wordingOf(id, second);
               if (one.isEmpty && two.isEmpty) return asHafs;
+              if (one == two) return '$one في الكلمتين';
               return 'في الأولى ${one.isEmpty ? asHafs : one}، '
                   'وفي الثانية ${two.isEmpty ? asHafs : two}';
             }(),
@@ -7201,7 +7325,8 @@ List<HameshEntry> _joinedPlaces(
             readings,
           )
           ..together = a.together
-          ..placeReadings = places.length > 2 ? all : null;
+          ..placeReadings = places.length > 2 ? all : null
+          ..places = places;
     for (final k in found.skip(1).toList().reversed) {
       entries.removeAt(k);
     }
@@ -11046,6 +11171,8 @@ class _UsulBox extends StatelessWidget {
     bool Function(_UsulRow) told,
   })
   _tableData(List<_UsulGroup> of) {
+    bool haDamir(_UsulItem i) =>
+        i.readings.isNotEmpty && i.readings.every((v) => v.rule == 'ha_damir');
     final rows = <_UsulRow>[];
     for (final g in of) {
       // One word of one face, however each reader's text writes it.
@@ -11059,13 +11186,24 @@ class _UsulBox extends StatelessWidget {
           // Hafs told beside (facesTold) never one with the reader's face.
           '${i.readings.every((v) => v.usulKind == toldBeside)}:'
           '${i.readings.any((v) => v.fathPreferred)}:'
+          // Warsh's taqlil by khulf apart from Abu 'Amr's (عِيسَى، المائدة
+          // ١١٦; the user, 2027-01-01).
+          '${g.label == 'التقليل' && i.readings.any((v) => v.description.contains('بخلف'))}:'
           // Its letters and hamza: Warsh's «أَرۡجِهِۦ» never told under Ibn
           // Kathir's «أَرۡجِـٔۡهُۥ» (the user, 2026-12-03).
           // Under هاء الكناية alone: one ibdal of Warsh's «أَلَآ» and Ruways's
           // «وَلَآ» stays one row.
-          '${g.label == 'هاء الكناية' ? _letterKey(i.text) : ''}:'
+          // The ha's damma by its whole word, its time told beside each
+          // reader: «عَلَيۡهُمُ ٱلۡأَوَّلِينَ» of Hamza, Ya'qub and Khalaf apart
+          // from al-Kisa'i's «عَلَيۡهُمُ ٱلۡأَوۡلَيَٰنِ» (المائدة ١٠٧; the user,
+          // 2027-01-01).
+          '${haDamir(i)
+              ? _toldAlike(i.text)
+              : g.label == 'هاء الكناية'
+              ? _letterKey(i.text)
+              : ''}:'
           // Told by its wording: each wording a row of its own (\u0647\u064e\u0670\u0653\u0623\u064e\u0646\u062a\u064f\u0645\u06e1).
-          '${g.ways.isEmpty || _khalladSakt(g) ? _ownPart(i.readings.first.description, g.label) : ''}',
+          '${!haDamir(i) && (g.ways.isEmpty || _khalladSakt(g)) ? _ownPart(i.readings.first.description, g.label) : ''}',
           () => (i..joined.clear(), {}),
         );
         place.$2.addAll(i.riwayat);
@@ -11114,7 +11252,18 @@ class _UsulBox extends StatelessWidget {
             : g.ways.isNotEmpty
             ? numberedWays(g.ways)
             : _ownPart(
-                i.readings.first.description,
+                // The ha's own damma before the mim's, its row joined (حمزة
+                // ويعقوب before خلف العاشر, المائدة ١٠٧; the user, 2027-01-01).
+                haDamir(i)
+                    ? ([...i.readings, ...i.joined]
+                                  .where(
+                                    (v) =>
+                                        !v.description.contains('قبل الساكن'),
+                                  )
+                                  .firstOrNull ??
+                              i.readings.first)
+                          .description
+                    : i.readings.first.description,
                 g.label,
               ).replaceFirst(RegExp('^ب'), '');
         // Warsh's raa at the end of the word after a kasra, a sakin ya, or a
@@ -11199,7 +11348,16 @@ class _UsulBox extends StatelessWidget {
             : g.label == LinHamz.regular.label && faces.startsWith('1-')
             ? 'وجهان: $faces'
             : faces;
-        rows.add((g, items, readers, told));
+        // Warsh's taqlil by khulf: «(بخلف)» beside the word, not in its face
+        // too (عِيسَى، المائدة ١١٦; the user, 2027-01-01).
+        rows.add((
+          g,
+          items,
+          readers,
+          g.label == 'التقليل'
+              ? told.replaceFirst(RegExp(r' بخلف$'), '')
+              : told,
+        ));
       }
     }
     // In the order of the page, a word's rows together (أَتُمِدُّونَنِ of each
@@ -11952,7 +12110,9 @@ class _UsulBox extends StatelessWidget {
         // sakin after it brings it (يُرِيهُمُ ٱللَّهُ, «وَقِفْ لِلْكُلِّ بِالْكَسْرِ»),
         // in joining and at the stop where the reader's own (عَلَيۡهُمۡ); by
         // each reader where they differ (the user, 2026-11-22).
-        for (final (d, readers) in _haDamirNotes(i.readings))
+        // Those joined to its row too (حمزة، يعقوب وخلف العاشر: «عَلَيۡهُمُ
+        // ٱلۡأَوَّلِينَ»، المائدة ١٠٧; the user, 2027-01-01).
+        for (final (d, readers) in _haDamirNotes([...i.readings, ...i.joined]))
           Text(
             readers == null ? ' ($d)' : ' ($d: $readers)',
             style: TextStyle(fontSize: 9 * scale, color: g.color),
@@ -13442,7 +13602,14 @@ String numberedWays(Iterable<String> ways) {
 /// the ha's vowel into its quiet letter, an idgham into it (the user,
 /// 2026-11-26).
 bool _reachesNext(Variant v) =>
-    v.rule == 'sakt' || v.rule == 'ha_damir' || v.rule.startsWith('idgham');
+    // The sakt on the sakin before the next word's hamza, not on the lam of
+    // al or the ya of «شيء» within the word (بِٱلۡأُذُنِ under the lamp over
+    // وَٱلسِّنَّ; the user, 2027-01-01).
+    (v.rule == 'sakt' &&
+        (v.description.contains('المفصول') ||
+            v.description.contains('بعدها'))) ||
+    v.rule == 'ha_damir' ||
+    v.rule.startsWith('idgham');
 
 /// «الكشاف»'s panel for word [word] of [ayah]: the page's own usul and hamesh
 /// told of it, its readers grouped as there, with the rule of the word before
@@ -13536,7 +13703,9 @@ Widget? flashlightPanel({
     final c = _UsulItem(i.ayah, i.word, i.text, i.stopOnly, i.replacement)
       ..riwayat.addAll(i.riwayat.where(wanted))
       ..readings.addAll(rows)
-      ..ways.addAll(i.ways);
+      ..ways.addAll(i.ways)
+      ..twinOnPage = i.twinOnPage
+      ..againOnPage = i.againOnPage;
     c.spots
       ..clear()
       ..addAll(i.spots);
@@ -13610,34 +13779,47 @@ Widget? flashlightPanel({
     // user, 2026-12-14).
     if (kept.items.isNotEmpty || kept.note != null) groups.add(kept);
   }
-  var entries = _togetherEntries([
-    for (final e in _entriesOf([ayah], variants, settings))
-      if (e.ayah.number == ayah.number &&
-          (e.word >= first && e.word <= lastWord || e.readings.any(covers)) &&
-          e.readings.any((v) => wanted(v.riwayaId)))
-        HameshEntry(e.ayah, e.word, e.hafs, e.color, [
-          for (final v in e.readings)
-            if (wanted(v.riwayaId)) v,
-        ]),
-  ]);
   // «العشر» and «الكل»: the readers who read as the page's text told too,
   // beside those who read otherwise, whatever riwaya is shown (وَهُوَ ، وَهۡوَ)
-  // (the user, 2026-11-26; «الكل» 2026-12-01).
-  if (settings.flashMode == FlashMode.ten ||
-      settings.flashMode == FlashMode.all) {
-    entries = [
-      for (final e in entries)
-        withAlike(
-          e,
-          variants,
-          settings,
-          withHafs:
-              settings.flashMode == FlashMode.ten ||
-              settings.displayed == null ||
-              settings.compareHafs,
-        ),
-    ];
-  }
+  // (the user, 2026-11-26; «الكل» 2026-12-01); each place before the places
+  // are joined, as in the hamesh.
+  final withAll =
+      settings.flashMode == FlashMode.ten ||
+      settings.flashMode == FlashMode.all;
+  // Several places told in one row: the lamp over any of them tells it whole
+  // (المائدة ٤٥; the user, 2027-01-01).
+  bool placed(HameshEntry e) =>
+      e.places?.any((p) => p.$1 <= lastWord && first < p.$2) ?? false;
+  final entries = _togetherEntries([
+    for (final e in _entriesOf(
+      [ayah],
+      variants,
+      settings,
+      alike: withAll
+          ? (e) => withAlike(
+              e,
+              variants,
+              settings,
+              withHafs:
+                  settings.flashMode == FlashMode.ten ||
+                  settings.displayed == null ||
+                  settings.compareHafs,
+            )
+          : null,
+    ))
+      if (e.ayah.number == ayah.number &&
+          (e.word >= first && e.word <= lastWord ||
+              e.readings.any(covers) ||
+              placed(e)) &&
+          e.readings.any((v) => wanted(v.riwayaId)))
+        HameshEntry(e.ayah, e.word, e.hafs, e.color, [
+            for (final v in e.readings)
+              if (wanted(v.riwayaId)) v,
+          ])
+          ..together = e.together
+          ..placeReadings = e.placeReadings
+          ..places = e.places,
+  ]);
   if (groups.isEmpty && entries.isEmpty) return null;
   return Column(
     mainAxisSize: MainAxisSize.min,

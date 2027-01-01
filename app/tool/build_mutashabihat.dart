@@ -19,17 +19,25 @@ import 'dart:io';
 typedef Part = (int surah, int ayah);
 
 void main(List<String> args) {
-  final path =
-      args.isNotEmpty ? args[0] : '../tools/source/mutashabihat/data.json';
-  final quran = jsonDecode(File('assets/data/quran.json').readAsStringSync())
-      as Map<String, dynamic>;
+  final path = args.isNotEmpty
+      ? args[0]
+      : '../tools/source/mutashabihat/data.json';
+  final quran = jsonDecode(
+    File('assets/data/quran.json').readAsStringSync(),
+  ) as Map<String, dynamic>;
   final ayahs = [
     for (final a in quran['ayahs'] as List)
-      (surah: a[0] as int, ayah: a[1] as int, words: (a[4] as String).split(' ')),
+      (
+        surah: a[0] as int,
+        ayah: a[1] as int,
+        words: (a[4] as String).split(' '),
+      ),
   ];
 
-  final data = jsonDecode(File(path).readAsStringSync()) as Map<String, dynamic>;
-  List<int> indexes(Object ayah) => ayah is List ? ayah.cast<int>() : [ayah as int];
+  final data =
+      jsonDecode(File(path).readAsStringSync()) as Map<String, dynamic>;
+  List<int> indexes(Object ayah) =>
+      ayah is List ? ayah.cast<int>() : [ayah as int];
 
   // Each entry: a source and its similar ayahs. Entries appear in both
   // directions, so identical groups are kept once.
@@ -41,7 +49,9 @@ void main(List<String> args) {
         indexes(e['src']['ayah']),
         for (final m in e['muts'] as List) indexes(m['ayah']),
       ];
-      final key = (occurrences.map((o) => o.join('+')).toList()..sort()).join('|');
+      final key = (occurrences.map((o) => o.join('+')).toList()..sort()).join(
+        '|',
+      );
       if (seen.add(key)) groups.add(occurrences);
     }
   }
@@ -49,7 +59,11 @@ void main(List<String> args) {
   final out = <List<Object>>[];
   for (final group in groups) {
     final texts = [
-      for (final o in group) [for (final i in o) for (final w in ayahs[i].words) _skeleton(w)],
+      for (final o in group)
+        [
+          for (final i in o)
+            for (final w in ayahs[i].words) _skeleton(w),
+        ],
     ];
     final shared = [for (final t in texts) List<bool>.filled(t.length, false)];
     for (var x = 0; x < texts.length; x++) {
@@ -78,11 +92,14 @@ void main(List<String> args) {
     out.add(occurrences);
   }
 
-  File('assets/data/mutashabihat.json').writeAsStringSync(jsonEncode({
-    'source': 'Quran Mutashabihat Data (Waqar144, CC0), after Qari Idrees '
-        'Al-Asim — https://github.com/Waqar144/Quran_Mutashabihat_Data',
-    'groups': out,
-  }));
+  File('assets/data/mutashabihat.json').writeAsStringSync(
+    jsonEncode({
+      'source':
+          'Quran Mutashabihat Data (Waqar144, CC0), after Qari Idrees '
+          'Al-Asim — https://github.com/Waqar144/Quran_Mutashabihat_Data',
+      'groups': out,
+    }),
+  );
   final places = out.fold<int>(0, (n, g) => n + g.length);
   stdout.writeln('mutashabihat.json: ${out.length} groups, $places places');
 }
@@ -117,7 +134,8 @@ void _markCommonRuns(List<String> a, List<String> b, List<bool> mark) {
   // Keep runs: consecutive in a and in b.
   for (var k = 0; k < n; k++) {
     if (!matched[k]) continue;
-    final prev = k > 0 && matched[k - 1] && pairedWith[k - 1] == pairedWith[k] - 1;
+    final prev =
+        k > 0 && matched[k - 1] && pairedWith[k - 1] == pairedWith[k] - 1;
     final next =
         k + 1 < n && matched[k + 1] && pairedWith[k + 1] == pairedWith[k] + 1;
     if (prev || next) mark[k] = true;

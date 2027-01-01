@@ -455,6 +455,12 @@ void _certify(String id, Map<int, List<Variant>> index, String book) {
       final list = index[k];
       if (list == null) continue;
       for (final v in [...list]) {
+        // A farsh row reviewed with the user («أَرَءَيۡتُمۡ»، «أَرَءَيۡتَكُمۡ»): the
+        // book's note on it not added besides (the user, 2027-01-01).
+        if (v.rule == 'reviewed_farsh') {
+          found = true;
+          continue;
+        }
         if (v.rule.isNotEmpty) {
           if (v.rule == 'ya_zaida' && _matchesUsul(v, how)) found = true;
           // Written naql examples remain usul; a duplicate lexical row

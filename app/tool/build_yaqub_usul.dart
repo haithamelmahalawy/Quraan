@@ -384,8 +384,7 @@ Map<String, int> buildYaqubUsul(Map quran, Map data, String id) {
       add(
         w,
         'mim_jam',
-        kasr &&
-                next.t.replaceAll(RegExp('[^ء-يٱ]'), '') == 'ٱلله'
+        kasr && next.t.replaceAll(RegExp('[^ء-يٱ]'), '') == 'ٱلله'
             // Before the Name, its lam thin (the user, 2026-12-29).
             ? 'كسر ميم الجمع وصلًا قبل الساكن إتباعًا لحركة الهاء، وترقيق لفظ الجلالة'
             : kasr

@@ -374,9 +374,9 @@ Map<String, int> correctWarshUsul(
         rule = 'tasheel_pair';
         ways = a == b
             ? _sameVowelWays(w, a!)
-            // «وَٱلۡبَغۡضَآءَ إِلَىٰ» (المائدة ١٤) in every reader's wording, one
-            // row (the user, 2026-12-31).
-            : key(w) == '5:14:16'
+            // A fatha then a kasra («وَٱلۡبَغۡضَآءَ إِلَىٰ») in every reader's
+            // wording, one row (the user, 2026-12-31, 2027-01-01).
+            : b == 'ِ'
             ? ['تسهيل الهمزة الثانية بين بين']
             : ['تسهيل الهمزة الثانية بين بين وصلاً'];
       } else {
@@ -757,6 +757,7 @@ Map<String, int> correctWarshUsul(
       context: '${previous.text} ${w.text}',
     );
   }
+  raaytaFarsh(variants);
   variants.sort((a, b) {
     for (var i = 0; i < 3; i++) {
       final c = (a[i] as int).compareTo(b[i] as int);
@@ -911,7 +912,7 @@ List<String> _sameVowelWays(_Word w, String vowel) {
 }
 
 /// The second hamza of a word eased, with no other face.
-const _easedSecond = 'تحقيق الأولى وتسهيل الثانية بلا إدخال';
+const _easedSecond = 'تسهيل الهمزة الثانية بين بين بلا إدخال';
 
 /// Refine the source's ambiguous "تخفيف" only where the actual single
 /// hamza has been replaced. Derivatives of الإيواء retain their hamza.
@@ -1026,4 +1027,51 @@ String _ending(String word) {
     cs.removeLast();
   }
   return cs.last;
+}
+
+/// «أَرَءَيۡتَ» and its like a farsh, not under الهمزتان من كلمة: Warsh's two
+/// faces told in the hamesh, the silah of its mim a row of its own (the
+/// user, 2027-01-01).
+void raaytaFarsh(List variants) {
+  final silah = <List>[];
+  final again = <List>[];
+  for (final r in variants.cast<List>()) {
+    if (r.length < 9 || r[7] != 'tasheel_word') continue;
+    final meta = r[8] as Map;
+    final context = '${meta['context'] ?? ''}';
+    if (!RegExp('^[فو]?أَرَءَيۡت').hasMatch(context)) continue;
+    bool there(List v) => v[0] == r[0] && v[1] == r[1] && v[2] == r[2];
+    // Told already, a run over its own output.
+    if (variants.cast<List>().any(
+      (v) => there(v) && v.length > 7 && v[7] == 'reviewed_farsh',
+    )) {
+      again.add(r);
+      continue;
+    }
+    final ways = (meta['ways'] as List? ?? const []).cast<String>();
+    final wasl = ways.any((w) => w.endsWith('وصلاً فقط'));
+    final text = '${r[4]}';
+    r[4] = text.isEmpty
+        ? context.replaceFirst('رَءَ', 'رَٰٓ').replaceAll('ۡ', 'ْ')
+        : text.replaceFirst(RegExp('^اَ'), 'أَ');
+    r[5] = 'f';
+    // A farsh, not a rule of the usul.
+    r[7] = 'reviewed_farsh';
+    // Its faces in its wording alone, no chapter of the usul for them.
+    meta.remove('ways');
+    r[6] =
+        'بوجهين: تسهيل الهمزة الثانية، والثاني إبدالها ألفًا خالصة مع المد '
+        'المشبع${wasl ? ' وصلاً فقط' : ''}';
+    final at = [r[0], r[1], r[2]];
+    bool here(List v) => v[0] == at[0] && v[1] == at[1] && v[2] == at[2];
+    if ('${r[4]}'.contains('ۥ') &&
+        !variants.cast<List>().any(
+          (v) => here(v) && v[5] == 'u' && v[6] == 'بصلة ميم الجمع',
+        )) {
+      silah.add([...at, 1, r[4], 'u', 'بصلة ميم الجمع']);
+    }
+  }
+  variants
+    ..removeWhere(again.contains)
+    ..addAll(silah);
 }

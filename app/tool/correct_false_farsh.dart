@@ -799,12 +799,12 @@ Map<String, int> jazaaKaffara(List variants, String id) {
   const jazaa = (
     12,
     'فَجَزَآءُ مِثۡلِ',
-    'بلا تنوين في الأولى وكسر اللام في الثانية',
+    'بالضم وترك التنوين في الأولى وكسر اللام في الثانية',
   );
   const kaffara = (
     27,
     'كَفَّٰرَةُ طَعَامِ',
-    'بلا تنوين في الأولى وكسر الميم في الثانية',
+    'بضم التاء وترك التنوين في الأولى وكسر الميم في الثانية',
   );
   final rows = variants.cast<List>();
   var n = 0;
@@ -2809,10 +2809,7 @@ Map<String, int> abuAmrAkramani(List variants, String id) {
       v[6] = desc;
       // Drawn as Hafs, without the small ya, shaded (the user, 2026-12-07).
       v[4] = '';
-      (v[8] as Map)['ways'] = [
-        'إثبات الياء وصلًا بخلف عنه',
-        'حذف الياء وقفًا',
-      ];
+      (v[8] as Map)['ways'] = ['إثبات الياء وصلًا بخلف عنه', 'حذف الياء وقفًا'];
       n++;
     }
   }
@@ -3272,8 +3269,7 @@ Map<String, int> abuAmrAbsarihim(List variants, String id) {
   );
   n += before - variants.length;
   if (!variants.any(
-    (v) =>
-        v is List && v[0] == 68 && v[1] == 51 && v[2] == 5 && v[5] == 'u',
+    (v) => v is List && v[0] == 68 && v[1] == 51 && v[2] == 5 && v[5] == 'u',
   )) {
     var at = variants.indexWhere(
       (v) =>
@@ -3439,8 +3435,7 @@ Map<String, int> abuAmrNar(List variants, String id) {
   var n = 0;
   for (final (s, a, w) in const [(32, 20, 16), (59, 17, 4)]) {
     if (variants.any(
-      (v) =>
-          v is List && v[0] == s && v[1] == a && v[2] == w && v[5] == 'u',
+      (v) => v is List && v[0] == s && v[1] == a && v[2] == w && v[5] == 'u',
     )) {
       continue;
     }
@@ -3475,11 +3470,7 @@ Map<String, int> jidar(List variants, String id) {
   const desc = 'بكسر الجيم وفتح الدال مع إثبات الألف';
   var n = 0;
   for (final v in variants) {
-    if (v is List &&
-        v[0] == 59 &&
-        v[1] == 14 &&
-        v[2] == 10 &&
-        v[5] == 'f') {
+    if (v is List && v[0] == 59 && v[1] == 14 && v[2] == 10 && v[5] == 'f') {
       // The iqlab's small mim under the ra, the next word's ba (بَأۡسُهُم).
       final drawn = (v[4] as String).replaceAll('ۢ', 'ۭ');
       if (v[6] != desc || v[4] != drawn) {
@@ -3490,8 +3481,7 @@ Map<String, int> jidar(List variants, String id) {
     }
   }
   if (!variants.any(
-    (v) =>
-        v is List && v[0] == 59 && v[1] == 14 && v[2] == 10 && v[5] == 'u',
+    (v) => v is List && v[0] == 59 && v[1] == 14 && v[2] == 10 && v[5] == 'u',
   )) {
     final at = variants.indexWhere(
       (v) => v is List && v[0] == 59 && v[1] == 14 && v[2] == 10,

@@ -138,10 +138,7 @@ String withoutHaSilah(String text) => text.replaceAllMapped(
 /// («فَنُوَفِّيهِمُۥ»), a quiet hamza eased into its letter («يَامُرُكُمۡ»), and
 /// a hamza's vowel moved back by naql («اُكۡلَهَا»). Each is told in its usul.
 String withoutFarshUsul(String text) => text
-    .replaceAllMapped(
-      RegExp('مُ[ۥ]ٓ?(?=[ۖ-ۜ]*( |\$))'),
-      (_) => 'مۡ',
-    )
+    .replaceAllMapped(RegExp('مُ[ۥ]ٓ?(?=[ۖ-ۜ]*( |\$))'), (_) => 'مۡ')
     .replaceAll(RegExp('م(?=[ۖ-ۜ]*( |\$))'), 'مۡ')
     .replaceAll('مۡۡ', 'مۡ')
     .replaceAll('أۡ', 'ا')
@@ -154,11 +151,7 @@ String withoutFarshUsul(String text) => text
 
 /// Group equal readings by their actual vowels, not just bare letters or
 /// a generic description such as "بضم الميم".
-String readingVariantKey(
-  Variant v, {
-  String? baseline,
-  bool usulFree = false,
-}) {
+String readingVariantKey(Variant v, {String? baseline, bool usulFree = false}) {
   if (usulFree && !v.isUsul && !v.isMarginNote && v.text.isNotEmpty) {
     final text = withoutFarshUsul(v.text);
     if (text != v.text) {
@@ -511,9 +504,9 @@ List<Variant> citedReadings(List<Variant> readings) {
   // with «بكسر الواو»): the farsh's witness alone (the user, 2026-11-20).
   // Another reader's farsh leaves it (الفاتحة ٦ «ٱلصِّرَٰطَ»: Khalaf's and
   // Khallad's ishmam beside Qunbul's and Ruways's sin; the user, 2026-12-08).
-  bool overFarsh(Variant v) => [
-    for (var w = v.word; w < v.word + v.count; w++) w,
-  ].any((w) => withFarsh.contains((v.riwayaId, w)));
+  bool overFarsh(Variant v) =>
+      [for (var w = v.word; w < v.word + v.count; w++) w]
+          .any((w) => withFarsh.contains((v.riwayaId, w)));
   // The naql's witness after the word's other usul (نَصِيرًا، نَقِيرًا: the
   // ra's tarqiq first), each reader's in his place (the user, 2026-12-06).
   bool naql(Variant v) => v.rule == 'naql' || v.rule == 'naql_source';
@@ -781,9 +774,13 @@ List<Variant> compareReadings({
       _writtenIdgham(v) &&
       v.count > 1 &&
       narrators.any(
-        (id) => _rows(repository, id, ayah, v.word, v.word + 1).any(
-          (o) => o != v && !o.isUsul && o.word == v.word && o.count == 1,
-        ),
+        (id) => _rows(
+          repository,
+          id,
+          ayah,
+          v.word,
+          v.word + 1,
+        ).any((o) => o != v && !o.isUsul && o.word == v.word && o.count == 1),
       );
   while (expanded) {
     expanded = false;

@@ -3417,7 +3417,7 @@ void main() {
   });
 
   test(
-    'every araayta of the question is Warsh usul quoting bayt 638',
+    'every araayta of the question of Warsh quotes bayt 638',
     () async {
       final quran = await QuranRepository.load();
       final variants = await VariantRepository.discover();
@@ -3429,15 +3429,27 @@ void main() {
           for (final (w, word) in quran.ayah(surah.number, a).words.indexed) {
             if (!question.hasMatch(word)) continue;
             seen++;
+            // «أَرَءَيۡتَ» a farsh, its two faces in its wording; «أَفَرَءَيۡتَ» usul
+            // (the user, 2027-01-01).
             final farsh = variants
                 .at(['warsh'], surah.number, a, w)
-                .singleWhere((v) => v.rule == 'tasheel_word');
-            expect(farsh.isUsul, isTrue);
-            expect(farsh.usulWays, hasLength(2));
-            expect(
-              farsh.description,
-              contains('تسهيل الهمزة الثانية، أو إبدالها ألفًا'),
-            );
+                .singleWhere(
+                  (v) => v.rule == 'tasheel_word' || v.rule == 'reviewed_farsh',
+                );
+            if (farsh.rule == 'reviewed_farsh') {
+              expect(farsh.isUsul, isFalse);
+              expect(
+                farsh.description,
+                contains('تسهيل الهمزة الثانية، والثاني إبدالها ألفًا'),
+              );
+            } else {
+              expect(farsh.isUsul, isTrue);
+              expect(farsh.usulWays, hasLength(2));
+              expect(
+                farsh.description,
+                contains('تسهيل الهمزة الثانية، أو إبدالها ألفًا'),
+              );
+            }
             final r = manzumat.referenceOf(
               farsh,
               word,
@@ -5084,9 +5096,7 @@ void main() {
         final maidah = s == 5;
         expect(
           r.mention,
-          maidah
-              ? (aj ? {101} : {616, 617, 619})
-              : (aj ? {74, 75} : {617}),
+          maidah ? (aj ? {101} : {616, 617, 619}) : (aj ? {74, 75} : {617}),
           reason: '$id $s',
         );
       }
@@ -8723,9 +8733,9 @@ void main() {
       'qalun': 'بتسهيل الهمزة الثانية مع الإدخال',
       'duri_abuamr': 'بتسهيل الهمزة الثانية مع الإدخال',
       'ibn_wardan': 'بتسهيل الهمزة الثانية مع الإدخال',
-      'bazzi': 'بتسهيل الهمزة الثانية بلا إدخال',
+      'bazzi': 'بتسهيل الهمزة الثانية بين بين بلا إدخال',
       'ibn_dhakwan': 'بتسهيل الهمزة الثانية بلا إدخال',
-      'ruways': 'بتسهيل الهمزة الثانية بلا إدخال',
+      'ruways': 'بتسهيل الهمزة الثانية بين بين بلا إدخال',
     };
     await variants.ensureLoaded(plan.keys.toList());
     plan.forEach((id, desc) {

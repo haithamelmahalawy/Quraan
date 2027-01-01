@@ -32,7 +32,14 @@ void main() {
         expect(v.inHamesh, isFalse);
         expect(ReadingColors.of(v), ReadingColors.hamza);
         expect(v.usulText.split(' '), hasLength(2));
-        expect(v.usulWays.every((w) => w.contains('وصلاً')), isTrue);
+        // A fatha then a kasra in every reader's wording, without «وصلاً»
+        // (the user, 2027-01-01).
+        expect(
+          v.usulWays.every(
+            (w) => w.contains('وصلاً') || w == 'تسهيل الهمزة الثانية بين بين',
+          ),
+          isTrue,
+        );
       }
     });
   }
@@ -109,7 +116,7 @@ void main() {
   );
   cases('fatha/kasra or damma facilitates without ibdal', 'tasheel_pair', 1, [
     (2, 133, 3),
-    // (5, 14, 16) in every reader's wording, without «وصلاً».
+    (5, 14, 16),
     (5, 64, 30),
     (5, 101, 7),
     (6, 144, 19),

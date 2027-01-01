@@ -168,7 +168,11 @@ void main() {
       test('«قل أرأيتم» is on the word of its two hamzas, as Qalun', () {
         expect(at(46, 4, 0), isEmpty);
         expect(at(67, 28, 0), isEmpty);
-        expect(canon(at(67, 28, 1).single[4]), canon('أَرَٰ۬يْتُمُۥ'));
+        // A farsh since 2027-01-01, its silah in a row of its own.
+        expect(
+          canon(at(67, 28, 1).where((v) => v[5] == 'f').single[4]),
+          canon('أَرَٰ۬يْتُمُۥ'),
+        );
       });
 
       test('the separated madd is short: no sign before a hamza', () {
@@ -714,7 +718,8 @@ void main() {
       },
     );
 
-    test('araaytum of Ibn Kathir: both hamzas kept, in their chapter', () {
+    // As Hafs, no row: the farsh of «أَرَءَيۡتُمۡ» (the user, 2027-01-01).
+    test('araaytum of Ibn Kathir: both hamzas kept, as Hafs', () {
       for (final id in ['bazzi', 'qunbul']) {
         for (final (s, a, w) in [
           (6, 40, 1),
@@ -722,9 +727,12 @@ void main() {
           (18, 63, 1),
           (25, 43, 0),
         ]) {
-          final v = where(id, s, a, w).firstWhere((v) => v[5] == 'h');
-          expect(v[6], 'بتحقيق الهمزتين', reason: '$id $s:$a');
-          expect(v[7], 'tasheel_word', reason: '$id $s:$a');
+          expect(
+            where(id, s, a, w)
+                .where((v) => v.length > 7 && v[7] == 'tasheel_word'),
+            isEmpty,
+            reason: '$id $s:$a',
+          );
         }
       }
     });
@@ -1116,7 +1124,7 @@ void main() {
       for (final id in ['bazzi', 'qunbul']) {
         for (final (s, a) in [(38, 8), (54, 25)]) {
           final v = where(id, s, a, 0).single;
-          expect(v[6], 'بتسهيل الهمزة الثانية بلا إدخال');
+          expect(v[6], 'بتسهيل الهمزة الثانية بين بين بلا إدخال');
           expect(v[7], 'tasheel_word');
         }
       }

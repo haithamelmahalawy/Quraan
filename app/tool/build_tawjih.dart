@@ -94,9 +94,8 @@ void main(List<String> args) {
     final text = tidy(line.replaceFirst(RegExp(r'^(#|~~)\s*'), ''));
     // A passage the book does not head: «قرأ ابن عامر وأبو بكر {وسيصلون
     // سعيرا}» (4:10) after 4:5, the words of a later ayah of the surah.
-    final reading = RegExp(
-      r'^#\s*(?:و)?قر[أا] [^{]*\{([^}]+)\}',
-    ).firstMatch(line);
+    final reading = RegExp(r'^#\s*(?:و)?قر[أا] [^{]*\{([^}]+)\}')
+        .firstMatch(line);
     final s = surah;
     if (reading != null && s != null && passages.isNotEmpty) {
       final last = passages.last;
@@ -190,10 +189,7 @@ int? firstNumber(String text) =>
 /// The letters compared: no vowels, and none of the letters the Uthmani
 /// and the common spelling write differently.
 String skeleton(String word) => word
-    .replaceAll(
-      RegExp('[ؐ-ًؚ-ٰٟۖ-ۭـ]'),
-      '',
-    )
+    .replaceAll(RegExp('[ؐ-ًؚ-ٰٟۖ-ۭـ]'), '')
     .replaceAll(RegExp('[أإآؤئ]'), 'ء')
     .replaceAll('ة', 'ه')
     .replaceAll(RegExp('[اٱويى]'), '')

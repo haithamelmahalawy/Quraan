@@ -101,9 +101,8 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('book proof first; the chapter''s other bayts not offered', (
-    tester,
-  ) async {
+  testWidgets('book proof first; the chapter'
+      's other bayts not offered', (tester) async {
     await show(tester, reading(), 'وما يخدعون');
     expect(find.text(bayt(445).sadr), findsOneWidget);
     expect(find.text(bayt(446).sadr), findsNothing);

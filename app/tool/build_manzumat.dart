@@ -13,8 +13,9 @@
 import 'dart:convert';
 import 'dart:io';
 
-int arabicNumber(String s) =>
-    int.parse(s.replaceAllMapped(RegExp('[٠-٩]'), (m) => '${m[0]!.codeUnitAt(0) - 0x0660}'));
+int arabicNumber(String s) => int.parse(
+  s.replaceAllMapped(RegExp('[٠-٩]'), (m) => '${m[0]!.codeUnitAt(0) - 0x0660}'),
+);
 
 String clean(String s) => s
     .replaceAll(RegExp('<[^>]+>'), '')
@@ -30,11 +31,14 @@ List<List<Object>> verses(
   String firstChapter, {
   bool numberedHeadings = false,
 }) {
-  final text = [for (final c in book['contents'] as List) c['text'] as String].join('\n');
+  final text = [for (final c in book['contents'] as List) c['text'] as String]
+      .join('\n');
   // One line per verse or heading.
   final lines = text
       .replaceAllMapped(
-        RegExp(r'<tr><td>\s*([٠-٩]+)\s*-\s*([\s\S]*?)</td><td>([\s\S]*?)</td></tr>'),
+        RegExp(
+          r'<tr><td>\s*([٠-٩]+)\s*-\s*([\s\S]*?)</td><td>([\s\S]*?)</td></tr>',
+        ),
         (m) => '\n@${m[1]}|${clean(m[2]!)}|${clean(m[3]!)}\n',
       )
       .replaceAll(RegExp('<br ?/?>|</p>|</table>|<table[^>]*>'), '\n')
@@ -48,14 +52,15 @@ List<List<Object>> verses(
     // A verse from a table row.
     if (line.startsWith('@')) {
       final [n, sadr, ajz] = line.substring(1).split('|');
-      if (seen.add(arabicNumber(n))) out.add([arabicNumber(n), chapter, sadr, ajz]);
+      if (seen.add(arabicNumber(n)))
+        out.add([arabicNumber(n), chapter, sadr, ajz]);
       continue;
     }
     // A numbered heading (the Durrah only), shorter than any verse:
     // «٢ - بَابُ الْبَسْمَلَةِ وَأُمِّ الْقُرْآنِ ٤», «٤ - هَاءُ الْكِنَايَةِ»,
     // «١٦ - بَابُ فَرْشِ الْحُرُوفِ:».
-    final numbered =
-        RegExp(r'^[٠-٩]+\s*-\s*(.+?)\s*[:]?\s*[٠-٩]*\s*[:]?$').firstMatch(line);
+    final numbered = RegExp(r'^[٠-٩]+\s*-\s*(.+?)\s*[:]?\s*[٠-٩]*\s*[:]?$')
+        .firstMatch(line);
     if (numberedHeadings && numbered != null && numbered[1]!.length < 100) {
       chapter = numbered[1]!.trim();
       continue;
@@ -88,7 +93,8 @@ List<List<Object>> verses(
   final words = body.split(' ');
   var best = 1, gap = body.length;
   for (var i = 1; i < words.length; i++) {
-    final d = (words.take(i).join(' ').length - words.skip(i).join(' ').length).abs();
+    final d = (words.take(i).join(' ').length - words.skip(i).join(' ').length)
+        .abs();
     if (d < gap) (best, gap) = (i, d);
   }
   return (words.take(best).join(' '), words.skip(best).join(' '));
@@ -97,19 +103,31 @@ List<List<Object>> verses(
 void main(List<String> args) {
   final dir = args.isEmpty ? '.' : args[0];
   Map<String, dynamic> read(int id) =>
-      jsonDecode(File('$dir/book-$id.json').readAsStringSync()) as Map<String, dynamic>;
+      jsonDecode(File('$dir/book-$id.json').readAsStringSync())
+          as Map<String, dynamic>;
   final shatibiyya = verses(read(127), 'المقدمة');
   final durrah = verses(read(126), 'المقدمة', numberedHeadings: true);
-  for (final (name, list, total) in [('shatibiyya', shatibiyya, 1173), ('durrah', durrah, 241)]) {
+  for (final (name, list, total) in [
+    ('shatibiyya', shatibiyya, 1173),
+    ('durrah', durrah, 241),
+  ]) {
     final have = {for (final v in list) v[0]};
-    final missing = [for (var n = 1; n <= total; n++) if (!have.contains(n)) n];
-    stdout.writeln('$name: ${list.length} verses, '
-        '${{for (final v in list) v[1]}.length} chapters, missing $missing');
+    final missing = [
+      for (var n = 1; n <= total; n++)
+        if (!have.contains(n)) n,
+    ];
+    stdout.writeln(
+      '$name: ${list.length} verses, '
+      '${{for (final v in list) v[1]}.length} chapters, missing $missing',
+    );
   }
-  File('assets/data/manzumat.json').writeAsStringSync(jsonEncode({
-    'source': 'الموسوعة القرآنية quranpedia.net: حرز الأماني (كتاب 127) '
-        'والدرة المضية (كتاب 126)',
-    'shatibiyya': shatibiyya,
-    'durrah': durrah,
-  }));
+  File('assets/data/manzumat.json').writeAsStringSync(
+    jsonEncode({
+      'source':
+          'الموسوعة القرآنية quranpedia.net: حرز الأماني (كتاب 127) '
+          'والدرة المضية (كتاب 126)',
+      'shatibiyya': shatibiyya,
+      'durrah': durrah,
+    }),
+  );
 }

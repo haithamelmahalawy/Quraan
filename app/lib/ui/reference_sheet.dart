@@ -681,9 +681,13 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
         ];
       }
 
+      // A bayt cited twice, each by its own cut (الدرة ٣٣ for «أَرَءَيۡتَكُمۡ»):
+      // each its own key.
+      final seen = <String, int>{};
       Widget row(List<(Poem, Bayt, CitedEvidence, List<Variant>)> group) {
         final (poem, bayt, _, _) = group.first;
         final key = '${poem.name}:${bayt.n}';
+        final again = seen.update(key, (n) => n + 1, ifAbsent: () => 0);
         final explanations = [
           for (final c in group)
             if (manzumat.explanation(poem, c.$2.n) case final e?) (c.$2, e),
@@ -694,7 +698,9 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
             ? '${bayt.n}'
             : '${bayt.n}-${group.last.$2.n}';
         return Column(
-          key: ValueKey('lamp-evidence:${poem.name}:${bayt.n}'),
+          key: ValueKey(
+            'lamp-evidence:${poem.name}:${bayt.n}${again > 0 ? ':$again' : ''}',
+          ),
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [

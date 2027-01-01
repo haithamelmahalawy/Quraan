@@ -23,7 +23,9 @@ void main() {
           .toList();
 
   test('its eleven places', () => expect(places, hasLength(11)));
-  for (final f in Directory('assets/data/qiraat').listSync().whereType<File>()) {
+  for (final f in Directory(
+    'assets/data/qiraat',
+  ).listSync().whereType<File>()) {
     if (!f.path.endsWith('.json')) continue;
     final id = f.uri.pathSegments.last.replaceAll('.json', '');
     final rows = rowsOf(id);

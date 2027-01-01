@@ -233,10 +233,9 @@ class _ReportDialogState extends State<_ReportDialog> {
           key: const ValueKey('report-send'),
           onPressed: _recording
               ? null
-              : () => Navigator.of(context).pop((
-                  text: _text.text,
-                  audio: _audio,
-                )),
+              : () =>
+                    Navigator.of(context)
+                        .pop((text: _text.text, audio: _audio)),
           icon: const Icon(Icons.send),
           label: const Text('إرسال'),
         ),

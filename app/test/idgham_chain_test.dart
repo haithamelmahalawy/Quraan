@@ -75,9 +75,7 @@ void main() {
     view.resetDevicePixelRatio();
   });
 
-  testWidgets('a chain of Khalaf\'s idgham keeps each of its words', (
-    t,
-  ) async {
+  testWidgets('a chain of Khalaf\'s idgham keeps each of its words', (t) async {
     final s = ReaderSettings.memory(selected: {'khalaf_hamzah'})
       ..displayed = 'khalaf_hamzah'
       ..compareHafs = true

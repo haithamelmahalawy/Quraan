@@ -10,11 +10,20 @@ import 'dart:io';
 
 import 'build_data.dart' as data show describe, currentRiwaya;
 
-const kfgqpc = ['qalun', 'warsh', 'bazzi', 'qunbul', 'duri_abuamr', 'susi', 'shubah'];
+const kfgqpc = [
+  'qalun',
+  'warsh',
+  'bazzi',
+  'qunbul',
+  'duri_abuamr',
+  'susi',
+  'shubah',
+];
 
 void main() {
-  final quran = jsonDecode(File('assets/data/quran.json').readAsStringSync())
-      as Map<String, dynamic>;
+  final quran = jsonDecode(
+    File('assets/data/quran.json').readAsStringSync(),
+  ) as Map<String, dynamic>;
   final words = <String, List<String>>{
     for (final a in quran['ayahs'] as List)
       '${a[0]}:${a[1]}': (a[4] as String).split(' '),
@@ -31,13 +40,15 @@ void main() {
       final now = data.describe(hafs, v[4] as String);
       if (now.isEmpty || now == old || old.contains('سكت')) continue;
       final tanween = now.contains('تنوين') || old.contains('تنوين');
-      final haSukun = now.contains('إسكان الهاء') && old.contains('ترك صلة الهاء');
+      final haSukun =
+          now.contains('إسكان الهاء') && old.contains('ترك صلة الهاء');
       if (!tanween && !haSukun) continue;
       v.length > 6 ? v[6] = now : v.add(now);
       // A vowel or a sukun of the farsh, not a silah (usul).
       if (haSukun) v[5] = 'f';
       changed++;
-      if (changed <= 4) stdout.writeln('$id ${v[0]}:${v[1]} $hafs → ${v[4]}: $old → $now');
+      if (changed <= 4)
+        stdout.writeln('$id ${v[0]}:${v[1]} $hafs → ${v[4]}: $old → $now');
     }
     if (changed > 0) {
       file.writeAsStringSync(jsonEncode(json));

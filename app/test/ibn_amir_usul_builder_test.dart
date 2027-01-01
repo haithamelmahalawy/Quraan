@@ -114,7 +114,12 @@ void main() {
       final duaan = rows('hisham', 2, 171, 'hisham_waqf');
       expect(duaan, isEmpty);
       expect(
-        rows('hisham', 2, 22, 'hisham_waqf').where((v) => v[2] == 6 || v[2] == 10),
+        rows(
+          'hisham',
+          2,
+          22,
+          'hisham_waqf',
+        ).where((v) => v[2] == 6 || v[2] == 10),
         isEmpty,
       );
     },
