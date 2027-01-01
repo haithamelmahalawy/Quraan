@@ -1222,10 +1222,12 @@ void main() {
       expect(usul_builder.hasBadal(word, '$s:$a'), isFalse);
       final readings = variants.at(['warsh'], s, a, w).toList();
       expect(readings, hasLength(1));
-      // «الهمز المفرد (حذف الهمزة)», as Qalun's.
-      expect(readings.single.rule, 'hamza_hadhf');
-      expect(readings.single.inHamesh, isFalse);
-      expect(readings.single.isUsul, isTrue);
+      // «الهمز المفرد (حذف الهمزة)», as Qalun's; «وَالصَّٰبُونَ» (المائدة ٦٩)
+      // a farsh, its ba with the damma (the user, 2027-01-01).
+      final farsh = s == 5;
+      expect(readings.single.rule, farsh ? '' : 'hamza_hadhf');
+      expect(readings.single.inHamesh, farsh);
+      expect(readings.single.isUsul, !farsh);
       expect(readings.single.description, contains('حذف الهمزة'));
     }
     expect(usul_builder.hasBadal(quran.ayah(2, 62).words[2], '2:62'), isTrue);

@@ -109,7 +109,7 @@ void main() {
   );
   cases('fatha/kasra or damma facilitates without ibdal', 'tasheel_pair', 1, [
     (2, 133, 3),
-    (5, 14, 16),
+    // (5, 14, 16) in every reader's wording, without «وصلاً».
     (5, 64, 30),
     (5, 101, 7),
     (6, 144, 19),

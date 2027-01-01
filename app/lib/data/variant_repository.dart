@@ -555,7 +555,11 @@ void _certify(String id, Map<int, List<Variant>> index, String book) {
           how,
           p[6] == 'farsh',
           RegExp(r'والثاني: (ثلاثة البدل|ترقيق الراء|ورقق الراء|ورقق راءه)$')
-                  .hasMatch(wujuh)
+                      .hasMatch(wujuh) ||
+                  // Told in the wording already: Warsh's «ٱلنَّبِيٓـُٔونَ»
+                  // «بإثبات الهمزة مع المد المتصل», one with Qalun's (the
+                  // user, 2026-12-31).
+                  wujuh.isNotEmpty && v.description.endsWith(wujuh)
               ? ''
               : wujuh,
         );

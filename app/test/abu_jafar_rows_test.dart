@@ -93,6 +93,9 @@ void main() {
           // One row with the readers who read the phrase alike, its word
           // named («بضم التاء في «والخامسة»»، النور ٩; the user, 2026-12-19).
           if ('${v[6]}'.contains('في «')) continue;
+          // Two words told in one row, each by its own («الأولى …، والثانية
+          // …»; the user, 2026-12-31).
+          if ('${v[6]}'.startsWith('الأولى ')) continue;
           if (sameAsHafs(own.first, first) || sameAsHafs(own.last, last)) {
             wrong.add('${v[0]}:${v[1]}:${v[2]}+$count ${v[4]}');
           }
@@ -388,7 +391,7 @@ void main() {
         }
 
         for (final id in ['qalun', 'ibn_wardan', 'ibn_jammaz']) {
-          expect(told(id), 'بإثبات الألف وهمزة مسهلة');
+          expect(told(id), 'بإثبات الألف وتسهيل الهمزة');
         }
         // al-Bazzi reads as Hafs: no row (the user, 2026-12-25).
         expect(
@@ -564,9 +567,16 @@ void main() {
 
     test('amani: the ya bare, without a sign', () {
       for (final id in ['ibn_wardan', 'ibn_jammaz']) {
-        for (final (s, a, w) in [(2, 111, 11), (4, 123, 1), (4, 123, 3)]) {
+        for (final (s, a, w) in [(2, 111, 11), (4, 123, 1)]) {
           final v = where(id, s, a, w).firstWhere((v) => v[5] == 'f');
-          expect(v[6], 'بإسكان الياء', reason: '$s:$a');
+          // النساء ١٢٣ one row of both (the user, 2026-12-31).
+          expect(
+            v[6],
+            s == 4
+                ? 'الأولى بإسكان الياء، والثانية بإسكان الياء'
+                : 'بإسكان الياء',
+            reason: '$s:$a',
+          );
           expect('${v[4]}', contains('نِي'), reason: '$s:$a');
           expect(
             '${v[4]}',
@@ -585,7 +595,11 @@ void main() {
     test('ta3dduu: Qalun two faces as farsh, its alif with the sign', () {
       final q = where('qalun', 4, 154, 12).single;
       expect(q[5], 'f');
-      expect(q[6], 'بوجهين: إسكان العين وتشديد الدال؛ أو اختلاس فتحة العين');
+      expect(
+        q[6],
+        'بوجهين: إسكان العين وتشديد الدال؛ أو اختلاس فتحة العين مع تشديد الدال، '
+        'والمقدّم الإسكان لأنه أقيس، والوجهان نص عليهما في التيسير',
+      );
       expect('${q[4]}', endsWith('اْ'));
       for (final id in ['ibn_wardan', 'ibn_jammaz']) {
         final v = where(id, 4, 154, 12).single;
@@ -594,15 +608,18 @@ void main() {
       }
     });
 
-    test('min ajli with a wasl alif before the jim', () {
+    test('min ajli in the farsh with a bare alif before the jim', () {
       for (final id in ['ibn_wardan', 'ibn_jammaz']) {
         final v = where(id, 5, 32, 0).single;
         expect(v[3], 2);
         expect('${v[4]}', startsWith('مِنِ '));
-        expect('${v[4]}', contains('ٱجۡ'));
-        expect(v[5], 'h');
-        expect(v[6], 'بكسر الهمزة ونقل حركتها إلى النون');
-        expect(v[7], 'naql');
+        expect('${v[4]}', contains(' اجۡ'));
+        expect(v[5], 'f');
+        expect(
+          v[6],
+          'بكسر الهمزة ونقل حركتها إلى الساكن قبلها (النون)، وإذا بدأ بها يبدأ بهمزة قطع مكسورة (إِجۡلِ)',
+        );
+        expect(v[7], '');
       }
     });
 
@@ -1160,7 +1177,7 @@ void main() {
       expect(rows, hasLength(18));
       for (final v in rows) {
         expect(v[4], '');
-        expect(v[6], 'بالفتح والتقليل، والراجح التقليل');
+        expect(v[6], 'بالتقليل بخلف، والراجح التقليل');
       }
     });
 

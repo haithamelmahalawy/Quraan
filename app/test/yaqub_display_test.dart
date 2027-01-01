@@ -987,7 +987,7 @@ void main() {
   });
 
   testWidgets(
-    'inni alam is no ya idafa difference against Hafs, but is against Warsh',
+    'inni alam is no ya idafa difference against Hafs, whatever riwaya is shown',
     (t) async {
       Finder note() => find.byWidgetPredicate(
         (w) =>
@@ -1005,8 +1005,10 @@ void main() {
         );
         final reference = readingText(variants, id, quran.ayah(2, 30), 23, 24);
         expect(lettersOf(reference).last.contains('َ'), id == 'warsh');
-        // Against Warsh: his opened ya and Ya'qub's quiet one, each a line.
-        expect(note(), id == 'warsh' ? findsNWidgets(2) : findsNothing);
+        // The ya of the idafa told against Hafs whatever riwaya is shown:
+        // Ya'qub's quiet ya as Hafs's, no note; Warsh's opened one his own
+        // line (the user, 2026-12-31).
+        expect(note(), id == 'warsh' ? findsOneWidget : findsNothing);
         if (id != 'warsh') {
           expect(
             t.widget<InkText>(word(2, 30, 23)).style.color,

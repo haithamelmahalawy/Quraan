@@ -132,8 +132,9 @@ void main() {
     );
     final r = manzumat.referenceOf(v, 'تَفَرَّقُواْ', 3, surahs);
     expect(r.poem, Poem.shatibiyya);
-    // «وَفي آلِ عِمْرَانٍ لَهُ لَا تَفَرَّقُوا» alone (the user, 2026-12-28).
-    expect(r.mention, {527});
+    // «وَفي آلِ عِمْرَانٍ لَهُ لَا تَفَرَّقُوا» with the head of the rule, «وَفي
+    // الْوَصْلِ لِلْبَزِّيِّ شَدِّدْ تَيَمَّمُوا» (the user, 2026-12-31).
+    expect(r.mention, {526, 527});
   });
 
   test("Ibn Kathir's «ءَا۬ن» cites «يُشَفَّعُ أَنْ يُؤْتَى»", () {
@@ -481,7 +482,7 @@ void main() {
     }
   });
 
-  test("Abu Ja'far's «مِنِ ٱجۡلِ» cites «مِنِ اجْلِ اكْسِرْ انْقُلْ أُدْ»", () {
+  test("Abu Ja'far's «مِنِ اجۡلِ» cites «مِنِ اجْلِ اكْسِرْ انْقُلْ أُدْ»", () {
     for (final id in ['ibn_wardan', 'ibn_jammaz']) {
       final v = Variant(
         riwayaId: id,
@@ -489,10 +490,9 @@ void main() {
         ayah: 32,
         word: 0,
         count: 2,
-        text: 'مِنِ ٱجۡلِ',
-        kind: VariantKind.hamza,
-        description: 'بكسر الهمزة ونقل حركتها إلى النون',
-        rule: 'naql',
+        text: 'مِنِ اجۡلِ',
+        kind: VariantKind.farsh,
+        description: 'بكسر الهمزة ونقل حركتها إلى الساكن قبلها (النون)، وإذا بدأ بها يبدأ بهمزة قطع مكسورة (إِجۡلِ)',
       );
       final r = manzumat.referenceOf(v, 'مِنۡ أَجۡلِ', 5, surahs);
       expect(r.poem, Poem.durrah, reason: id);
@@ -601,7 +601,7 @@ void main() {
           'هَٰٓأَنتُمۡ',
           'هَٰا۬نتُمُۥ',
           h,
-          'بإثبات الألف وهمزة مسهلة',
+          'بإثبات الألف وتسهيل الهمزة',
           'ha_antum',
         ),
         559,
@@ -685,7 +685,7 @@ void main() {
           'هَٰٓأَنتُمۡ',
           'هَٰا۬نتُمُۥ',
           h,
-          'بإثبات الألف وهمزة مسهلة',
+          'بإثبات الألف وتسهيل الهمزة',
           'ha_antum',
         ),
         34,
@@ -738,10 +738,10 @@ void main() {
           32,
           0,
           'مِنۡ أَجۡلِ',
-          'مِنِ ٱجۡلِ',
-          h,
-          'بكسر الهمزة ونقل حركتها إلى النون',
-          'naql',
+          'مِنِ اجۡلِ',
+          f,
+          'بكسر الهمزة ونقل حركتها إلى الساكن قبلها (النون)، وإذا بدأ بها يبدأ بهمزة قطع مكسورة (إِجۡلِ)',
+          '',
         ),
         100,
       ),
@@ -2847,12 +2847,12 @@ void main() {
         id,
         3,
         'هَٰا۬نتُمُۥ',
-        description: 'بإثبات الألف وهمزة مسهلة',
+        description: 'بإثبات الألف وتسهيل الهمزة',
         rule: 'ha_antum',
         kind: VariantKind.hamza,
       );
       expect(r.poem, Poem.durrah, reason: id);
-      expect(r.mention, {34}, reason: id);
+      expect(r.mention, {33, 34}, reason: id);
     }
   });
 
@@ -2864,7 +2864,7 @@ void main() {
           'qalun',
           surah,
           'ٱلتَّوۡرَىٰةَ',
-          description: 'بالفتح والتقليل، والراجح التقليل',
+          description: 'بالتقليل بخلف، والراجح التقليل',
           rule: 'fath_taqlil',
           kind: VariantKind.usul,
         );
@@ -2996,7 +2996,8 @@ void main() {
         for (final (s, a, w) in [(2, 62, 6), (5, 69, 5), (22, 17, 5)]) {
           final rows = variants.at([id], s, a, w).toList();
           final v = rows.single;
-          expect(v.rule, 'hamza_hadhf', reason: '$id $s:$a');
+          // «وَالصَّٰبُونَ» (المائدة ٦٩) a farsh (the user, 2027-01-01).
+          expect(v.rule, s == 5 ? '' : 'hamza_hadhf', reason: '$id $s:$a');
           // The dagger alif, as Hafs's rasm; vowelled.
           expect(v.text, contains('صَّٰب'), reason: '$id $s:$a');
           expect(
@@ -5077,7 +5078,17 @@ void main() {
         );
         final aj = id.startsWith('ibn_');
         expect(r.poem, aj ? Poem.durrah : Poem.shatibiyya, reason: '$id $s');
-        expect(r.mention, aj ? {74, 75} : {617}, reason: '$id $s');
+        // المائدة ٤٥ with its fellows, one evidence: «فِي الضَّمِّ الاِسْكَانُ
+        // حُصِّلَا» to «رِضى نَفَرٍ مَلَا»، the Durrah 101 (the user,
+        // 2026-12-31).
+        final maidah = s == 5;
+        expect(
+          r.mention,
+          maidah
+              ? (aj ? {101} : {616, 617, 619})
+              : (aj ? {74, 75} : {617}),
+          reason: '$id $s',
+        );
       }
     }
   });

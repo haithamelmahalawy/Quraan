@@ -73,7 +73,8 @@ List<String> _maddIbdal(String vowel, String second) {
 }
 
 /// «ٱلۡـَٰٔنَ» of Warsh and Ibn Wardan, one row (the user, 2026-12-29).
-const alAnNaql = 'بالنقل وصلًا ووقفًا، ويجوز الابتداء لهما بهمزة الوصل أو بحذفها';
+const alAnNaql =
+    'بالنقل وصلًا ووقفًا، ويجوز الابتداء لهما بهمزة الوصل أو بحذفها';
 
 String _faces(List<String> ways) => switch (ways.length) {
   1 => 'ب${ways.single}',
@@ -96,10 +97,7 @@ List<String> _pairWays(
     // Ruways's wording, one row with him (the user, 2026-12-29).
     if (_abuJafar(id)) return ['تسهيل الهمزة الثانية بين بين'];
     return first == 'فتح'
-        ? [
-            'إسقاط الهمزة الأولى مع القصر',
-            'إسقاط الهمزة الأولى مع المد',
-          ]
+        ? ['إسقاط الهمزة الأولى مع القصر', 'إسقاط الهمزة الأولى مع المد']
         : [
             'تسهيل الهمزة الأولى مع المد، وهو الأرجح',
             'تسهيل الهمزة الأولى مع القصر',
@@ -1057,7 +1055,7 @@ Map<String, int> buildAshabSilahUsul(
         add(
           w,
           'fath_taqlil',
-          'بالفتح والتقليل، والراجح التقليل',
+          'بالتقليل بخلف، والراجح التقليل',
           ways: const ['الفتح', 'التقليل'],
         );
       }
@@ -1087,13 +1085,6 @@ Map<String, int> buildAshabSilahUsul(
         v[5] = 'u';
         v[6] = 'بفتح الياء';
         v[7] = 'ya_idafa';
-      }
-      // «مِنِ ٱجۡلِ» (المائدة ٣٢): in the naql, not the farsh.
-      if (at == '5:32:0') {
-        while (v.length < 8) {
-          v.add('');
-        }
-        v[7] = 'naql';
       }
       if (at == '2:173:13') v[6] = 'بكسر الطاء';
       // «أَمَانِي»: its ya of the word, no ya of the speaker: in the farsh.
@@ -1214,7 +1205,7 @@ Map<String, int> buildAshabSilahUsul(
         _ when v[0] == 3 && v[1] == 73 => v[6],
         'bazzi' => 'بإثبات الألف وهمزة محققة بعدها',
         'qunbul' => 'بحذف الألف مع تحقيق الهمزة',
-        _ => 'بإثبات الألف وهمزة مسهلة',
+        _ => 'بإثبات الألف وتسهيل الهمزة',
       };
     }
   }
@@ -1344,7 +1335,8 @@ Map<String, int> buildAshabSilahUsul(
         v.replaceRange(4, v.length, <Object>[
           'تَعۡدُّواْ',
           'f',
-          'بوجهين: إسكان العين وتشديد الدال؛ أو اختلاس فتحة العين',
+          'بوجهين: إسكان العين وتشديد الدال؛ أو اختلاس فتحة العين مع تشديد الدال، '
+              'والمقدّم الإسكان لأنه أقيس، والوجهان نص عليهما في التيسير',
         ]);
       }
     }
@@ -1419,7 +1411,7 @@ Map<String, int> buildAshabSilahUsul(
       add(
         (s: p[0], a: p[1], w: p[2], t: hafs),
         '',
-        'بتسهيل الهمزة الثانية مع المد أو القصر',
+        'بتسهيل الهمزة الثانية مع المد والقصر',
         text: hafs.replaceFirst('ءِ', 'ءِ۬'),
         kind: 'h',
       );
@@ -2894,7 +2886,7 @@ void _bookGaps(
           ..[2] = (v[2] as int) + d
           ..[3] = 1
           ..[4] = hafs.replaceFirst('رَٰٓءِيل', 'رَٰٓءِ۬يل')
-          ..[6] = 'بتسهيل الهمزة الثانية مع المد أو القصر';
+          ..[6] = 'بتسهيل الهمزة الثانية مع المد والقصر';
         count('israil');
         break;
       }

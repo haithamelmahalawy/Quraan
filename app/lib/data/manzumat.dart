@@ -180,13 +180,16 @@ class Manzumat {
         ]
       // The Durrah's 13 to its own: Ya'qub's «وَقَبْلَ سَاكِنٍ أَتْبِعًا حُزْ»,
       // Khalaf al-'Ashir's «غَيْرُهُ أَصْلَهُ تَلَا» (the user, 2026-12-16).
+      // Under هاء الكناية, Ya'qub's and Khalaf's alike: «وَقَبْلَ سَاكِنٍ أَتْبِعًا
+      // حُزْ غَيْرُهُ أَصْلَهُ تَلَا» (عَلَيۡهِمُ ٱلۡبَابَ، المائدة ٢٣; the user,
+      // 2026-12-31).
       : poem == Poem.durrah &&
             n == 13 &&
             v.isUsul &&
-            const {'ruways', 'rawh'}.contains(v.riwayaId) &&
-            (v.shownDescription.contains('إتباعًا') || v.rule == 'ha_damir')
+            const {'ruways', 'rawh', 'idris', 'ishaq'}.contains(v.riwayaId) &&
+            (v.rule == 'ha_damir' || v.shownDescription.contains('إتباعًا'))
       ? const [
-          (keys: ['*'], span: (5, 10)),
+          (keys: ['*'], span: (5, 13)),
         ]
       : poem == Poem.durrah &&
             n == 13 &&
@@ -1029,8 +1032,13 @@ class Manzumat {
           if (told.contains(c) || more.contains(c)) c,
       ].join(' • ');
     }
+    // Al-Bazzi's ta's each with «وَفي الْوَصْلِ لِلْبَزِّيِّ شَدِّدْ تَيَمَّمُوا»,
+    // though the book quotes its own bayt alone (the user, 2026-12-31).
+    final bazziTa = _bazziTa(poem, reading);
     final selected = reviewed.isNotEmpty
         ? reviewed
+        : bazziTa.isNotEmpty
+        ? bazziTa
         : quoted.isNotEmpty
         ? quoted
         : ruleVerses.isNotEmpty
@@ -1227,7 +1235,9 @@ class Manzumat {
     if (RegExp(r'^[وف]?كاين$').hasMatch(bare)) return const {33, 34};
     // «قِيَٰمٗا» (النساء ٥): «قِيَامًا وَجُهِّلَا / أَحَلَّ وَنَصْبَ اللهُ وَاللاَّتِ أُدْ»
     // (the user, 2026-12-29).
-    if (surah == 4 && ayah == 5 && bare.startsWith('قيم')) return const {94, 95};
+    if (surah == 4 && ayah == 5 && bare.startsWith('قيم')) {
+      return const {94, 95};
+    }
     // «وَأُحِلَّ» (النساء ٢٤): «وَجُهِّلَا / أَحَلَّ وَنَصْبَ اللهُ وَاللاَّتِ أُدْ»، not
     // «يَكُنْ فَأَنِّثْ» (the user, 2026-12-30).
     if (surah == 4 && ayah == 24 && RegExp(r'^و?[اأ]حل$').hasMatch(bare)) {
@@ -1535,18 +1545,27 @@ class Manzumat {
             const {'duri_abuamr', 'susi'}.contains(riwayaId)
       ? (n: b.n, chapter: b.chapter, sadr: 'تُرْجِئُ هَمْزُهُ', ajz: b.ajz)
       // «وَيُنْزِلُ خَفِّفْهُ وَتُنْزِلُ مِثْلُهُ وَنُنْزِلُ حَقٌّ» (468), not «وَهْوَ فِي
-      // الْحِجْرِ ثُقِّلَا», but in الحجر and الإسراء (the user, 2026-12-28).
+      // الْحِجْرِ ثُقِّلَا», but in الحجر and الإسراء (the user, 2026-12-28) and
+      // «تُنَزِّلَ» (النساء ١٥٣; the user, 2026-12-31).
       : poem == Poem.shatibiyya &&
             b.n == 468 &&
             surah != null &&
             surah != 15 &&
-            surah != 17
+            surah != 17 &&
+            !(surah == 4 && ayah == 153)
       ? (n: b.n, chapter: b.chapter, sadr: b.sadr, ajz: 'وَنُنْزِلُ حَقٌّ')
       // «حِجُّ ٱلۡبَيۡتِ» (آل عمران ٩٧): «وَبِالْكَسْرِ حَجُّ الْبَيْتِ عَنْ شَاهِدٍ»
       // without «وَغَيْـ» (the user, 2026-12-28); the Durrah's boxed to
       // «وَحَجُّ اكْسِرَنْ» in assets/data/evidence_spans.json.
       // «وَلَا تَفَرَّقُواْ» (آل عمران ١٠٣): «وَفي آلِ عِمْرَانٍ لَهُ لَا تَفَرَّقُوا»
       // alone (the user, 2026-12-28).
+      // Al-Bazzi's ta: «وَفي الْوَصْلِ لِلْبَزِّيِّ شَدِّدْ تَيَمَّمُوا» alone but in
+      // النساء ٩٧ (the user, 2026-12-31).
+      : poem == Poem.shatibiyya &&
+            b.n == 526 &&
+            riwayaId == 'bazzi' &&
+            !(surah == 4 && ayah == 97)
+      ? (n: b.n, chapter: b.chapter, sadr: b.sadr, ajz: '')
       : poem == Poem.shatibiyya && surah == 3 && ayah == 103 && b.n == 527
       ? (n: b.n, chapter: b.chapter, sadr: b.sadr, ajz: '')
       : poem == Poem.shatibiyya && surah == 3 && ayah == 97 && b.n == 566
@@ -2341,15 +2360,22 @@ class Manzumat {
       // With the head of the rule: «وَفي الْوَصْلِ لِلْبَزِّيِّ شَدِّدْ».
       '6:153' => {526, 527},
       // «وَفي آلِ عِمْرَانٍ لَهُ لَا تَفَرَّقُوا» alone (the user, 2026-12-28).
-      '3:103' => {527},
-      '5:2' || '7:117' || '20:69' || '26:45' => {528},
-      '26:221' || '26:222' || '97:4' || '37:25' || '92:14' || '24:15' => {529},
-      '11:105' || '11:3' || '11:57' || '24:54' || '60:9' => {530},
-      '8:20' => {530, 531},
-      '8:46' || '33:33' || '33:52' => {531},
-      '9:52' => {532},
-      '67:8' || '68:38' || '80:10' => {533},
-      '49:11' || '49:12' || '49:13' => {534},
+      // Each with the head of the rule, «وَفي الْوَصْلِ لِلْبَزِّيِّ شَدِّدْ
+      // تَيَمَّمُوا» (the user, 2026-12-31).
+      '3:103' => {526, 527},
+      '5:2' || '7:117' || '20:69' || '26:45' => {526, 528},
+      '26:221' ||
+      '26:222' ||
+      '97:4' ||
+      '37:25' ||
+      '92:14' ||
+      '24:15' => {526, 529},
+      '11:105' || '11:3' || '11:57' || '24:54' || '60:9' => {526, 530},
+      '8:20' => {526, 530, 531},
+      '8:46' || '33:33' || '33:52' => {526, 531},
+      '9:52' => {526, 532},
+      '67:8' || '68:38' || '80:10' => {526, 533},
+      '49:11' || '49:12' || '49:13' => {526, 534},
       // «وَكُنْتُمْ تَمَنَّوْنَ الَّذِي مَعْ تَفَكَّهُونَ عَنْهُ عَلَى وَجْهَيْنِ».
       '3:143' || '56:65' => {526, 535},
       _ => const {},
@@ -2372,7 +2398,8 @@ class Manzumat {
           v.kind == VariantKind.hamza &&
           // And his «هَٰٓأَنتُمۡ»: «وَمَدَّ أُدْ مَعَ اللاَّءِ هَا أَنْتُمْ».
           (v.text.contains('سۡرَٰٓءِ') || v.rule == 'ha_antum')
-      ? {34}
+      // «هَٰٓأَنتُمۡ» from «وَسَهِّلَا» of the bayt before (the user, 2026-12-31).
+      ? (v.rule == 'ha_antum' ? {33, 34} : {34})
       : {};
 
   /// Abu Ja'far's «يَضُرُّكُمۡ» (آل عمران ١٢٠), read as Hafs, against Nafi's and
@@ -2397,8 +2424,7 @@ class Manzumat {
   bool _ibnKathirQuran(Poem poem, Variant v, String hafs) =>
       poem == Poem.shatibiyya &&
       const {'bazzi', 'qunbul'}.contains(v.riwayaId) &&
-      v.description ==
-          'بنقل حركة الهمزة إلى الراء الساكنة قبلها وحذف الهمزة' &&
+      v.description == 'بنقل حركة الهمزة إلى الراء الساكنة قبلها وحذف الهمزة' &&
       RegExp('قر[ءا]*ن').hasMatch(_letters('$hafs ${v.text}'));
 
   /// «مُؤۡمِنٗا» (النساء ٩٤): «وَأُخْرَى مُؤْمِنًا فَتْحُهُ بَلَا», Ibn Wardan's the
@@ -2629,6 +2655,16 @@ class Manzumat {
   Set<int> _reviewedVerses(Poem poem, Variant v, String hafs) {
     final kabir = _abuAmrKabir(poem, v, hafs);
     if (kabir.isNotEmpty) return kabir;
+    // «وَٱلۡعَيۡنَ … وَٱلۡجُرُوحَ» (المائدة ٤٥), every word one evidence: «فِي
+    // الضَّمِّ الاِسْكَانُ حُصِّلَا» to «رِضى نَفَرٍ مَلَا» (616-619); the Durrah's
+    // «وَرَفْعَ الْجُرُوحِ اعْلَمْ …» (101) (the user, 2026-12-31).
+    if (v.surah == 5 &&
+        v.ayah == 45 &&
+        v.word >= 6 &&
+        v.word <= 14 &&
+        !v.isUsul) {
+      return poem == Poem.shatibiyya ? {616, 617, 619} : {101};
+    }
     // «عَمَّا يَعۡمَلُونَ» (البقرة ١٤٤): «خِطَابَ يَقُولُو طِبْ وَقَبْلَ وَمِنْ حَلاَ /
     // وَقَبْلُ يَعِي إِذْ غِبْ فَتىً» (69-70), not 67 (the user, 2026-12-16).
     if (poem == Poem.durrah && _at(v) == '2:144:33') return {69, 70};
@@ -5137,6 +5173,31 @@ class Manzumat {
     // «وَالْعُسْرُ وَالْيُسْرُ أُثْقِلَا … خُشْبُ سُبْلَنَا حِمًا» (the user,
     // 2026-11-17).
     if (poem == Poem.durrah && !v.isUsul && at == '63:4:9') return {74, 76};
+    // «رِسَالَتَهُۥ» (المائدة ٦٧): «رِسَالَتَهُ اجْمَعْ وَاكْسِرِ التَّا كَمَا اعْتَلَا /
+    // صَفَا» (623-624) (the user, 2027-01-01).
+    if (poem == Poem.shatibiyya && !v.isUsul && _at(v) == '5:67:13') {
+      return {623, 624};
+    }
+    // «وَالصَّٰبُونَ» (المائدة ٦٩) a farsh: «وَفي الصَّابِئِينَ الْهَمْزُ وَالصَّابِئُونَ
+    // خُذْ» (460) (the user, 2027-01-01).
+    if (poem == Poem.shatibiyya && !v.isUsul && _at(v) == '5:69:5') {
+      return {460};
+    }
+    // The Durrah's «وَمِثْلِ ارْفَعْ رِسَالَاتِ حُوِّلَا» (101) (the user,
+    // 2027-01-01).
+    if (poem == Poem.durrah && !v.isUsul && _at(v) == '5:67:13') return {101};
+    // «لِلسُّحۡتِ، ٱلسُّحۡتَ»: «وَفِي كَلِمَاتِ السُّحْتِ عَمَّ نُهَى فَتًى» (617)
+    // alone (the user, 2027-01-01).
+    if (poem == Poem.shatibiyya &&
+        RegExp(r'^[وفل]*(ال)?سحت$').hasMatch(_letters(hafs))) {
+      return {617};
+    }
+    // «رُسۡلُنَا، سُبۡلَنَا» with the sin quiet: «أُثْقِلَا … رُسْلُنَا خُشْبُ
+    // سُبْلَنَا حِمًا» (the user, 2026-12-31).
+    if (poem == Poem.durrah &&
+        RegExp(r'^[وفبل]*(رسل(نا|كم|هم)|سبلنا)$').hasMatch(_letters(hafs))) {
+      return {74, 76};
+    }
     // «وَٱلرُّجۡزَ» (المدثر ٥): «الرِّجْزَ إِذْ حَلاَ / فَضُمَّ», for every reader
     // of the Durrah (the user, 2026-11-17).
     if (poem == Poem.durrah && !v.isUsul && at == '74:5:0') return {222, 223};
@@ -5544,7 +5605,7 @@ class Manzumat {
     if (poem == Poem.durrah &&
         qiraaOf(v.riwayaId).id == 'abu_jafar' &&
         v.rule == 'ha_antum') {
-      return {34};
+      return {33, 34};
     }
     if (poem == Poem.durrah &&
         v.riwayaId == 'ibn_wardan' &&
@@ -6228,7 +6289,10 @@ const _buyut = {
 /// companions' readings, the user, 2026-12-01), by «surah:ayah:word».
 const _farshBayts = <String, (String, Set<int>)>{
   '3:49:10': ('اني', {557}), // وَبِالْكَسْرِ أَنِّيْ أَخْلُقُ
-  '4:152:11': ('يؤتيهم', {611}), // وَيَا سَوْفَ تُؤْتِيِهِمْ عَزيزٌ
+  '4:152:11': ('يؤتيهم', {611}), // وَيَا سَوْفَ نُؤْتِيِهِمْ عَزيزٌ
+  // «ٱلدَّرۡكِ» (النساء ١٤٥): «الدَّرْكِ كُوفٍ تَحَمَّلَا / بِالاِسْكَانِ» (the user,
+  // 2026-12-31).
+  '4:145:3': ('الدرك', {611, 612}),
   '6:96:2': ('وجعل', {655, 656}), // وَجَٰعِلُ ٱلَّيۡلِ
   '6:96:3': ('اليل', {655, 656}),
   '7:176:19': ('يلهث', {284}), // يَلْهَثْ لَهُ دَارِ جُهَّلَا

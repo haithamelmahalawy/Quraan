@@ -1313,6 +1313,7 @@ Map<String, int> buildAshabUsul(
   maliyah(data['variants'] as List, id);
   _userRasm(data['variants'] as List);
   _verifiedWording(data['variants'] as List, sources);
+  _nuwallihiJoined(data['variants'] as List);
   // A band row's note the very description: told once (رَءَا ٱلۡقَمَرَ، the user,
   // 2026-12-29).
   for (final v in (data['variants'] as List).cast<List>()) {
@@ -1324,6 +1325,21 @@ Map<String, int> buildAshabUsul(
     }
   }
   return counts;
+}
+
+/// «نُوَلِّهۡ مَا تَوَلَّىٰ وَنُصۡلِهۡ» (النساء ١١٥) one farsh row, each word's
+/// face told («الأولى …، والثانية …»), as every reader's (the user,
+/// 2026-12-31).
+void _nuwallihiJoined(List variants) {
+  bool at(List v, int w) =>
+      v[0] == 4 && v[1] == 115 && v[2] == w && v[3] == 1 && v[5] == 'f';
+  final first = variants.cast<List>().where((v) => at(v, 13)).firstOrNull;
+  final second = variants.cast<List>().where((v) => at(v, 16)).firstOrNull;
+  if (first == null || second == null) return;
+  first[3] = 4;
+  first[4] = '${first[4]} مَا تَوَلَّىٰ ${second[4]}';
+  first[6] = 'الأولى ${first[6]}، والثانية ${second[6]}';
+  variants.remove(second);
 }
 
 /// A farsh read as a verified reader reads it, the same words in the same
@@ -4816,13 +4832,13 @@ void _userFarsh(String id, List variants) {
       {'source': ashabSource},
     ]);
   }
-  // al-Duri's «وَٱلۡكُفَّارِ» المائدة ٥٧: its ra with a kasra and its alif
-  // leaned, the sign under the fa; told in the usul's imala too, the hamesh
-  // kept (the user, 2026-11-14). Abu al-Harith's opened, as the book's.
+  // al-Duri's «وَٱلۡكُفَّارِ» المائدة ٥٧: its ra with a kasra in the farsh,
+  // one row with Abu 'Amr's and Ya'qub's «بكسر الراء», its imala in the usul
+  // alone (the user, 2027-01-01).
   if (id == 'duri_kisai') {
     if (at(5, 57, 16) case final v?) {
-      v[4] = 'وَٱلۡكُفّ۪ارِ';
-      v[6] = 'بكسر الراء وإمالة الفاء';
+      v[4] = 'وَٱلۡكُفَّارِ';
+      v[6] = 'بكسر الراء';
     }
     final leaned = variants.cast<List>().any(
       (v) =>

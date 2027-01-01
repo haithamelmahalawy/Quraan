@@ -363,17 +363,10 @@ Map<String, int> buildAbuAmrUsul(
       // (the user, 2026-11-26). Not marked told: its own farsh (مَلِكِ) stays.
       if (across && after.isNotEmpty) {
         rows.add(
-          row(
-            w.s,
-            w.a + 1,
-            0,
-            1,
-            '',
-            'u',
-            'بالإدغام الكبير',
-            'idgham_kabir',
-            {'context': '${w.t} $after', 'noBand': true},
-          ),
+          row(w.s, w.a + 1, 0, 1, '', 'u', 'بالإدغام الكبير', 'idgham_kabir', {
+            'context': '${w.t} $after',
+            'noBand': true,
+          }),
         );
       }
     }
@@ -577,8 +570,12 @@ Map<String, int> buildAbuAmrUsul(
   // أُوْلَٰٓئِكَ) بإسقاط الأولى مع القصر والمد، للدوري والسوسي سواءً، بلا
   // مقدّم (المستخدم، 2026-11-26)؛ والمختلفتان كقالون، والمضمومة مع المكسورة
   // بالإبدال واوًا مكسورة المقدّم ثم التسهيل.
-  const isqatHow = 'بوجهين: إسقاط الهمزة الأولى مع القصر؛ أو إسقاط الهمزة الأولى مع المد';
-  const isqatWays = ['إسقاط الهمزة الأولى مع القصر', 'إسقاط الهمزة الأولى مع المد'];
+  const isqatHow =
+      'بوجهين: إسقاط الهمزة الأولى مع القصر؛ أو إسقاط الهمزة الأولى مع المد';
+  const isqatWays = [
+    'إسقاط الهمزة الأولى مع القصر',
+    'إسقاط الهمزة الأولى مع المد',
+  ];
   final finalHamza = RegExp('ء[ًٌٍَُِ]?([ۖ-ۛ]*)\$');
   for (final v in sources.qalun) {
     if (v.length < 8) continue;
@@ -648,7 +645,7 @@ Map<String, int> buildAbuAmrUsul(
     ]);
   }
 
-  // «هَٰٓأَنتُمۡ» كقالون: بإثبات الألف وهمزة مسهلة.
+  // «هَٰٓأَنتُمۡ» كقالون: بإثبات الألف وتسهيل الهمزة.
   for (final v in sources.qalun) {
     if (v.length > 7 && v[7] == 'ha_antum') {
       put([...taken(v, 'qalun')..[4] = noSilah('${v[4]}')]);
@@ -943,17 +940,9 @@ Map<String, int> buildAbuAmrUsul(
           continue;
         }
         put(
-          row(
-            w.s,
-            w.a,
-            w.w,
-            2,
-            '',
-            'u',
-            'بالإدغام الكبير',
-            'idgham_kabir',
-            {'context': '${w.t} ${n.t}'},
-          ),
+          row(w.s, w.a, w.w, 2, '', 'u', 'بالإدغام الكبير', 'idgham_kabir', {
+            'context': '${w.t} ${n.t}',
+          }),
         );
         continue;
       }
@@ -1452,6 +1441,34 @@ Map<String, int> buildAbuAmrUsul(
   }
 
   _abuAmrRaaa(data['variants'] as List, index);
+  // «وَٱلۡكُفَّارِ» (المائدة ٥٧): the farsh «بكسر الراء» in Hafs's letters, one
+  // row with al-Kisa'i's and Ya'qub's; its imala in the usul alone (the user,
+  // 2027-01-01).
+  {
+    final rows = (data['variants'] as List).cast<List>();
+    final farsh = rows
+        .where((v) => v[0] == 5 && v[1] == 57 && v[2] == 16 && v[5] == 'f')
+        .firstOrNull;
+    if (farsh != null) {
+      farsh[4] = 'وَٱلۡكُفَّارِ';
+      farsh[6] = 'بكسر الراء';
+      if (!rows.any(
+        (v) => v[0] == 5 && v[1] == 57 && v[2] == 16 && v[5] == 'u',
+      )) {
+        rows.insert(rows.indexOf(farsh), [
+          5,
+          57,
+          16,
+          1,
+          '',
+          'u',
+          'بإمالة الألف',
+          '',
+          {'source': 'abuamr_book', 'book': 'kharouf'},
+        ]);
+      }
+    }
+  }
   // An alif before a ra at the end with its kasra, a pronoun after it
   // (دِيَٰرِنَا، أَدۡبَارِهَآ): leaned, «وَفِي أَلِفَاتٍ قَبْلَ رَا طَرَفٍ أَتَتْ بِكَسْرٍ
   // أَمِلْ تُدْعَى حَمِيدًا وَتُقْبَلَا» (321-322), as al-Duri al-Kisa'i (the

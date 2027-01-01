@@ -374,6 +374,10 @@ Map<String, int> correctWarshUsul(
         rule = 'tasheel_pair';
         ways = a == b
             ? _sameVowelWays(w, a!)
+            // «وَٱلۡبَغۡضَآءَ إِلَىٰ» (المائدة ١٤) in every reader's wording, one
+            // row (the user, 2026-12-31).
+            : key(w) == '5:14:16'
+            ? ['تسهيل الهمزة الثانية بين بين']
             : ['تسهيل الهمزة الثانية بين بين وصلاً'];
       } else {
         continue;

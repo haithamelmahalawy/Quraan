@@ -105,7 +105,11 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
                           context,
                           key: ValueKey('pdf-share-${t.app}/${t.activity}'),
                           icon: t.icon == null
-                              ? Icon(Icons.apps, size: 44, color: MushafColors.green)
+                              ? Icon(
+                                  Icons.apps,
+                                  size: 44,
+                                  color: MushafColors.green,
+                                )
                               : Image.memory(t.icon!, width: 44, height: 44),
                           label: t.label,
                           choice: _Choice(t),
@@ -113,7 +117,11 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
                       _tile(
                         context,
                         key: const ValueKey('pdf-share-more'),
-                        icon: Icon(Icons.more_horiz, size: 44, color: MushafColors.green),
+                        icon: Icon(
+                          Icons.more_horiz,
+                          size: 44,
+                          color: MushafColors.green,
+                        ),
                         label: 'المزيد',
                         choice: const _Choice(null),
                       ),

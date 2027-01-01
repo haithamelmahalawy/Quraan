@@ -321,7 +321,13 @@ class ReadingEvidence extends StatefulWidget {
     this.claims,
     this.owner,
     this.printed = false,
+    this.mergeCuts = false,
   });
+
+  /// Several places in one row: a bayt cut for each of them shown once,
+  /// from the first cut's start to the last one's end (المائدة ٤٥; the user,
+  /// 2026-12-31).
+  final bool mergeCuts;
 
   /// Printed: each bayt once on the page, shown under the first row that
   /// cites it ([owner] its claim; the stop on the hamza's 236-239 under
@@ -581,9 +587,19 @@ class _ReadingEvidenceState extends State<ReadingEvidence> {
           ];
           for (final (_, bayt, ev) in of) {
             if (poem == Poem.durrah && _durrahAsl(bayt)) continue;
-            final key = '${poem.name}:${bayt.n}';
+            // Another cut of a bayt shown once more: Durrah 13 «وَصِلْ ضَمَّ مِيمِ
+            // الْجَمْعِ أَصْلٌ» under صلة ميم الجمع, «وَقَبْلَ سَاكِنٍ ...» under هاء
+            // الكناية (the user, 2026-12-31).
+            final key = widget.mergeCuts || ev.whole
+                ? '${poem.name}:${bayt.n}'
+                : '${poem.name}:${bayt.n}:${ev.words.join(' ')}';
             final had = cited[key];
-            cited[key] = (poem, bayt, had?.$3 ?? ev, [...?had?.$4, v]);
+            cited[key] = (
+              poem,
+              bayt,
+              had == null ? ev : _mergedCuts(bayt, had.$3, ev),
+              [...?had?.$4, v],
+            );
           }
         }
       }
@@ -1527,6 +1543,26 @@ List<List<(Poem, Bayt, CitedEvidence, List<Variant>)>> _consecutive(
 
 /// The Durrah's 7 and 8, its readers as their asl: not evidence of a word,
 /// never cited; the Shatibiyya's bayt alone then (the user, 2026-12-08).
+/// [a] and [b], two cuts of [bayt], as one from the first's start to the
+/// last's end.
+CitedEvidence _mergedCuts(Bayt bayt, CitedEvidence a, CitedEvidence b) {
+  if (a.whole) return a;
+  if (b.whole) return b;
+  final tokens = '${bayt.sadr} ${bayt.ajz}'
+      .split(' ')
+      .where((w) => w.isNotEmpty)
+      .toList();
+  final from = a.from < b.from ? a.from : b.from;
+  final endA = a.from + a.words.length, endB = b.from + b.words.length;
+  final to = (endA > endB ? endA : endB).clamp(from, tokens.length);
+  return (
+    words: tokens.sublist(from, to),
+    from: from,
+    own: a.own || b.own,
+    whole: from == 0 && to == tokens.length,
+  );
+}
+
 bool _durrahAsl(Bayt b) => b.n == 7 || b.n == 8;
 
 /// A word the bayt's two halves share (وَقَبْلَ سَا / كِنٍ): no space between

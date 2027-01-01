@@ -683,10 +683,10 @@ void main() {
       };
       expect(places, hasLength(18));
       for (final (id, how) in [
-        ('abul_harith', 'بالإمالة'),
-        ('duri_kisai', 'بالإمالة'),
-        ('ishaq', 'بالإمالة'),
-        ('idris', 'بالإمالة'),
+        ('abul_harith', 'بإمالة الألف'),
+        ('duri_kisai', 'بإمالة الألف'),
+        ('ishaq', 'بإمالة الألف'),
+        ('idris', 'بإمالة الألف'),
         ('khalaf_hamzah', 'بالتقليل'),
         ('khallad', 'بالتقليل'),
       ]) {

@@ -37,11 +37,14 @@ void applyHamzaHadhf(String id, List rows) {
     while (v.length < 8) {
       v.add('');
     }
+    // «وَالصَّٰبُونَ» (المائدة ٦٩) a farsh, its ba with the damma: «وَفي
+    // الصَّابِئِينَ الْهَمْزُ وَالصَّابِئُونَ خُذْ» (the user, 2027-01-01).
+    final farsh = v[0] == 5 && v[1] == 69;
     v
       ..[4] = told.$1
-      ..[5] = 'h'
+      ..[5] = farsh ? 'f' : 'h'
       ..[6] = told.$2
-      ..[7] = 'hamza_hadhf';
+      ..[7] = farsh ? '' : 'hamza_hadhf';
   }
   if (id == 'qalun' || id == 'warsh') return;
   // Abu Ja'far's bab of «مُسۡتَهۡزُونَ»: «وَيَحْذِفُ مُسْتَهْزُونَ وَالْبَابَ مَعْ تَطَوْا

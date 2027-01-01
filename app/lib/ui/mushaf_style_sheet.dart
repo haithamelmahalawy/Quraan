@@ -174,7 +174,11 @@ class _MushafStyleRingState extends State<MushafStyleRing>
             width: chosen ? 2.2 : 1,
           ),
           boxShadow: const [
-            BoxShadow(color: Colors.black54, blurRadius: 6, offset: Offset(0, 3)),
+            BoxShadow(
+              color: Colors.black54,
+              blurRadius: 6,
+              offset: Offset(0, 3),
+            ),
           ],
         ),
         child: ClipRRect(

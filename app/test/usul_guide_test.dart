@@ -225,7 +225,8 @@ void main() {
     // «كُفُؤًا» a farsh (2026-12-02), the 5 of «أَنۢبِئَآءَ» (2026-12-10).
     // «النبيء» and its bab a farsh (the user, 2026-12-24).
     // Warsh's «أَيَأۡمُرُكُم» and «أَتَأۡخُذُونَهُۥ» (the user, 2026-12-29).
-    expect(lin['الهمز المفرد'], hasLength(1001));
+    // «وَالصَّٰبُونَ» (المائدة ٦٩) a farsh (the user, 2027-01-01).
+    expect(lin['الهمز المفرد'], hasLength(1000));
     expect(
       kinds('الهمز المفرد')
           .where((k) => !k.startsWith('همز «ائتنا» ابتداءً: ')),
@@ -446,7 +447,7 @@ void main() {
     ]);
     // هار: Qalun's greater imala, not Warsh's taqlil.
     final har = variants.at(['qalun'], 9, 109, 16).single;
-    expect(har.description, 'بالإمالة الكبرى');
+    expect(har.description, 'بإمالة الألف');
     expect(usulOfRiwaya(variants, quran, 'qalun').keys, contains('الإمالة'));
     // The chapters new to them.
     for (final id in ['qalun', 'bazzi', 'qunbul']) {

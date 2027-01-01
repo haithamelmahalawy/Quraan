@@ -6,7 +6,7 @@ for(const id of[27,98,707,1060,1147])add(id,edit(spelling(id,1),-1,'َ'),{offset
 for(const id of[29,33,35,37,38,40,41,42,43,44,75,78]){
  const original=spelling(id),changed=original.replace(/هِ[ـۧي]*/,'هَٰ');
  add(id,changed,{only:['hisham'],transform:'ibrahaam'});
- add(id,original,{only:['ibn_dhakwan'],primaryHafs:true,transform:'ibrahaam-optional',wujuh:'الأول كحفص وهو المقدم، والثاني بفتح الهاء وألف بعدها: إبراهام'});
+ add(id,original,{only:['ibn_dhakwan'],primaryHafs:true,transform:'ibrahaam-optional',wujuh:'الأول كحفص وهو المقدم، والثاني بفتح الهاء وإبدال الياء ألفًا: إبراهام'});
 }
 add(54,edit(spelling(54,1),-1,'ُ'),{offset:1,count:1});
 for(const id of[55,59]){add(id,'',{changes:[{offset:0,count:1,text:edit(spelling(id),-1,'ِ',false)},{offset:1,count:1,text:edit(spelling(id,1),-1,'ُ')}]});}
