@@ -1081,11 +1081,13 @@ Map<String, int> buildAshabUsul(
   // tanween where Hamza's farsh gives it another case (وَلُؤۡلُؤٖ) (the user,
   // 2026-11-18).
   {
-    // The hamza and the letter before it, as read.
+    // The hamza and the letter before it, as read; its shadda aside, no
+    // matter to the stop (يُنَشَّؤُاْ by Hisham's يَنۡشَؤُاْ, الزخرف ١٨; the user,
+    // 2027-01-02).
     String tail(String s) {
       final cs = _letters(
         s
-            .replaceAll(RegExp('[ۖ-ۭـ]'), '')
+            .replaceAll(RegExp('[ۖ-ۭـّ]'), '')
             .replaceAll('ْ', 'ۡ')
             .replaceAll('ٗ', 'ً')
             .replaceAll('ٞ', 'ٌ')
@@ -1211,7 +1213,12 @@ Map<String, int> buildAshabUsul(
           !RegExp('[ًٗ]|َۢ|َۢ').hasMatch(farshText[key]!)) {
         drop.add(v);
       }
-      if (his != null && tail('$his') != tail(own)) drop.add(v);
+      if (his != null && tail('$his') != tail(own)) {
+        drop.add(v);
+      } else if (his != null) {
+        // Its word the reader's own, not Hisham's (يُنَشَّؤُاْ).
+        meta['context'] = own;
+      }
       final at = meta.remove('_nasbAt');
       if (at is int &&
           farshText[key] != null &&
@@ -1386,7 +1393,9 @@ void _verifiedWording(List variants, AshabSources sources) {
             o[3] == v[3] &&
             (o[4] as String).isNotEmpty &&
             norm(o[4] as String) == own &&
-            (o[6] as String).isNotEmpty,
+            (o[6] as String).isNotEmpty &&
+            // Nor another's own two faces (Hisham's «لَمَا»، الزخرف ٣٥).
+            !RegExp('وجه|خلف').hasMatch(o[6] as String),
       );
       if (same == null || same.isEmpty) continue;
       // Kept when it says more of the same reading (ضُعۡفٗا «بضم الضاد

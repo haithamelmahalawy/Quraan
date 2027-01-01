@@ -2673,7 +2673,7 @@ class Manzumat {
     // not: «أَرَيْتَ فِي الاِسْتِفْهَامِ ...» (638); the Durrah's «وَسَهِّلَا /
     // أَرَيْتَ» (33-34) (the user, 2027-01-01).
     if (v.rule == 'reviewed_farsh' &&
-        RegExp(r'^[وف]?ارءيت').hasMatch(_letters(hafs))) {
+        RegExp(r'^[وف]?اف?رءيت').hasMatch(_letters(hafs))) {
       return poem == Poem.shatibiyya ? {638} : {33, 34};
     }
     // «وَٱلۡعَيۡنَ … وَٱلۡجُرُوحَ» (المائدة ٤٥), every word one evidence: «فِي

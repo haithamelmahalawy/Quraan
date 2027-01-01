@@ -217,8 +217,9 @@ void main() {
     expect(usulGuideLabel('الهمزتان من كلمة (مد الفرق)'), 'الهمزتان من كلمة');
     // 19 + 2 + 36 + 34 words, and the 10 of مد الفرق; the ikhbar of the
     // repeated question's ten places told there (2026-11-14).
-    // The 23 of «أَرَءَيۡتَ» a farsh since (the user, 2027-01-01).
-    expect(lin['الهمزتان من كلمة'], hasLength(88));
+    // The 34 of «أَرَءَيۡتَ» and «أَفَرَءَيۡتَ» a farsh since (the user,
+    // 2027-01-01, 02).
+    expect(lin['الهمزتان من كلمة'], hasLength(77));
     expect(usulGuideLabel('الهمز المفرد (الهمز المتحرك)'), 'الهمز المفرد');
     // هأنتم 4, the ibdal of the single hamza 986, مِنسَاتَهُۥ; the 80 of
     // «ٱلنَّبِيٓءُ» and its bab and the 3 of «وَٱلصَّٰبِـِٔينَ»; the 4 of
@@ -279,7 +280,8 @@ void main() {
       two.where((k) => k.startsWith('المفتوحتان قبل متحرك: ')),
       hasLength(1),
     );
-    expect(two.where((k) => k.startsWith('أرأيت: ')), hasLength(3));
+    // «أَرَءَيۡتَ» and «أَفَرَءَيۡتَ» a farsh (the user, 2027-01-01, 02).
+    expect(two.where((k) => k.startsWith('أرأيت: ')), isEmpty);
     int count(String prefix) => lin['الهمزتان من كلمة']!
         .where((v) => twoHamzasKind(v) == prefix)
         .length;
@@ -288,8 +290,7 @@ void main() {
     expect(count('الاستفهام المكرر'), 21);
     expect(count('المفتوحة والمضمومة'), 4);
     expect(count('المفتوحتان'), 21);
-    // «أَفَرَءَيۡتَ» alone: «أَرَءَيۡتَ» a farsh (the user, 2027-01-01).
-    expect(count('أرأيت'), 11);
+    expect(count('أرأيت'), 0);
     expect(count('مد الفرق'), 10);
     final farq = two
         .where((k) => k.startsWith('مد الفرق'))

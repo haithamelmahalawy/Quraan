@@ -312,6 +312,9 @@ _FarshCounts _farsh(
             if (v[5] == 'u' && !_bookUsul.contains(rule)) continue;
             // A stop as the rasm is written, told without a text of its own.
             if (rule != 'rasm_stop' && bare('${v[4]}') != bare(text)) continue;
+            // Not another's own two faces (Hisham's «لَمَا»، الزخرف ٣٥; the
+            // user, 2027-01-02).
+            if ('${v[6]}'.startsWith('بوجهين')) continue;
             row = v;
             who = r;
             break;

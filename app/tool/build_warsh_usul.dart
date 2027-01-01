@@ -1039,7 +1039,8 @@ void raaytaFarsh(List variants) {
     if (r.length < 9 || r[7] != 'tasheel_word') continue;
     final meta = r[8] as Map;
     final context = '${meta['context'] ?? ''}';
-    if (!RegExp('^[فو]?أَرَءَيۡت').hasMatch(context)) continue;
+    // «أَفَرَءَيۡتَ» too (the user, 2027-01-02).
+    if (!RegExp('^[فو]?أَ(فَ)?رَءَيۡت').hasMatch(context)) continue;
     bool there(List v) => v[0] == r[0] && v[1] == r[1] && v[2] == r[2];
     // Told already, a run over its own output.
     if (variants.cast<List>().any(

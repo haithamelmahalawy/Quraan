@@ -6716,7 +6716,7 @@ List<HameshEntry> _raaytaJoined(List<HameshEntry> entries) {
   bool raayta(HameshEntry e) =>
       e.together == 1 &&
       e.readings.every((v) => v.kind == VariantKind.farsh) &&
-      RegExp('^[فو]?أرءيت').hasMatch(_bareOf(e.hafs));
+      RegExp('^[فو]?أف?رءيت').hasMatch(_bareOf(e.hafs));
   String wordings(HameshEntry e) => ({
     for (final v in e.readings) '${v.riwayaId}=${v.description}',
   }.toList()..sort()).join(';');
@@ -13989,6 +13989,13 @@ HameshEntry withAlike(
       for (final v in variants.at([id], e.ayah.surah, e.ayah.number, k))
         if (!v.isUsul && !v.stopOnly && v.description.isNotEmpty) v.description,
   }.join('، ');
+  // The book's faces of it, told in its own display too, as beside another
+  // shown («لَمَا» of Hisham, الزخرف ٣٥; the user, 2027-01-02).
+  String wujuhOf(String id) => {
+    for (var k = e.word; k < end; k++)
+      for (final v in variants.at([id], e.ayah.surah, e.ayah.number, k))
+        if (!v.isUsul && !v.stopOnly && v.bookWujuh.isNotEmpty) v.bookWujuh,
+  }.join('، ');
   String? ishmamOf(String id) => [
     for (var k = e.word; k < end; k++)
       for (final v in variants.at([id], e.ayah.surah, e.ayah.number, k))
@@ -14016,6 +14023,7 @@ HameshEntry withAlike(
               kind: VariantKind.farsh,
               // Its evidence the ishmam's (109).
               rule: ishmamOf(r.id) != null ? 'ishmam_sad' : 'comparison',
+              bookWujuh: r.id == hafsId ? '' : wujuhOf(r.id),
               circledHamza: own != hafsAt && ibdalOf(r.id) != null
                   ? (ibdalOf(r.id) == 'ibdal_waw' ? 'و' : 'ي')
                   : '',

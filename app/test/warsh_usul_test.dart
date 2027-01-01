@@ -1050,15 +1050,17 @@ void main() {
     }
   });
 
-  test('afaraayta on page 311 is usul with two faces beside its naql', () {
+  // A farsh since, its two faces in its wording (the user, 2027-01-02).
+  test('afaraayta on page 311 is a farsh with two faces beside its naql', () {
     expect(quran.pageOf(19, 77), 311);
     final readings = variants.at(['warsh'], 19, 77, 0).toList();
+    final farsh = readings.singleWhere((v) => v.rule == 'reviewed_farsh');
+    expect(farsh.isUsul, isFalse);
     expect(
-      readings.singleWhere((v) => v.rule == 'tasheel_word').description,
-      'بوجهين: تسهيل الهمزة الثانية، أو إبدالها ألفًا خالصة مع المد المشبع وصلاً فقط',
+      farsh.description,
+      'بوجهين: تسهيل الهمزة الثانية، والثاني إبدالها ألفًا خالصة مع المد المشبع وصلاً فقط',
     );
     expect(readings.where((v) => v.rule == 'naql'), hasLength(1));
-    expect(readings.where((v) => v.inHamesh), isEmpty);
   });
 
   test('ash-shafaa has no farsh and the shin doubled as in Hafs', () {
