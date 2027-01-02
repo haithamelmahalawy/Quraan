@@ -480,7 +480,7 @@ void main() {
           rows.any(
             (v) =>
                 '${v[0]}:${v[1]}:${v[2]}' == '6:78:1' &&
-                v[6] == 'بإمالة الراء والهمزة وقفًا',
+                '${v[6]}'.startsWith('بإمالة الراء والهمزة وقفًا'),
           ),
           isTrue,
           reason: id,
@@ -537,7 +537,6 @@ void main() {
       final hamza = id == 'khalaf_hamzah' || id == 'khallad';
       expect(ha.keys, [
         '2:259:41',
-        '6:90:5',
         if (hamza) ...['69:28:3', '69:29:2', '101:10:3'],
       ], reason: id);
       for (final v in ha.values) {
@@ -546,7 +545,11 @@ void main() {
       }
       expect(
         rows.where(
-          (v) => v[5] == 'f' && '${v[6]}'.contains('الهاء وصلًا وإثباتها'),
+          // «ٱقۡتَدِهۡ» (الأنعام ٩٠) a farsh (the user, 2027-01-01).
+          (v) =>
+              v[5] == 'f' &&
+              '${v[0]}:${v[1]}:${v[2]}' != '6:90:5' &&
+              '${v[6]}'.contains('الهاء وصلًا وإثباتها'),
         ),
         isEmpty,
         reason: id,

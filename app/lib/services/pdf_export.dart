@@ -16,6 +16,7 @@ import '../data/quran_repository.dart';
 import '../data/variant_repository.dart';
 import '../models/qiraat_catalog.dart';
 import '../state/reader_settings.dart';
+import '../ui/mushaf_decor.dart';
 import '../ui/mushaf_page.dart';
 import '../ui/theme.dart';
 import 'qcf_fonts.dart';
@@ -255,6 +256,14 @@ class PdfExport {
         ..compareHafs = true
         ..farshShow = farsh;
     }
+    // Printed in the thin double navy frame, the fifth (the user,
+    // 2027-01-02); the screen keeps its own.
+    final frameWas = OrnamentFrame.printThin;
+    OrnamentFrame.printThin = printFrame;
+    final ruleWas = MushafColors.printRule;
+    MushafColors.printRule = printRuleColor;
+    final pageWas = MushafColors.printPage;
+    MushafColors.printPage = const Color(0xFFFFFFFF);
 
     final progress = OverlayEntry(
       builder: (_) => _Progress(
@@ -460,6 +469,9 @@ class PdfExport {
       cancelled = true;
       tell('تعذّر إنشاء ملف PDF: $e');
     } finally {
+      OrnamentFrame.printThin = frameWas;
+      MushafColors.printRule = ruleWas;
+      MushafColors.printPage = pageWas;
       if (style != PrintStyle.full) {
         settings
           ..compareHafs = hafsWas

@@ -3244,6 +3244,15 @@ void _finishRows(
         ? 'بإمالة الهمزة فقط وقفًا'
         : 'بإمالة الراء والهمزة وقفًا';
   }
+  // «ٱقۡتَدِهۡ» (الأنعام ٩٠) a farsh, as Ya'qub's: «بحذف الهاء وصلًا وإثباتها
+  // وقفًا» (the user, 2027-01-02).
+  for (final v in (data['variants'] as List).cast<List>()) {
+    if (v[0] != 6 || v[1] != 90 || v[2] != 5 || v[7] != 'ha_sakt') continue;
+    v[5] = 'f';
+    v[6] = 'بحذف الهاء وصلًا وإثباتها وقفًا';
+    v[7] = 'reviewed_farsh';
+    v[8] = {'source': ashabSource};
+  }
   // «يَرۡضَهُ لَكُمۡ» (الزمر ٧) with its silah, told as Ibn Kathir's and Ibn
   // Dhakwan's, one hamesh with them (the user, 2026-11-16).
   for (final v in (data['variants'] as List).cast<List>()) {
@@ -4440,7 +4449,7 @@ void _finishRows(
   // «رِسَالَٰتِهِۦ» worded as all who read it so (the user, 2026-11-29).
   for (final v in (data['variants'] as List).cast<List>()) {
     if (v[4] == 'رِسَالَٰتِهِۦ' && v[5] == 'f') {
-      v[6] = 'بإثبات الألف وكسر التاء وكسر الهاء';
+      v[6] = '(بالجمع) بإثبات ألف بعد السين وكسر التاء والهاء';
     }
     // «فِيٓ إِمِّ ٱلۡكِتَٰبِ» (الزخرف ٤)، «فِيٓ إِمِّهَا» (القصص ٥٩): Hamza's and
     // al-Kisa'i's kasra in joining only, Hafs's damma begun with (the user,
@@ -5579,7 +5588,7 @@ void _raaaKawkab(String id, List variants) {
   const both = 'بإمالة الهمزة والراء وقفًا ووصلًا';
   // As the user words it (2026-11-21), told beside the words in the band.
   const joined = 'بإمالة الهمزة والراء وقفًا، وإمالة الراء فقط وصلًا';
-  const stopped = 'بإمالة الراء والهمزة وقفًا';
+  const stopped = 'بإمالة الراء والهمزة وقفًا وبالفتح وصلًا';
   rows.removeWhere((r) => at(r, 76, 4) && leaned(r));
   final kawkab = [
     6,

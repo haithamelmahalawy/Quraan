@@ -473,11 +473,22 @@ abstract final class MushafColors {
   /// The printed sheet's paper: cream, or white where it is asked for (the
   /// user, 2026-12-21).
   static Color printPaper = const Color(0xFFFBF4DE);
-  static Color get page => _p.page;
+
+  /// The printed mushaf page: white (the user, 2027-01-02: «ورقة المصحف
+  /// لابد ان تكون بيضاء»); null on the screen.
+  static Color? printPage;
+  static Color get page => printPage ?? _p.page;
   static Color get ink => _p.ink;
   static Color get frame => _p.frame;
   static Color get green => _p.green;
-  static Color get gold => _p.gold;
+
+  /// The printed sheet's dividers: light blue, not the gold (the user,
+  /// 2027-01-02); null on the screen.
+  static Color? printRule;
+  static Color get gold => printRule ?? _p.gold;
+
+  /// The evidence's stars: gold, printed too.
+  static Color get star => _p.gold;
   static Color get goldLight => _p.goldLight;
   static Color get rose => _p.rose;
   static Color get roseLight => _p.roseLight;
@@ -679,51 +690,150 @@ class InkText extends StatelessWidget {
         }
       }
       parts = merged;
+      final spans = merged;
       var glowAt = glowFinalAlif
           ? parts.lastIndexWhere((p) => p.$1.startsWith('ى'))
           : -1;
       if (glowFinalAlif && glowAt < 0) {
         glowAt = parts.lastIndexWhere((p) => p.$1.startsWith('ا'));
       }
-      return Stack(
+      // A span of its own colour is clipped to the line's box: at a line as
+      // high as the font, a letter's parts beyond it are cut away (the nun's
+      // bowl and kasra of «ٱلرَّحۡمَٰنِ» coloured before «نُقَيِّضۡ», the Susi's
+      // idgham; the user, 2027-01-02). The spans are drawn in a taller line,
+      // on the same baseline, the word keeping its own size.
+      final whole = parts.map((p) => p.$1).join();
+      const tallHeight = 2.0;
+      final tall = style.copyWith(height: tallHeight);
+      final scaler = MediaQuery.textScalerOf(context);
+      double baseline(TextStyle s) {
+        final painter = TextPainter(
+          text: TextSpan(text: whole, style: s),
+          textDirection: TextDirection.rtl,
+          textScaler: scaler,
+        )..layout();
+        final b = painter.computeDistanceToActualBaseline(
+          TextBaseline.alphabetic,
+        );
+        painter.dispose();
+        return b;
+      }
+
+      final shift = baseline(tall) - baseline(style);
+      Widget oneLine() => Stack(
         clipBehavior: Clip.none,
         children: [
-          Text.rich(
-            TextSpan(
-              children: [
-                for (final (t, c) in parts)
-                  TextSpan(text: t, style: outline(c ?? color)),
-              ],
-            ),
-            textDirection: TextDirection.rtl,
+          Opacity(
+            opacity: 0,
+            child: Text(whole, textDirection: TextDirection.rtl, style: style),
           ),
-          Text.rich(
-            TextSpan(
-              style: style.copyWith(color: color),
+          Positioned(
+            top: -shift,
+            left: 0,
+            right: 0,
+            child: Stack(
+              clipBehavior: Clip.none,
               children: [
-                for (final (i, (t, c)) in parts.indexed)
+                Text.rich(
                   TextSpan(
-                    text: t,
-                    style: TextStyle(
-                      color: c ?? color,
-                      shadows: i == glowAt && glowStrength > 0
-                          ? [
-                              Shadow(
-                                color: (c ?? color).withValues(
-                                  alpha: glowStrength * .8,
-                                ),
-                                blurRadius: 8 * glowStrength,
-                              ),
-                            ]
-                          : null,
-                    ),
+                    children: [
+                      for (final (t, c) in spans)
+                        TextSpan(
+                          text: t,
+                          style: outline(c ?? color)
+                              .copyWith(height: tallHeight),
+                        ),
+                    ],
                   ),
+                  style: tall,
+                  textDirection: TextDirection.rtl,
+                ),
+                Text.rich(
+                  TextSpan(
+                    style: tall.copyWith(color: color),
+                    children: [
+                      for (final (i, (t, c)) in spans.indexed)
+                        TextSpan(
+                          text: t,
+                          style: TextStyle(
+                            color: c ?? color,
+                            shadows: i == glowAt && glowStrength > 0
+                                ? [
+                                    Shadow(
+                                      color: (c ?? color).withValues(
+                                        alpha: glowStrength * .8,
+                                      ),
+                                      blurRadius: 8 * glowStrength,
+                                    ),
+                                  ]
+                                : null,
+                          ),
+                        ),
+                    ],
+                  ),
+                  style: tall,
+                  textDirection: TextDirection.rtl,
+                ),
               ],
             ),
-            textDirection: TextDirection.rtl,
           ),
         ],
       );
+
+      // Over more than one line the taller lines stand apart: its second
+      // line a whole line lower, beyond its box (a reading of words told in
+      // a row, «بِٱلۡكَٰفِرِينَ، وَأَبۡصَٰرِهِمۡ، لِلۡكَٰفِرِينَ», its last
+      // word on the next sheet; 2027-01-02). There: drawn as the words are.
+      Widget spread(double maxWidth) {
+        final painter = TextPainter(
+          text: TextSpan(text: whole, style: style),
+          textDirection: TextDirection.rtl,
+          textScaler: scaler,
+        )..layout(maxWidth: maxWidth);
+        final lines = painter.computeLineMetrics().length;
+        painter.dispose();
+        if (lines <= 1) return oneLine();
+        return Stack(
+          children: [
+            Text.rich(
+              TextSpan(
+                children: [
+                  for (final (t, c) in spans)
+                    TextSpan(text: t, style: outline(c ?? color)),
+                ],
+              ),
+              textDirection: TextDirection.rtl,
+            ),
+            Text.rich(
+              TextSpan(
+                style: style.copyWith(color: color),
+                children: [
+                  for (final (i, (t, c)) in spans.indexed)
+                    TextSpan(
+                      text: t,
+                      style: TextStyle(
+                        color: c ?? color,
+                        shadows: i == glowAt && glowStrength > 0
+                            ? [
+                                Shadow(
+                                  color: (c ?? color).withValues(
+                                    alpha: glowStrength * .8,
+                                  ),
+                                  blurRadius: 8 * glowStrength,
+                                ),
+                              ]
+                            : null,
+                      ),
+                    ),
+                ],
+              ),
+              textDirection: TextDirection.rtl,
+            ),
+          ],
+        );
+      }
+
+      return LayoutBuilder(builder: (context, box) => spread(box.maxWidth));
     }
     return Stack(
       clipBehavior: Clip.none,

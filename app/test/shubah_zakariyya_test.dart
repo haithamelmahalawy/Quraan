@@ -20,7 +20,12 @@ void main() {
     );
     for (final v in rows) {
       expect(v.isUsul, isFalse, reason: '${v.surah}:${v.ayah}');
-      expect(v.description, 'بزيادة الهمزة والمد');
+      expect(
+        v.description,
+        v.text.contains('ءَ')
+            ? 'بزيادة الهمزة وفتحها مع المد'
+            : 'بزيادة الهمزة وضمها مع المد',
+      );
     }
   });
 

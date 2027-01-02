@@ -509,7 +509,7 @@ Map<String, int> correctWarshUsul(
         tag(
           v,
           'ibdal_single',
-          'بإبدال الهمزة ألفًا',
+          'بإبدال الهمزة الساكنة ألفًا',
           context: '${previous.text} ${w.text}',
         );
         v[4] = w.text.replaceFirst(RegExp('[ؤئأ]ۡ'), 'ا');

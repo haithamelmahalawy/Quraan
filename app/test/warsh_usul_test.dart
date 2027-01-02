@@ -2419,7 +2419,7 @@ void main() {
     expect(rule(8, 32, 16, 'ibdal_ya').description, 'بإبدال الهمزة ياءً');
     // ٱلۡهُدَى ٱئۡتِنَا: an alif after the fatha, written and told as Abu
     // Ja'far's (the user, 2026-11-29).
-    expect(rule(6, 71, 28, 'ibdal_single').description, 'بإبدال الهمزة ألفًا');
+    expect(rule(6, 71, 28, 'ibdal_single').description, 'بإبدال الهمزة الساكنة ألفًا');
     expect(rule(6, 71, 28, 'ibdal_single').text, 'ٱاتِنَاۗ');
   });
 

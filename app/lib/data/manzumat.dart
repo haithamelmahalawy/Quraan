@@ -1517,34 +1517,6 @@ class Manzumat {
               : 'كَماَ دَارَ وَاقْصُرْ مَعْ مُضَعَّفَةٍ',
           ajz: '',
         )
-      : // Abu 'Amr's «وَجَٰعِلُ ٱلَّيۡلِ» (الأنعام ٩٦): «وَجَاعِلُ اقْصُرْ وَفَتْحُ
-        // الْكَسْرِ وَالرَّفْعِ ثُمِّلَا وَعَنْهُمْ بِنَصْبِ اللَّيْلِ» (655-656) (the
-        // user, 2026-11-29).
-        poem == Poem.shatibiyya &&
-            surah == 6 &&
-            ayah == 96 &&
-            (b.n == 655 || b.n == 656) &&
-            const {'duri_abuamr', 'susi'}.contains(riwayaId)
-      ? b.n == 655
-            ? (n: b.n, chapter: b.chapter, sadr: 'وَجَا', ajz: b.ajz)
-            : (
-                n: b.n,
-                chapter: b.chapter,
-                sadr: 'وَعَنْهُمْ بِنَصْبِ اللَّيْلِ',
-                ajz: '',
-              )
-      // «فَمُسۡتَقِرّٞ» (الأنعام ٩٨): «وَاكْسِرْ بِمُسْتَقَرْ رٌ الْقَافَ حَقًّا» (656).
-      : poem == Poem.shatibiyya &&
-            surah == 6 &&
-            ayah == 98 &&
-            b.n == 656 &&
-            const {'duri_abuamr', 'susi'}.contains(riwayaId)
-      ? (
-          n: b.n,
-          chapter: b.chapter,
-          sadr: 'وَاكْسِرْ بِمُسْتَقَرْ',
-          ajz: 'رٌ الْقَافَ حَقًّا',
-        )
       // Abu 'Amr's «مُرۡجَـُٔونَ» (التوبة ١٠٦): from «تُرْجِئُ هَمْزُهُ», not
       // Hud's «وَوَحِّدْ لَهُمْ» (the user, 2026-12-01).
       : poem == Poem.shatibiyya &&
@@ -2676,6 +2648,31 @@ class Manzumat {
         RegExp(r'^[وف]?اف?رءيت').hasMatch(_letters(hafs))) {
       return poem == Poem.shatibiyya ? {638} : {33, 34};
     }
+    // «وَٱلۡيَسَعَ» (الأنعام ٨٦، ص ٤٨): «وَوَالَّليْسَعَ الْحَرْفاَنِ حَرِّكْ مُثَقِّلَا
+    // / وَسَكِّنْ شِفَاءً» (651-652) (the user, 2027-01-02).
+    if (poem == Poem.shatibiyya &&
+        !v.isUsul &&
+        _letters(hafs).contains('ليسع')) {
+      return {651, 652};
+    }
+    // «ٱقۡتَدِهۡ» (الأنعام ٩٠): «وَاقْتَدِهْ حَذْفُ هَائِهِ / شِفَاءً وَبِالتَّحْرِيكِ
+    // بِالْكَسْرِ كُفِّلَا» to «عَبِيرًا وَمَنْدَلَا» (652-653) (the user, 2027-01-02).
+    if (poem == Poem.shatibiyya && _at(v) == '6:90:5') return {652, 653};
+    if (poem == Poem.shatibiyya && !v.isUsul && _at(v) == '6:92:8') {
+      return {654};
+    }
+    // The Durrah's «اقْتَدْ لَدَى الْوَصْلِ حُفِّلَا» (49).
+    if (poem == Poem.durrah && _at(v) == '6:90:5') return {49};
+    if (poem == Poem.durrah && _at(v) == '6:109:20') return {109};
+    if (poem == Poem.shatibiyya && !v.isUsul && _at(v) == '6:122:2') {
+      return {550, 551};
+    }
+    if (poem == Poem.durrah && !v.isUsul && _at(v) == '6:122:2') return {71};
+    // «فَصَّلَ - حَرَّمَ» (الأنعام ١١٩) joined: their bayts, not Warsh's
+    // taghliz (361).
+    if (poem == Poem.shatibiyya && !v.isUsul && _at(v) == '6:119:10') {
+      return {662, 663};
+    }
     // «وَٱلۡعَيۡنَ … وَٱلۡجُرُوحَ» (المائدة ٤٥), every word one evidence: «فِي
     // الضَّمِّ الاِسْكَانُ حُصِّلَا» to «رِضى نَفَرٍ مَلَا» (616-619); the Durrah's
     // «وَرَفْعَ الْجُرُوحِ اعْلَمْ …» (101) (the user, 2026-12-31).
@@ -3123,7 +3120,6 @@ class Manzumat {
     }
     // «وَجَٰعِلُ ٱلَّيۡلِ» (الأنعام ٩٦) (the user, 2026-11-29).
     if (poem == Poem.shatibiyya &&
-        const {'duri_abuamr', 'susi'}.contains(v.riwayaId) &&
         v.surah == 6 &&
         v.ayah == 96 &&
         (v.word == 2 || v.word == 3)) {

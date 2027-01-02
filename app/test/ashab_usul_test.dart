@@ -638,15 +638,18 @@ void main() {
       }
       // Hafs's ta's tooth without its dots, the dagger alif on it.
       expect(farsh(id, 3, 39)[0], 'فَنَادَىٰهُ|بالألف', reason: id);
-      // In the usul now, as Ya'qub's (the user, 2026-11-14).
-      expect(farsh(id, 6, 90)[5], isNull, reason: id);
+      // A farsh, as Ya'qub's (the user, 2027-01-02).
+      expect(
+        farsh(id, 6, 90)[5],
+        'ٱقۡتَدِه۠ۗ|بحذف الهاء وصلًا وإثباتها وقفًا',
+        reason: id,
+      );
       expect(
         [
           for (final v in (load(id)['variants'] as List).cast<List>())
-            if (v[0] == 6 && v[1] == 90 && v[2] == 5 && v[7] == 'ha_sakt')
-              '${v[4]}|${v[6]}',
+            if (v[0] == 6 && v[1] == 90 && v[2] == 5 && v[7] == 'ha_sakt') v,
         ],
-        ['ٱقۡتَدِه۠ۗ|بحذف هاء السكت وصلاً وإثباتها وقفًا'],
+        isEmpty,
         reason: id,
       );
       expect(
@@ -927,7 +930,7 @@ void main() {
         expect(
           note(a, 1)[6],
           kisai
-              ? 'بإمالة الراء والهمزة وقفًا'
+              ? 'بإمالة الراء والهمزة وقفًا وبالفتح وصلًا'
               : 'بإمالة الهمزة والراء وقفًا، وإمالة الراء فقط وصلًا',
           reason: '$id $a',
         );

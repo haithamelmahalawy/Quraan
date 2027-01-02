@@ -31,11 +31,15 @@ class OrnamentFrame extends StatelessWidget {
   final MushafStyle? style;
 
   /// Distance from the right or left edge to the content.
-  static double sideInset(bool sides, [bool opening = false]) =>
-      !sides ? 6 : (opening ? openingSide : inset);
+  static double sideInset(bool sides, [bool opening = false]) => !sides
+      ? 6
+      : opening
+      ? openingSide
+      : (printThin != null ? thinInset : inset);
 
   /// Distance from the top or bottom to the content.
-  static double insetOf(bool opening) => opening ? openingTop : inset;
+  static double insetOf(bool opening) =>
+      opening ? openingTop : (printThin != null ? thinInset : inset);
 
   /// The opening pages' room for their illuminated border.
   static const openingTop = 46.0, openingSide = 40.0;
@@ -46,12 +50,28 @@ class OrnamentFrame extends StatelessWidget {
   /// Distance from the outside of the frame to its content, on every side.
   static const inset = band + 6;
 
+  /// The print's thin dark frame, one of [thinFrames]; none for the look's
+  /// own (the user, 2027-01-02, to choose).
+  static int? printThin;
+
+  /// The thin frame's distance to its content.
+  static const thinInset = 11.0;
+
   @override
   Widget build(BuildContext context) {
     final own = style;
     final look = own ?? MushafColors.style;
     // A preview of another look: its own page and frame, in the light.
     final apart = own != null && !MushafColors.isDark;
+    final thin = printThin;
+    if (thin != null && !opening && sides) {
+      return CustomPaint(
+        painter: _ThinFramePainter(thinFrames[thin], MushafColors.page),
+        // Only the thin lines' room: the words grow to fill the page (the
+        // user, 2027-01-02).
+        child: Padding(padding: const EdgeInsets.all(thinInset), child: child),
+      );
+    }
     return CustomPaint(
       painter: _FramePainter(
         sides,
@@ -634,4 +654,165 @@ class _BannerPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_BannerPainter old) => old.frame != frame;
+}
+
+/// A thin dark frame for the print: its colour, its gold, its band's width,
+/// its corner's kind.
+typedef ThinFrame = ({Color band, Color gold, double width, int corner});
+
+/// The thin frame printed: the fifth, two navy lines (the user, 2027-01-02).
+const printFrame = 4;
+
+/// The printed dividers' light blue (the user, 2027-01-02).
+const printRuleColor = Color(0xFF9FCBE6);
+
+const thinFrames = <ThinFrame>[
+  (band: Color(0xFF1B2A44), gold: Color(0xFFC9A54E), width: 4, corner: 0),
+  (band: Color(0xFF0F4633), gold: Color(0xFFCFAE5A), width: 4, corner: 1),
+  (band: Color(0xFF5A1A2A), gold: Color(0xFFD2AD60), width: 4, corner: 2),
+  (band: Color(0xFF26272B), gold: Color(0xFFC2A15A), width: 3, corner: 3),
+  (band: Color(0xFF1B2A44), gold: Color(0xFFC9A54E), width: 2, corner: 4),
+  (band: Color(0xFF3E2A1C), gold: Color(0xFFD4AE5E), width: 5, corner: 5),
+];
+
+class _ThinFramePainter extends CustomPainter {
+  _ThinFramePainter(this.s, this.page);
+
+  final ThinFrame s;
+  final Color page;
+
+  @override
+  void paint(Canvas c, Size size) {
+    final r = (Offset.zero & size).deflate(2);
+    c.drawRect(Offset.zero & size, Paint()..color = page);
+    final stroke = Paint()..style = PaintingStyle.stroke;
+    final fill = Paint();
+    if (s.corner == 4) {
+      c.drawRect(
+        r,
+        stroke
+          ..color = s.band
+          ..strokeWidth = 2,
+      );
+      c.drawRect(
+        r.deflate(3),
+        stroke
+          ..color = s.gold
+          ..strokeWidth = 0.8,
+      );
+      c.drawRect(
+        r.deflate(5),
+        stroke
+          ..color = s.band
+          ..strokeWidth = 1,
+      );
+    } else {
+      c.drawRect(
+        r.deflate(s.width / 2),
+        stroke
+          ..color = s.band
+          ..strokeWidth = s.width,
+      );
+      c.drawRect(
+        r.deflate(s.width + 1.2),
+        stroke
+          ..color = s.gold
+          ..strokeWidth = 0.7,
+      );
+      if (s.corner != 3) {
+        c.drawRect(
+          r.deflate(s.width + 3),
+          stroke
+            ..color = s.band
+            ..strokeWidth = 0.5,
+        );
+      }
+    }
+    if (s.corner == 5) {
+      for (final (from, to) in [
+        (r.topLeft, r.topRight),
+        (r.bottomLeft, r.bottomRight),
+        (r.topLeft, r.bottomLeft),
+        (r.topRight, r.bottomRight),
+      ]) {
+        final n = ((to - from).distance / 9).floor();
+        final inward = Offset(
+          from.dx == to.dx ? (from.dx == r.left ? 1 : -1) : 0,
+          from.dy == to.dy ? (from.dy == r.top ? 1 : -1) : 0,
+        );
+        for (var i = 1; i < n; i++) {
+          c.drawCircle(
+            from + (to - from) * (i / n) + inward * (s.width / 2),
+            0.9,
+            fill..color = s.gold,
+          );
+        }
+      }
+    }
+    for (final p in [r.topLeft, r.topRight, r.bottomLeft, r.bottomRight]) {
+      final inward = Offset(p.dx == r.left ? 1 : -1, p.dy == r.top ? 1 : -1);
+      final o = p + inward * (s.width / 2 + 0.5);
+      switch (s.corner) {
+        case 0:
+          c.drawPath(
+            Path()
+              ..moveTo(o.dx, o.dy - 5)
+              ..lineTo(o.dx + 5, o.dy)
+              ..lineTo(o.dx, o.dy + 5)
+              ..lineTo(o.dx - 5, o.dy)
+              ..close(),
+            fill..color = s.gold,
+          );
+          c.drawCircle(o, 1.6, fill..color = s.band);
+        case 1:
+          for (var k = 0; k < 4; k++) {
+            final a = k * math.pi / 2 + math.pi / 4;
+            c.drawCircle(
+              o + Offset(math.cos(a), math.sin(a)) * 2.6,
+              2.1,
+              fill..color = s.gold,
+            );
+          }
+          c.drawCircle(o, 1.4, fill..color = s.band);
+        case 2:
+          final q = p + inward * (s.width + 3);
+          c.drawArc(
+            Rect.fromCircle(center: q, radius: 7),
+            math.atan2(inward.dy, inward.dx) - math.pi / 4,
+            math.pi / 2,
+            false,
+            stroke
+              ..color = s.gold
+              ..strokeWidth = 1,
+          );
+          c.drawCircle(q, 1.8, fill..color = s.gold);
+        case 3:
+          c.drawRect(
+            Rect.fromCenter(center: o, width: 8, height: 8),
+            fill..color = s.band,
+          );
+          c.drawRect(
+            Rect.fromCenter(center: o, width: 3, height: 3),
+            fill..color = s.gold,
+          );
+        case 4:
+          for (final a in [0.0, math.pi / 4]) {
+            c.save();
+            c.translate(o.dx, o.dy);
+            c.rotate(a);
+            c.drawRect(
+              Rect.fromCenter(center: Offset.zero, width: 7, height: 7),
+              fill..color = s.gold,
+            );
+            c.restore();
+          }
+          c.drawCircle(o, 1.5, fill..color = s.band);
+        case 5:
+          c.drawCircle(o, 2.4, fill..color = s.gold);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ThinFramePainter old) => old.s != s || old.page != page;
 }

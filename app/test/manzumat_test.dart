@@ -6977,14 +6977,18 @@ void main() {
     Reference ref(String id, int s, int a, int w) => manzumat.referenceOf(
       variants
           .at([id], s, a, w)
-          .where((v) => v.word == w && v.rule == 'ha_sakt')
+          .where(
+            (v) =>
+                v.word == w &&
+                (v.rule == 'ha_sakt' || v.rule == 'reviewed_farsh'),
+          )
           .single,
       '',
       s,
       surahs,
     );
     expect(ref('khalaf_hamzah', 2, 259, 41).mention, {522});
-    expect(ref('duri_kisai', 6, 90, 5).mention, {652});
+    expect(ref('duri_kisai', 6, 90, 5).mention, {652, 653});
     expect(ref('khalaf_hamzah', 69, 29, 2).mention, {1079});
     expect(ref('ishaq', 6, 90, 5).mention, {49});
     expect(ref('ruways', 101, 10, 3).mention, {48, 49});
